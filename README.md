@@ -12,6 +12,9 @@ With the dev server running, in a real Chrome: `node tools/keys.mjs [folder]` pl
 races two windows against each other (`--netlib`: over the real network), `tools/look.mjs` takes pictures of a lap (`[folder] 5183 3`: of the fourth track),
 `tools/portal.mjs` of the portal, the loop and the ceiling (`--webgl`: as where there's no WebGPU).
 
+Every push to `main` is tested, built and put on GitHub Pages (`.github/workflows/deploy.yml`; once, in the repository: Settings → Pages →
+Source: GitHub Actions).
+
 ## Playing
 
 W or ↑ to go, A and D or the arrows to steer, S or ↓ to brake. Hold Space (or Shift) round a bend to drift; the sparks go blue, orange,
