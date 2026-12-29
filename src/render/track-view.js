@@ -69,7 +69,7 @@ export function createTrackView( scene, T ) {
 
 	// ---- a quad laid on the road, from s to s + len, u − w … u + w (as many rows as it's long)
 	const laid = ( s, len, u, w, h ) => { const n = Math.ceil( len ), P = [], Nn = [], Uv = [], I = []; for ( let i = 0; i <= n; i ++ ) { const q = s + len * i / n, o = T.at( q ); for ( const x of [ - 1, 1 ] ) { P.push( ...T.place( q, u + x * w, h( i / n ) ) ); Nn.push( ...o.n ); Uv.push( x * w, len * i / n ); } if ( i ) { const k = i * 2; I.push( k - 2, k - 1, k, k, k - 1, k + 1 ); } } const g = new THREE.BufferGeometry(); g.setAttribute( 'position', new THREE.Float32BufferAttribute( P, 3 ) ); g.setAttribute( 'normal', new THREE.Float32BufferAttribute( Nn, 3 ) ); g.setAttribute( 'uv', new THREE.Float32BufferAttribute( Uv, 2 ) ); g.setIndex( I ); return g; };
-	const run = abs( fract( uv().y.add( abs( abs( uv().x ).mod( 3.2 ).sub( 1.6 ) ).mul( 0.9 ) ).div( 2 ).sub( U.time.mul( 1.8 ) ) ).sub( 0.5 ) ).mul( 2 ), padMat = toon( { rim: 0, side: THREE.DoubleSide, colorNode: mix( U.boost, U.boostB, smoothstep( 0.46, 0.54, run ) ) } );
+	const run = abs( fract( uv().y.add( abs( fract( uv().x.div( 3.2 ).add( 0.5 ) ).sub( 0.5 ) ).mul( 3.2 * 0.9 ) ).div( 2 ).sub( U.time.mul( 1.8 ) ) ).sub( 0.5 ) ).mul( 2 ), padMat = toon( { rim: 0, side: THREE.DoubleSide, colorNode: mix( U.boost, U.boostB, smoothstep( 0.46, 0.54, run ) ) } );
 	padMat.emissiveNode = padMat.emissiveNode.add( mix( U.boost, U.boostB, smoothstep( 0.46, 0.54, run ) ).mul( 0.35 ) );
 	for ( const p of T.pads ) { const m = new THREE.Mesh( laid( p.s, p.len, p.u ?? 0, p.u === undefined ? T.at( p.s ).w - 0.7 : p.w ?? 1.6, () => 0.05 ), padMat ); m.receiveShadow = true; root.add( m ); }
 	// ---- ramps: planks up to the edge, the wedge's sides

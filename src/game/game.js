@@ -7,7 +7,7 @@ import { createKartView } from '../render/kart-view.js';
 import { createFx } from '../render/fx.js';
 import { TRACKS, getTrack } from './tracks.js';
 import { newKart, stepKart, createDriver, bump, lapOf, speedAlong, speedOver, DT, TOP } from './kart.js';
-import { createRace, ranked, READY } from './race.js';
+import { createRace, ranked, READY, SPEEDS } from './race.js';
 import { COLORS } from './colors.js';
 import { sound } from './audio.js';
 
@@ -34,14 +34,17 @@ export function createGame( { engine, models, input, me } ) {
 
 	};
 	const hud = { phase: 'title', place: 1, of: 1, lap: 1, laps: 3, time: 0, speed: 0, level: 0, charge: 0, wrong: false, order: [] };
-	const poseOf = ( q, d = q.d, u = q.u, h = q.h, a = q.a ) => ( { d, u, h, a, vd: speedAlong( q ), vu: speedOver( q ), w: q.w, st: q.steer, s: q.slide, l: q.level, g: q.ground ? 1 : 0, b: q.boost ? 1 : 0, o: q.out ? 1 : 0 } );
+	// (how fast it's all driven: a kart's own steps are made that much longer, so every line, jump and drift is the same, only sooner)
+	const pace = () => ( title ? 1 : SPEEDS[ M.state.opts.speed ?? 1 ][ 1 ] );
+	const poseOf = ( q, d = q.d, u = q.u, h = q.h, a = q.a ) => ( { d, u, h, a, vd: speedAlong( q ) * pace(), vu: speedOver( q ) * pace(), w: q.w, st: q.steer, s: q.slide, l: q.level, g: q.ground ? 1 : 0, b: q.boost ? 1 : 0, o: q.out ? 1 : 0 } );
 	const v3 = new THREE.Vector3(), eye = new THREE.Vector3(), go = new THREE.Vector3(), o = {}, side = new THREE.Vector3();
 
 	function step( inp, others, free ) {
 
 		Object.assign( prev, { d: k.d, u: k.u, h: k.h, a: k.a } );
 		if ( ! free ) return;
-		const level = k.level, dry = ! k.out; stepKart( T, k, auto ? auto( T, k ) : inp );
+		const level = k.level, dry = ! k.out; stepKart( T, k, auto ? auto( T, k ) : inp, DT * pace() );
+		if ( k.linked ) { sound.spark( Math.max( 1, k.level ) ); fx.burst( ...T.place( k.d, k.u, k.h + 0.2 ), { n: 14, speed: 5, up: 1.5, life: 0.45, colors: SPARKS[ Math.max( 1, k.level ) ] } ); }
 		if ( dry && k.out ) { sound.splash(); fx.burst( ...T.place( k.d, k.u, - 1.2 ), { n: 70, speed: 6, up: 8, size: 0.2, life: 1.2, g: 16, colors: [ 0xffffff, 0x9fe4ff, 0x35b6e6 ] } ); }
 		if ( k.level > level ) sound.spark( k.level );
 		if ( k.gave ) { sound.boost(); }
@@ -60,27 +63,27 @@ export function createGame( { engine, models, input, me } ) {
 		if ( S.phase !== phase ) { if ( S.phase === 'race' && phase === 'ready' ) { sound.go(); if ( gasT > 0.12 && gasT < 1 ) { k.boost = 1.1; sound.boost(); } else if ( gasT > 1.9 ) k.spin = 0.7; } if ( S.phase === 'ready' ) beep = 3; phase = S.phase; }
 		if ( S.phase === 'ready' && ! title ) { const n = Math.ceil( READY - S.t ); if ( n <= 3 && n < beep + 1 && n > 0 ) { sound.tick(); beep = n - 1; } }
 		const clock = title ? 0 : M.clock(), racing = ! title && ( S.phase === 'race' || S.phase === 'final' ), inp = input.read();
-		if ( S.phase === 'ready' ) gasT = inp.gas ? gasT + dt : 0;
+		if ( S.phase === 'ready' ) gasT = inp.gas && ! input.touch ? gasT + dt : 0; // (by thumbs the gas is always on: that's no early start)
 
 		// ---- everyone moved, 120 steps a second
-		const solid = []; if ( net && S.opts.collide && racing ) for ( const q of net.others.values() ) if ( q.shown && q.st.n === ( S.n & 65535 ) && ! q.away && ! q.st.o ) solid.push( { ...q.shown } );
+		const solid = []; if ( net && S.opts.collide && racing ) for ( const q of net.others.values() ) if ( q.shown && q.st.n === ( S.n & 65535 ) && ! q.away && ! q.st.o ) solid.push( { ...q.shown, vd: q.shown.vd / pace(), vu: q.shown.vu / pace() } );
 		acc = Math.min( acc + dt, 0.1 );
 		for ( ; acc >= DT; acc -= DT ) {
 
 			const mineAs = { d: k.d, u: k.u, h: k.h, vd: speedAlong( k ), vu: speedOver( k ) };
 			step( inp, net ? solid : S.opts.collide ? bots.map( ( b ) => ( { d: b.k.d, u: b.k.u, h: b.k.h, vd: speedAlong( b.k ), vu: speedOver( b.k ) } ) ) : [], racing && ! paused );
-			for ( const q of solid ) q.d += q.vd * DT;
+			for ( const q of solid ) q.d += q.vd * DT * pace();
 			if ( racing ) for ( const b of bots ) {
 
 				Object.assign( b, { pd: b.k.d, pu: b.k.u, ph: b.k.h, pa: b.k.a } );
-				b.k.pace = b.pace + ( b.done === null ? Math.max( - 0.05, Math.min( 0.035, ( k.d - b.k.d ) / 1200 ) ) : - 0.2 ); stepKart( T, b.k, b.drive( T, b.k ) );
+				b.k.pace = b.pace + ( b.done === null ? Math.max( - 0.05, Math.min( 0.035, ( k.d - b.k.d ) / 1200 ) ) : - 0.2 ); stepKart( T, b.k, b.drive( T, b.k ), DT * pace() );
 				if ( S.opts.collide ) { bump( T, b.k, mineAs ); for ( const c of bots ) if ( c !== b ) bump( T, b.k, { d: c.k.d, u: c.k.u, h: c.k.h, vd: speedAlong( c.k ), vu: speedOver( c.k ) } ); }
 
 			}
 
 		}
 		const f = racing && ! paused ? acc / DT : 1, mix = ( a, b ) => a + ( b - a ) * f, turn = ( a, b ) => a + Math.atan2( Math.sin( b - a ), Math.cos( b - a ) ) * f, jump = Math.abs( k.d - prev.d ) > 3;
-		const my = jump ? poseOf( k ) : poseOf( k, mix( prev.d, k.d ), mix( prev.u, k.u ), mix( prev.h, k.h ), turn( prev.a, k.a ) ), speed = Math.hypot( my.vd, my.vu );
+		const my = jump ? poseOf( k ) : poseOf( k, mix( prev.d, k.d ), mix( prev.u, k.u ), mix( prev.h, k.h ), turn( prev.a, k.a ) ), speed = Math.hypot( my.vd, my.vu ), felt = speed / pace();
 
 		// ---- laps, and who's where
 		if ( racing ) {
@@ -118,7 +121,7 @@ export function createGame( { engine, models, input, me } ) {
 
 		}
 		fx.update( dt );
-		sound.engine( title ? 0 : speed / TOP, title || paused ? 0 : 1 ); sound.skid( k.slide && k.ground && racing ? 0.5 : Math.min( 0.5, Math.max( 0, Math.abs( k.w ) - 5 ) * 0.1 ) * ( k.ground && racing ? 1 : 0 ), k.level ); sound.wind( racing ? Math.max( 0, speed / TOP - 0.95 ) * 1.2 : 0 );
+		sound.engine( title ? 0 : speed / TOP, title || paused ? 0 : 1 ); sound.skid( k.slide && k.ground && racing ? 0.5 : Math.min( 0.5, Math.max( 0, Math.abs( k.w ) - 5 ) * 0.1 ) * ( k.ground && racing ? 1 : 0 ), k.level ); sound.wind( racing ? Math.max( 0, felt / TOP - 0.95 ) * 1.2 : 0 );
 
 		// ---- the camera: behind the way it's going, over the road
 		const pos = mine.pos; T.at( my.d, o ); const way = my.vd > 3 ? Math.atan2( my.vu, my.vd ) * 0.65 + my.a * 0.35 : my.a, c = Math.cos( way ), s = Math.sin( way ); go.set( ...[ 0, 1, 2 ].map( ( i ) => o.f[ i ] * c + o.r[ i ] * s ) );
@@ -131,7 +134,7 @@ export function createGame( { engine, models, input, me } ) {
 		} else {
 
 			const sweep = S.phase === 'ready' ? ( 1 - Math.min( 1, S.t / ( READY - 1.4 ) ) ) ** 3 : 0; if ( cam.snap ) { cam.on.copy( go ); cam.up.fromArray( o.n ); }
-			cam.on.lerp( go, 1 - Math.exp( - ( k.slide ? 5 : 7 ) * dt ) ).normalize(); cam.up.lerp( v3.fromArray( o.n ).lerp( THREE.Object3D.DEFAULT_UP, 0.4 ), 1 - Math.exp( - 5 * dt ) ).normalize();
+			cam.on.lerp( go, 1 - Math.exp( - ( k.slide ? 5 : 7 ) * pace() * dt ) ).normalize(); cam.up.lerp( v3.fromArray( o.n ).lerp( THREE.Object3D.DEFAULT_UP, 0.4 ), 1 - Math.exp( - 5 * dt ) ).normalize();
 			cam.back = damp( cam.back, k.boost ? 0.9 : 0, 4, dt ); const far = 5.4 + cam.back + sweep * 16, high = 2.5 + sweep * 9; side.crossVectors( cam.up, cam.on );
 			eye.copy( pos ).addScaledVector( cam.on, - far * Math.cos( sweep * 1.6 ) ).addScaledVector( side, far * Math.sin( sweep * 1.6 ) ).addScaledVector( cam.up, high ); if ( k.out ) eye.set( o.x, o.y + 6.5, o.z ).addScaledVector( cam.on, - 5 ); // (fallen in: over the ramp, down on the water)
 			if ( ! sweep ) eye.y = Math.max( eye.y, T.place( my.d - far * 0.9, Math.max( - 8, Math.min( 8, my.u ) ), 1.3 )[ 1 ] );
@@ -139,7 +142,7 @@ export function createGame( { engine, models, input, me } ) {
 
 		}
 		cam.snap = false; jolt *= Math.exp( - 6 * dt );
-		rush.update( dt, title || done !== null || ! racing ? 0 : speed, racing && done === null && k.boost > 0 ); rush.shake( camera ); if ( jolt > 0.02 ) { const j = jolt * jolt * 0.04; camera.rotation.x += Math.sin( now * 0.071 ) * j; camera.rotation.z += Math.sin( now * 0.053 + 1 ) * j; }
+		rush.update( dt, title || done !== null || ! racing ? 0 : felt * ( 1 + ( pace() - 1 ) * 0.35 ), racing && done === null && k.boost > 0 ); rush.shake( camera ); if ( jolt > 0.02 ) { const j = jolt * jolt * 0.04; camera.rotation.x += Math.sin( now * 0.071 ) * j; camera.rotation.z += Math.sin( now * 0.053 + 1 ) * j; }
 		if ( title ) camera.setViewOffset( innerWidth, innerHeight, innerWidth > 800 ? - innerWidth * 0.17 : 0, innerWidth > 800 ? 0 : innerHeight * 0.24, innerWidth, innerHeight ); else if ( camera.view?.enabled ) camera.clearViewOffset();
 		world.update( camera.position ); v3.copy( pos ).addScaledVector( cam.on, title ? 0 : 12 ); engine.light( v3.x, v3.y, v3.z );
 		Object.assign( hud, { phase: title ? 'title' : S.phase, t: S.t, clock, time: done ?? Math.max( 0, clock ), lapTime: clock - lapT, last: laps.at( - 1 ) ?? null, lap, laps: S.opts.laps, place: order.findIndex( ( q ) => q.id === myId() ) + 1, of: order.length, order, speed, level: k.level, charge: k.charge, slide: k.slide, wrong: wrong > 0.8, out: !! k.out, done, paused, left: S.end - S.t, boost: k.boost } );

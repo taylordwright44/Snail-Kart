@@ -9,12 +9,12 @@
 //   M.clock()          s since the start; below 0 while counting down
 //
 // Phases: lobby → ready (READY s) → race → final → lobby
-export const READY = 4, HURRY = 40, LAPS = [ 1, 3, 5 ]; // s (HURRY: what's left for the others once someone's in)
+export const READY = 4, HURRY = 40, LAPS = [ 1, 3, 5 ], SPEEDS = [ [ 'Slow', 0.8 ], [ 'Normal', 1 ], [ 'Fast', 1.25 ], [ 'Turbo', 1.5 ] ]; // s (HURRY: what's left for the others once someone's in)
 const LONG = 900;
 
 export function createRace( { roster, tracks = 1 } ) {
 
-	let S = { tick: 0, phase: 'lobby', t: 0, n: 0, end: LONG, opts: { track: 0, laps: 3, collide: true }, players: {} }, acc = 0;
+	let S = { tick: 0, phase: 'lobby', t: 0, n: 0, end: LONG, opts: { track: 0, laps: 3, speed: 1, collide: true }, players: {} }, acc = 0;
 	const fresh = () => ( { done: null, best: null } );
 	const M = { running: false, changed: false };
 	const go = ( phase ) => { S.phase = phase; S.t = 0; M.changed = true; };
@@ -43,7 +43,7 @@ export function createRace( { roster, tracks = 1 } ) {
 			const me = Object.hasOwn( S.players, from ) ? S.players[ from ] : null, host = from === ownerId, racing = me && S.phase === 'race' && a.n === S.n && me.done === null && Number.isFinite( a.t ) && a.t > 0;
 			switch ( a.type ) {
 
-				case 'opts': { if ( ! host || S.phase !== 'lobby' ) return false; const o = { ...S.opts, ...a.opts }; S.opts = { track: Number.isInteger( o.track ) && o.track >= 0 && o.track < tracks ? o.track : 0, laps: LAPS.includes( o.laps ) ? o.laps : 3, collide: o.collide !== false }; break; }
+				case 'opts': { if ( ! host || S.phase !== 'lobby' ) return false; const o = { ...S.opts, ...a.opts }; S.opts = { track: Number.isInteger( o.track ) && o.track >= 0 && o.track < tracks ? o.track : 0, laps: LAPS.includes( o.laps ) ? o.laps : 3, speed: Number.isInteger( o.speed ) && SPEEDS[ o.speed ] ? o.speed : 1, collide: o.collide !== false }; break; }
 				case 'start': if ( ! host || ( S.phase !== 'lobby' && S.phase !== 'final' ) ) return false; S.n ++; S.end = LONG; for ( const id of Object.keys( S.players ) ) S.players[ id ] = fresh(); go( 'ready' ); break;
 				case 'end': if ( ! host || S.phase !== 'race' ) return false; go( 'final' ); break;
 				case 'lobby': if ( ! host || S.phase === 'lobby' ) return false; S.n ++; go( 'lobby' ); break;

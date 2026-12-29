@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TRACKS, getTrack } from '../src/game/tracks.js';
 import { VERGE, CEIL, createTrack } from '../src/game/track.js';
-import { newKart, stepKart, createDriver, bump, lapOf, HALF, DT, TOP, FAST, GIVES } from '../src/game/kart.js';
+import { newKart, stepKart, createDriver, bump, lapOf, HALF, DT, TOP, FAST, GIVES, KEPT } from '../src/game/kart.js';
+import { SPEEDS } from '../src/game/race.js';
 import { mulberry32 } from '../src/render/noise.js';
 
 const inside = ( T, k ) => { assert.ok( [ k.d, k.u, k.h, k.v, k.w, k.a ].every( Number.isFinite ), 'a number' ); assert.ok( Math.abs( k.u ) <= T.wall( k.d ) - HALF + 0.08, `across ${ k.u } at ${ k.s }` ); assert.ok( k.h <= CEIL && k.h >= - 9.01, `height ${ k.h }` ); };
@@ -24,10 +25,16 @@ for ( const [ i, def ] of TRACKS.entries() ) {
 		assert.ok( good.t < 110 && poor.t < 130 ); assert.equal( good.falls, 0 ); assert.ok( good.walls < 4 ); assert.ok( good.drifts > 2 ); assert.ok( good.t < poor.t );
 
 	} );
+	test( `${ def.name }: at every speed the same race, only sooner`, () => {
+
+		const times = SPEEDS.map( ( [ , by ] ) => { const k = newKart( - 7, 0 ), drive = createDriver(); let t = 0; while ( lapOf( T, k ) < 3 && t < 200 ) { stepKart( T, k, drive( T, k ), DT * by ); inside( T, k ); assert.ok( ! k.out ); t += DT; } return t; } ); console.log( SPEEDS.map( ( [ n ], i ) => `${ n } ${ ( times[ i ] / 2 ).toFixed( 1 ) } s a lap` ).join( ', ' ) );
+		times.forEach( ( t, i ) => assert.ok( Math.abs( t * SPEEDS[ i ][ 1 ] / times[ 1 ] - 1 ) < 0.03 ) );
+
+	} );
 	test( `${ def.name }: nobody leaves it, whatever they press and however they're thrown`, () => {
 
 		const r = mulberry32( 5 );
-		for ( let n = 0; n < 40; n ++ ) { const k = newKart( r() * T.L, ( r() - 0.5 ) * 10 ), i = { steer: 0, gas: 1, brake: false, drift: false }; for ( let q = 0; q < 6000; q ++ ) { if ( q % 40 === 0 ) Object.assign( i, { steer: r() * 2 - 1, gas: r() > 0.1, brake: r() < 0.1, drift: r() < 0.4 } ); if ( r() < 0.001 ) { k.v += 300 * ( r() - 0.3 ); k.w += 300 * ( r() - 0.5 ); k.vh += 80 * r(); k.ground = false; } stepKart( T, k, i ); inside( T, k ); } }
+		for ( let n = 0; n < 40; n ++ ) { const k = newKart( r() * T.L, ( r() - 0.5 ) * 10 ), i = { steer: 0, gas: 1, brake: false, drift: false }; for ( let q = 0; q < 6000; q ++ ) { if ( q % 40 === 0 ) Object.assign( i, { steer: r() * 2 - 1, gas: r() > 0.1, brake: r() < 0.1, drift: r() < 0.4 } ); if ( r() < 0.001 ) { k.v += 300 * ( r() - 0.3 ); k.w += 300 * ( r() - 0.5 ); k.vh += 80 * r(); k.ground = false; } stepKart( T, k, i, DT * SPEEDS[ n % SPEEDS.length ][ 1 ] ); inside( T, k ); } }
 
 	} );
 
@@ -46,3 +53,12 @@ test( 'a drift: sparks while it is held, and a boost let go; steered harder it t
 } );
 test( 'the jump: over at speed; too slow is into the water, and put back beyond it', () => { const g = T.ramps[ 0 ], k = newKart( g.s - 20 ); k.v = 30; run( k, { steer: 0, gas: 1 }, 2 ); assert.ok( ! k.out && k.d > g.s + g.len + g.gap ); const q = newKart( g.s + 2 ); q.v = 5; let fell = false; run( q, { steer: 0, gas: 0 }, 4, () => { fell ||= !! q.out; } ); if ( ! fell ) { const z = newKart( g.s + g.len + 2 ); z.ground = false; z.h = 0; run( z, { steer: 0, gas: 0 }, 3, () => { fell ||= !! z.out; } ); assert.ok( z.d > g.s + g.len + g.gap && ! z.out ); } assert.ok( fell ); } );
 test( 'two karts side by side push each other apart, about the finish line too', () => { for ( const d of [ 200, 0 ] ) { const a = newKart( d, 0.4 ), b = newKart( d + 0.2 + T.L * 0, - 0.4 ); for ( let q = 0; q < 30; q ++ ) { bump( T, a, { ...b, vd: 0, vu: 0 } ); bump( T, b, { ...a, vd: 0, vu: 0 } ); } assert.ok( a.u - b.u > 1.7 ); } } );
+test( 'a drift switched: let go, and the other way at once, keeps most of its charge; the same way, or late, does not', () => {
+
+	const start = () => { const k = newKart( 5 ); k.v = 28; run2( k, { steer: way, gas: 1, drift: true }, 0.3 ); run2( k, { steer: 0, gas: 1, drift: true }, 1.1 ); assert.ok( k.level >= 1 ); return k; };
+	const then = ( wait, steer ) => { const k = start(), charge = k.charge; run2( k, { steer, gas: 1, drift: false }, wait ); const given = k.boost; stepKart( ring, k, { steer, gas: 1, drift: true } ); return { k, charge, given }; };
+	const { k, charge, given } = then( 0.12, - way ); assert.equal( k.slide, - way ); assert.ok( Math.abs( k.charge - charge * KEPT ) < 0.02 && k.linked ); assert.ok( given > 0.3 && k.boost === 0, 'its boost is not had twice' );
+	const a = k.a; run2( k, { steer: - way, gas: 1, drift: true }, 0.24 ); assert.ok( ( k.a - a ) * - way > 0.3, 'it comes round' ); stepKart( ring, k, { steer: 0, gas: 1, drift: false } ); assert.ok( k.boost > 0.5 );
+	for ( const q of [ then( 0.12, way ), then( 0.6, - way ) ] ) assert.ok( q.k.charge < 0.05 );
+
+} );

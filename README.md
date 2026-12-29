@@ -14,7 +14,7 @@ races two windows against each other (`--netlib`: over the real network), `tools
 ## Playing
 
 W or ↑ to go, A and D or the arrows to steer, S or ↓ to brake. Hold Space (or Shift) round a bend to drift; the sparks go blue, orange,
-pink, and letting go gives a longer boost for each. Go held just before "Go!" is a flying start; held too long, the wheels spin. R puts
+pink, and letting go gives a longer boost for each. Let go and drift again at once the other way, and it's one drift: most of its charge is kept. Go held just before "Go!" is a flying start; held too long, the wheels spin. R puts
 you back on the road. A gamepad works too. On a phone the kart goes by itself: the left thumb steers, buttons drift and brake.
 
 ## How it works
@@ -28,6 +28,7 @@ you back on the road. A gamepad works too. On a phone the kart goes by itself: t
   are drawn where they'd be by now, along the road and round its bends (`net/link.js`).
 - **The race is shared** (`game/race.js`): one machine runs the clock and the results, and hands it over when that player tabs out (`net/session.js`).
 - **It trusts the players:** a machine says for itself when it's through the line. Fine among friends.
+- **Speed** (the host's: Slow to Turbo) makes a kart's own steps longer, so every line, jump and drift is the same, only sooner.
 - **Five drivers** race against someone playing alone (`createDriver` in `game/kart.js`).
 - **Drawn in pieces**: the road, the plants and the grass are cut up along the track, so only what's in view is drawn.
 

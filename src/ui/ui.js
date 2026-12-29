@@ -4,7 +4,7 @@ import { GAME_NAME, MAX_PLAYERS, saved, save } from '../game/name.js';
 import { TRACKS } from '../game/tracks.js';
 import { COLORS } from '../game/colors.js';
 import { MUSIC } from '../game/music.js';
-import { READY, LAPS } from '../game/race.js';
+import { READY, LAPS, SPEEDS } from '../game/race.js';
 import { createChatLog } from './chatlog.js';
 
 const esc = ( s ) => String( s ).replace( /[&<>"']/g, ( c ) => `&#${ c.charCodeAt( 0 ) };` ), safe = ( c ) => ( /^#[0-9a-f]{6}$/i.test( c ?? '' ) ? c : '#cccccc' );
@@ -85,8 +85,9 @@ export function createUI( { me, on } ) {
 				html( $( '#lobby' ), `${ s ? `<div class="code"><small>Game code</small><b>${ esc( s.code ) }</b><button class="alt" data-a="copy">Copy invite link</button></div>${ roster( G, list ) }<small>${ list.length } of ${ MAX_PLAYERS } players</small>` : '<h2>Solo race</h2>' }<div class="swatches">${ swatches() }</div>
 				<h3>Track</h3><div class="courses">${ TRACKS.map( ( t, i ) => `<button data-a="track" data-v="${ i }" ${ dis } class="${ i === o.track ? 'on' : '' }"><b>${ esc( t.name ) }</b></button>` ).join( '' ) }</div>
 				<div class="row"><span>Laps</span><span class="seg">${ LAPS.map( ( n ) => `<button data-a="laps" data-v="${ n }" class="${ n === o.laps ? 'on' : '' }" aria-pressed="${ n === o.laps }" ${ dis }>${ n }</button>` ).join( '' ) }</span></div>
+				<div class="row"><span>Speed</span><span class="seg">${ SPEEDS.map( ( [ n ], i ) => `<button data-a="speed" data-v="${ i }" class="${ i === o.speed ? 'on' : '' }" aria-pressed="${ i === o.speed }" ${ dis }>${ n }</button>` ).join( '' ) }</span></div>
 				${ sw( 'Karts bump each other', 'collide', o.collide ) }${ s ? sw( 'Voice chat', 'voiceOn', s.config.voice !== false ) : '' }${ s?.isOwner ? sw( 'Ask me before letting people in', 'auto', ! s.autoAccept ) : '' }
-				${ host ? '<button class="big" data-a="start">Start</button>' : '<p class="wait">Waiting for the host to start.</p>' }<small>${ touch ? 'It drives by itself: steer with your left thumb. Hold Drift round a bend, and let go for a boost.' : `W to go, A and D to steer, S to brake (or the arrow keys). Hold Space round a bend to drift, and let go for a boost. R puts you back on the road.${ s ? ' T to talk, Enter to chat.' : '' }` }</small>` );
+				${ host ? '<button class="big" data-a="start">Start</button>' : '<p class="wait">Waiting for the host to start.</p>' }<small>${ touch ? 'It drives by itself: steer with your left thumb. Hold Drift round a bend, and let go for a boost; or drift again at once the other way to keep it building.' : `W to go, A and D to steer, S to brake (or the arrow keys). Hold Space round a bend to drift, and let go for a boost; or drift again at once the other way to keep it building. R puts you back on the road.${ s ? ' T to talk, Enter to chat.' : '' }` }</small>` );
 
 			}
 			// ---- the menu

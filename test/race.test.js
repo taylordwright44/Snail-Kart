@@ -8,7 +8,8 @@ const race = ( ids = [ 'a', 'b' ] ) => { const here = ids.map( ( id ) => ( { id,
 test( 'a race from the lobby to its results: only the host starts it, once each through', () => {
 
 	const { M, run, act } = race(); run( 0.1 );
-	assert.equal( act( 'b', { type: 'start' } ), false ); assert.ok( act( 'a', { type: 'opts', opts: { laps: 5, track: 9 } } ) ); assert.deepEqual( M.state.opts, { track: 0, laps: 5, collide: true } );
+	assert.equal( act( 'b', { type: 'start' } ), false ); assert.ok( act( 'a', { type: 'opts', opts: { laps: 5, track: 9, speed: 7 } } ) ); assert.deepEqual( M.state.opts, { track: 0, laps: 5, speed: 1, collide: true } );
+	act( 'a', { type: 'opts', opts: { speed: 3 } } ); assert.equal( M.state.opts.speed, 3 ); assert.equal( act( 'b', { type: 'opts', opts: { speed: 0 } } ), false );
 	assert.ok( act( 'a', { type: 'start' } ) ); assert.ok( M.clock() < 0 ); assert.equal( act( 'a', { type: 'done', n: M.state.n, t: 1 } ), false );
 	run( READY + 60 ); assert.equal( M.state.phase, 'race' ); assert.equal( act( 'a', { type: 'done', n: M.state.n - 1, t: 50 } ), false );
 	act( 'a', { type: 'lap', n: M.state.n, t: 31 } ); act( 'a', { type: 'lap', n: M.state.n, t: 29 } ); assert.ok( act( 'a', { type: 'done', n: M.state.n, t: 59.9 } ) ); assert.equal( act( 'a', { type: 'done', n: M.state.n, t: 20 } ), false );

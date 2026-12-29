@@ -11,16 +11,18 @@ export const DT = 1 / 120, TOP = 30, HALF = 0.95; // s; m/s; m: from its middle 
 const ACC = 15, BRAKE = 36, BACK = 9, G = 26, GRIP = 10, SLIDE = 2.7, HOP = 3.4, OUT = 1.3;
 export const LEVELS = [ 0.75, 1.7, 2.9 ], GIVES = [ 0.65, 1.15, 1.9 ]; // s: of drifting for a blue, an orange, a pink spark; of boost, each gives
 export const FAST = 1.36; // (a boost: this much over the top)
+export const LINK = 0.4, KEPT = 0.85; // s: from letting go to drifting the other way, for it to count as one drift; how much of its charge is kept
+const SWING = 0.24, SWINGS = 1.7; // s, rad/s: its tail coming round then
 const BASE = 0.98, MOD = 0.68; // rad/s: how fast a drift turns, and how much steering makes it more or less
 export const turnRate = ( v ) => 2.5 * min( 1, abs( v ) / 6 ) / ( 1 + abs( v ) * 0.045 );
 
-export const newKart = ( d = 0, u = 0 ) => ( { d, s: d, u, h: 0, a: 0, v: 0, w: 0, vh: 0, ground: true, air: 0, slide: 0, charge: 0, level: 0, boost: 0, held: false, out: 0, safe: d, hit: 0, landed: 0, padded: false, gave: 0, steer: 0, pace: 1, spin: 0, ghost: 0 } );
+export const newKart = ( d = 0, u = 0 ) => ( { d, s: d, u, h: 0, a: 0, v: 0, w: 0, vh: 0, ground: true, air: 0, slide: 0, charge: 0, level: 0, boost: 0, held: false, out: 0, safe: d, hit: 0, landed: 0, padded: false, gave: 0, steer: 0, pace: 1, spin: 0, last: null, swing: 0, linked: false, ghost: 0 } );
 export const lapOf = ( T, k ) => Math.floor( k.d / T.L ) + 1;
 
 const at = {};
 export function stepKart( T, k, i, dt = DT ) {
 
-	k.hit = k.landed = k.gave = 0; k.ghost = max( 0, k.ghost - dt );
+	k.hit = k.landed = k.gave = 0; k.linked = false; k.swing = max( 0, k.swing - dt ); if ( k.last && ( k.last.t += dt ) > LINK ) k.last = null; k.ghost = max( 0, k.ghost - dt );
 	if ( k.out ) { // (in the water: lifted back to where it was last on the road)
 
 		k.out += dt; k.vh -= G * dt; k.h = max( - 9, k.h + k.vh * dt );
@@ -35,8 +37,14 @@ export function stepKart( T, k, i, dt = DT ) {
 
 	// ---- drifting: a hop as it's asked for, then round the way it was steered for as long as it's held; let go, it gives a boost
 	if ( i.drift && ! k.held && k.ground && k.v > 8 ) { k.vh = HOP; k.ground = false; k.held = true; }
-	if ( ! i.drift ) { if ( k.slide ) { if ( k.level ) { k.boost = max( k.boost, GIVES[ k.level - 1 ] ); k.gave = k.level; } k.slide = 0; } k.held = false; k.charge = 0; k.level = 0; }
-	if ( k.held && ! k.slide && k.v > 12 && abs( i.steer ) > 0.3 ) k.slide = sign( i.steer );
+	if ( ! i.drift ) { if ( k.slide ) { k.last = { t: 0, slide: k.slide, charge: k.charge, had: k.boost, gives: k.level ? GIVES[ k.level - 1 ] : 0 }; if ( k.level ) { k.boost = max( k.boost, GIVES[ k.level - 1 ] ); k.gave = k.level; } k.slide = 0; } k.held = false; k.charge = 0; k.level = 0; }
+	if ( k.held && ! k.slide && k.v > 12 && abs( i.steer ) > 0.3 ) {
+
+		// (let go, and at once round the other way: the same drift goes on, with most of its charge; the boost it gave is put back in it)
+		k.slide = sign( i.steer ); const l = k.last; k.last = null;
+		if ( l && l.slide === - k.slide ) { k.charge = l.charge * KEPT; if ( l.gives && k.boost <= l.gives ) k.boost = max( 0, l.had - l.t ); k.swing = SWING; k.linked = true; }
+
+	}
 	if ( k.slide && k.ground ) {
 
 		k.charge += dt * ( st * k.slide > 0.3 ? 1.25 : st * k.slide < - 0.3 ? 0.65 : 1 ); k.level = LEVELS.filter( ( t ) => k.charge > t ).length;
@@ -46,8 +54,9 @@ export function stepKart( T, k, i, dt = DT ) {
 
 	// ---- turning: its nose turns, and which way it moves follows as well as the tyres grip
 	let rate = k.slide ? k.slide * BASE + st * MOD : st * turnRate( k.v ) * ( k.v < 0 ? - 1 : 1 );
+	if ( k.swing ) rate += k.slide * SWINGS;
 	if ( k.spin > 0 ) { k.spin -= dt; rate = 0; }
-	if ( ! k.ground ) rate *= 0.45;
+	if ( ! k.ground && ! k.swing ) rate *= 0.45;
 	const t = rate * dt, c = cos( t ), sn = sin( t ), v0 = k.v * c + k.w * sn; k.w = k.w * c - k.v * sn; k.v = v0; k.a += t;
 	if ( k.ground ) { const was = k.w; k.w *= exp( - ( k.slide ? SLIDE : GRIP ) * dt ); if ( k.v > 0 ) k.v = sqrt( k.v * k.v + ( was * was - k.w * k.w ) * 0.92 ); }
 
