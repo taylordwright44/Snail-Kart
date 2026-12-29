@@ -10,7 +10,7 @@ export const U = {
 	golden: uniform( 0 ), cover: uniform( 0.5 ), time: uniform( 0 ), haze: uniform( 420 ), mottle: uniform( 1 ), stars: uniform( 0 ), aurora: uniform( 0 ), moon: uniform( 0 ), lume: uniform( 0 ), blocks: uniform( 0 ), // (blocks: walls of cut stone; moon: how wide, rad; lume: how much what glows does)
 	tileA: C( 0xffffff ), tileB: C( 0xffffff ), moveA: C( 0xffffff ), moveB: C( 0xffffff ), side: C( 0xffffff ), sideB: C( 0xffffff ), boost: C( 0xffffff ), boostB: C( 0xffffff ), rail: C( 0xffffff ), wall: C( 0xffffff ), bumper: C( 0xffffff ),
 	ice: C( 0xffffff ), iceB: C( 0xffffff ), pad: C( 0xffffff ), padB: C( 0xffffff ), cap: C( 0xffffff ), spot: C( 0xffffff ), stem: C( 0xffffff ), solar: C( 0xffffff ), solarB: C( 0xffffff ), rock: C( 0xffffff ), rockB: C( 0xffffff ),
-	spook: C( 0xffffff ), spookB: C( 0xffffff ), glow: C( 0xffffff ),
+	spook: C( 0xffffff ), spookB: C( 0xffffff ), glow: C( 0xffffff ), road: C( 0x85899e ), roadB: C( 0x9397ac ),
 	plankA: C( 0xffffff ), plankB: C( 0xffffff ), grass: C( 0x557f34 )
 };
 

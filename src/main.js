@@ -63,7 +63,7 @@ try {
 		kick( id ) { online?.kick( id ); }, ban( id ) { online?.kick( id, true ); }, pass( id ) { online?.passHost( id ); }, mute( id ) { voice?.mute( id ); }, talk( v ) { voice?.talk( v ); },
 		voiceOn() { const v = online.config.voice === false; online.setConfig( { voice: v } ); save( 'voice', v ); }, auto() { online.autoAccept = ! online.autoAccept; online.setConfig( { ask: ! online.autoAccept } ); },
 		mic( v ) { if ( voice ) voice.input = v; save( 'mic', v ); }, voices( v ) { if ( voice ) voice.volume = v; save( 'voices', v ); },
-		track( i ) { opts( { track: + i } ); }, laps( n ) { opts( { laps: + n } ); }, speed( i ) { opts( { speed: + i } ); }, collide() { opts( { collide: ! state().opts.collide } ); }, start() { G.act( { type: 'start' } ); }, reset() { G.reset(); },
+		track( i ) { opts( { track: + i } ); }, laps( n ) { opts( { laps: + n } ); }, speed( i ) { opts( { speed: + i } ); }, portals() { opts( { portals: ! state().opts.portals } ); }, collide() { opts( { collide: ! state().opts.collide } ); }, start() { G.act( { type: 'start' } ); }, reset() { G.reset(); },
 		again() { G.act( { type: 'lobby' } ); G.act( { type: 'start' } ); ui.menu( false ); }, lobby() { G.act( { type: 'lobby' } ); ui.menu( false ); }, resume() { ui.menu( false ); },
 		leave() { ui.menu( false ); if ( online ) online.leave(); else { G.act( { type: 'lobby' } ); G.stopped(); } }, title() { location.assign( location.pathname + ( outerPage() ? '?in=1' : '' ) ); },
 		chat( text ) { const t = online?.chat( text ); if ( t ) ui.say( myName(), t, me.color ); },
@@ -72,7 +72,7 @@ try {
 	// (the page closed or reloaded: the host's part goes to someone else at once)
 	addEventListener( 'pagehide', () => online?.leave( true ) );
 	let last = performance.now();
-	engine.renderer.setAnimationLoop( () => { const now = performance.now(), dt = Math.min( 0.1, ( now - last ) / 1000 ); last = now; U.time.value = now / 1000; G.frame( dt, now ); voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : song( G.track.theme ) ); ui.update( G ); awake.on = input.touch && ! G.title; engine.render(); } );
+	engine.renderer.setAnimationLoop( () => { const now = performance.now(), dt = Math.min( 0.1, ( now - last ) / 1000 ); last = now; U.time.value = now / 1000; G.frame( dt, now ); voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : song( G.track.theme ) ); ui.update( G ); awake.on = input.touch && ! G.title; G.draw(); } );
 	window.__sk = { G, engine, music, get session() { return online; } }; load.remove();
 	if ( q.get( 'join' ) ) ui.code = q.get( 'join' ); if ( q.has( 'solo' ) ) G.play( null ); if ( q.has( 'host' ) ) document.querySelector( '[data-a=host]' ).click();
 

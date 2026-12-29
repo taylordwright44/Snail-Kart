@@ -16,25 +16,28 @@ export function landOf( T ) {
 	const n = createNoise3( T.def.seed ?? 21 ), G = 24, cells = new Map(), key = ( i, j ) => i * 4096 + j;
 	T.S.forEach( ( q, i ) => { const k = key( Math.floor( q.p[ 0 ] / G ) + 500, Math.floor( q.p[ 2 ] / G ) + 500 ); if ( ! cells.has( k ) ) cells.set( k, [] ); cells.get( k ).push( i ); } );
 	const box = { x0: Infinity, x1: - Infinity, z0: Infinity, z1: - Infinity }; for ( const q of T.S ) { box.x0 = Math.min( box.x0, q.p[ 0 ] ); box.x1 = Math.max( box.x1, q.p[ 0 ] ); box.z0 = Math.min( box.z0, q.p[ 2 ] ); box.z1 = Math.max( box.z1, q.p[ 2 ] ); }
-	const near = ( x, z ) => { // (the nearest of the road's samples within 48 m)
+	const near = ( x, z, low = false ) => { // (the nearest of the road's samples within 48 m)
 
-		const a = Math.floor( x / G ) + 500, b = Math.floor( z / G ) + 500; let best = null, d2 = 48 * 48;
-		for ( let i = a - 2; i <= a + 2; i ++ ) for ( let j = b - 2; j <= b + 2; j ++ ) for ( const k of cells.get( key( i, j ) ) ?? [] ) { const p = T.S[ k ].p, d = ( p[ 0 ] - x ) ** 2 + ( p[ 2 ] - z ) ** 2; if ( d < d2 ) { d2 = d; best = k; } }
+		const a = Math.floor( x / G ) + 500, b = Math.floor( z / G ) + 500; let best = null, d2 = 48 * 48; // (low: only where the road lies on the ground)
+		for ( let i = a - 2; i <= a + 2; i ++ ) for ( let j = b - 2; j <= b + 2; j ++ ) for ( const k of cells.get( key( i, j ) ) ?? [] ) { if ( low && T.S[ k ].off ) continue; const p = T.S[ k ].p, d = ( p[ 0 ] - x ) ** 2 + ( p[ 2 ] - z ) ** 2; if ( d < d2 ) { d2 = d; best = k; } }
 		return best === null ? null : { q: T.S[ best ], d: Math.sqrt( d2 ), i: best };
 
 	};
+	const lows = new Map(); for ( const q of T.S ) if ( q.off ) { const l = [ q.p[ 0 ], q.p[ 1 ] - Math.abs( q.r[ 1 ] ) * ( q.wall + 0.5 ) - 0.8 - ( q.ride ? 1.6 * q.ride : 3.4 ), q.p[ 2 ] ], k = key( Math.floor( l[ 0 ] / G ) + 500, Math.floor( l[ 2 ] / G ) + 500 ); if ( l[ 1 ] < 30 ) ( lows.get( k ) ?? lows.set( k, [] ).get( k ) ).push( l ); }
+	const below = ( x, z ) => { const a = Math.floor( x / G ) + 500, b = Math.floor( z / G ) + 500, out = []; if ( lows.size ) for ( let i = a - 1; i <= a + 1; i ++ ) for ( let j = b - 1; j <= b + 1; j ++ ) out.push( ...( lows.get( key( i, j ) ) ?? [] ) ); return out; };
 	const L = T.def.lake, c = L && T.at( L.s ), lake = L ? ( x, z ) => { const X = x - c.x, Z = z - c.z, along = X * c.f[ 0 ] + Z * c.f[ 2 ], over = X * c.r[ 0 ] + Z * c.r[ 2 ]; return Math.hypot( along / ( L.rz + Math.max( 0, Math.abs( over ) - 14 ) * 0.7 ), over / L.rx ); } : () => 9;
 	const heightAt = ( x, z ) => {
 
 		const out = Math.hypot( Math.max( box.x0 - x, 0, x - box.x1 ), Math.max( box.z0 - z, 0, z - box.z1 ) );
 		let y = 2.5 + 2.4 * n( x * 0.022, 1, z * 0.022 ) + 6 * ( fbm( n, x * 0.008, 5, z * 0.008, { octaves: 3 } ) + 0.2 ) + ease( 35, 260, out ) * ( 38 + 34 * fbm( n, x * 0.006, 2, z * 0.006, { octaves: 3 } ) ) + ease( 260, 900, out ) * 230 * ridged( n, x * 0.0032, 7, z * 0.0032, { octaves: 4 } ) ** 2;
-		const r = near( x, z );
+		const r = near( x, z, true );
 		if ( r ) { // (up, or down, to the road; just under it. Leaning with it as far as the wall)
 
 			const { q, d } = r, u = Math.max( - q.w - 5, Math.min( q.w + 5, ( x - q.p[ 0 ] ) * q.r[ 0 ] + ( z - q.p[ 2 ] ) * q.r[ 2 ] ) ), road = q.p[ 1 ] + q.r[ 1 ] * u - 0.7;
 			y = road + ( y - road ) * ease( q.w + 6, q.w + 30, d );
 
 		}
+		for ( const [ X, Y, Z ] of below( x, z ) ) y = Math.min( y, Y + Math.max( 0, Math.hypot( X - x, Z - z ) - 9 ) * 0.45 ); // (and never up through where it's off it)
 		const w = lake( x, z ); if ( w < 1.6 ) y += ( - 4 - y ) * ease( 1.25, 0.95, w );
 		return y;
 
@@ -61,7 +64,7 @@ export function createWorld( scene, T, theme ) {
 	// ---- what stands about: in squares, one mesh a kind in each, so only what's in view is drawn
 	const own = attribute( 'own', 'float' ), treeMat = toon( { rim: 0.25, colorNode: mix( attribute( 'color', 'vec3' ), attribute( 'tint', 'vec3' ), own ) } ), r = mulberry32( T.def.seed ?? 21 ), SQ = 110, squares = new Map();
 	const geos = {}, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s3 = new THREE.Vector3(), standing = [];
-	const put = ( kind, x, z, k, tint, wide ) => { if ( away( x, z ) < 11.4 + wide * k || lake( x, z ) < 1.35 ) return false; for ( const o of standing ) if ( Math.hypot( o[ 0 ] - x, o[ 1 ] - z ) < o[ 2 ] + wide * k ) return false; standing.push( [ x, z, wide * k ] ); const at = `${ Math.floor( x / SQ ) },${ Math.floor( z / SQ ) },${ kind }`; if ( ! squares.has( at ) ) squares.set( at, { kind, list: [] } ); squares.get( at ).list.push( { x, y: heightAt( x, z ) - 0.35 * k, z, k, a: r() * 6.283, tint } ); return true; };
+	const put = ( kind, x, z, k, tint, wide ) => { if ( away( x, z ) < 11.4 + wide * k || Math.hypot( x - T.S[ 0 ].p[ 0 ], z - T.S[ 0 ].p[ 2 ] ) < 17 || lake( x, z ) < 1.35 ) return false; for ( const o of standing ) if ( Math.hypot( o[ 0 ] - x, o[ 1 ] - z ) < o[ 2 ] + wide * k ) return false; standing.push( [ x, z, wide * k ] ); const at = `${ Math.floor( x / SQ ) },${ Math.floor( z / SQ ) },${ kind }`; if ( ! squares.has( at ) ) squares.set( at, { kind, list: [] } ); squares.get( at ).list.push( { x, y: heightAt( x, z ) - 0.35 * k, z, k, a: r() * 6.283, tint } ); return true; };
 	const pick = ( a ) => a[ Math.floor( r() * a.length ) ], tintOf = ( k ) => pick( theme.tints[ k ] ?? theme.leaves );
 	for ( let i = 0, c = 0; i < 9000 && c < theme.many; i ++ ) { // (near the road, mostly)
 
@@ -84,7 +87,7 @@ export function createWorld( scene, T, theme ) {
 	const tufts = [], LONG = 40;
 	for ( let a = 0; a < T.N; a += LONG ) {
 
-		const spots = []; for ( let i = a; i < Math.min( T.N, a + LONG ); i += 3 ) for ( const d of [ - 1, 1 ] ) for ( let k = 0; k < 4; k ++ ) { const p = T.S[ i ], u = d * ( p.w + 5.6 + k * 2.8 + r() ), x = p.p[ 0 ] + p.r[ 0 ] * u, z = p.p[ 2 ] + p.r[ 2 ] * u; if ( away( x, z ) > p.w + 5.2 && lake( x, z ) > 1.35 ) spots.push( [ x, z ] ); }
+		const spots = []; for ( let i = a; i < Math.min( T.N, a + LONG ); i += 3 ) if ( ! T.S[ i ].off ) for ( const d of [ - 1, 1 ] ) for ( let k = 0; k < 4; k ++ ) { const p = T.S[ i ], u = d * ( p.w + 5.6 + k * 2.8 + r() ), x = p.p[ 0 ] + p.r[ 0 ] * u, z = p.p[ 2 ] + p.r[ 2 ] * u; if ( away( x, z ) > p.w + 5.2 && lake( x, z ) > 1.35 ) spots.push( [ x, z ] ); }
 		if ( ! spots.length ) continue;
 		const m = new THREE.InstancedMesh( blades, gm, spots.length ); spots.forEach( ( [ x, z ], i ) => { const y = heightAt( x, z ), h = 0.9; v.set( ( heightAt( x - h, z ) - heightAt( x + h, z ) ) / ( 2 * h ), 1, ( heightAt( x, z - h ) - heightAt( x, z + h ) ) / ( 2 * h ) ).normalize(); m.setMatrixAt( i, m4.compose( new THREE.Vector3( x, y - 0.06, z ), q.setFromUnitVectors( THREE.Object3D.DEFAULT_UP, v ), s3.set( 1, 0.55 + 0.45 * r(), 1 ) ) ); } );
 		m.computeBoundingSphere(); m.receiveShadow = true; m.visible = false; root.add( m ); tufts.push( m );

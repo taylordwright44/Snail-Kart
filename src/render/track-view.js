@@ -1,6 +1,6 @@
 // The track drawn: road, kerbs, verge, walls, pads, the ramp, the gate at the line. In pieces along it, so what's out of view isn't drawn.
 import * as THREE from 'three/webgpu';
-import { attribute, uv, vec2, vec3, vec4, float, abs, fract, floor, mix, smoothstep, step, fwidth, mx_noise_float, positionWorld, texture, mrt, normalView } from 'three/tsl';
+import { attribute, uv, vec2, vec3, vec4, float, abs, fract, floor, mix, smoothstep, step, fwidth, mx_noise_float, texture, mrt, normalView, normalWorld } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, toon, mottled } from './shade.js';
 
@@ -10,8 +10,8 @@ const KIND = { road: 0, verge: 1, wall: 2, bank: 3 };
 const soft = ( edge, v ) => { const f = fwidth( v ).max( 1e-4 ); return smoothstep( float( edge ).sub( f ), float( edge ).add( f ), v ); };
 const roadMaterial = ( L ) => {
 
-	const k = attribute( 'kind', 'float' ), is = ( n ) => step( n - 0.5, k ).mul( step( k, n + 0.5 ) ), u = uv().x, s = uv().y, edge = attribute( 'edge', 'float' ), sharp = attribute( 'sharp', 'float' );
-	const patch = mx_noise_float( vec3( positionWorld.xz.mul( 0.35 ), 2 ) ), base = mix( vec3( 0.235, 0.25, 0.34 ), vec3( 0.29, 0.31, 0.41 ), smoothstep( - 0.05, 0.05, patch ) );
+	const k = attribute( 'kind', 'float' ), is = ( n ) => step( n - 0.5, k ).mul( step( k, n + 0.5 ) ), u = uv().x, s = uv().y, edge = attribute( 'edge', 'float' ), sharp = attribute( 'sharp', 'float' ), slick = attribute( 'slick', 'float' );
+	const patch = mx_noise_float( vec3( uv().mul( 0.35 ), 2 ) ), crack = smoothstep( 0.035, 0.015, abs( mx_noise_float( vec3( uv().mul( vec2( 0.22, 0.13 ) ), 7 ) ) ) ).mul( 0.6 ), ice = mix( mix( U.ice, U.iceB, smoothstep( - 0.05, 0.05, patch ) ), vec3( 1 ), crack ), base = mix( mix( U.road, U.roadB, smoothstep( - 0.05, 0.05, patch ) ), ice, slick );
 	const dash = float( 1 ).sub( soft( 0.13, abs( u ) ) ).mul( soft( 0.5, fract( s.div( 6 ) ) ) ), line = float( 1 ).sub( soft( 0.1, abs( edge.sub( 0.95 ) ) ) );
 	const kerb = float( 1 ).sub( soft( 0.62, edge ) ), kerbs = mix( vec3( 0.93, 0.2, 0.2 ), vec3( 1, 0.97, 0.92 ), step( 0.5, fract( s.div( 3 ) ) ) );
 	const at = s.sub( 1.5 ), checks = step( abs( at ), 1.5 ), sq = floor( s.div( 0.75 ) ).add( floor( u.div( 0.75 ) ) ).mul( 0.5 ), check = mix( vec3( 0.06, 0.07, 0.12 ), vec3( 1 ), step( 0.25, fract( sq ) ) );
@@ -20,7 +20,9 @@ const roadMaterial = ( L ) => {
 	const v = attribute( 'up', 'float' ), way = step( 0, sharp ).mul( 2 ).sub( 1 ), arrow = step( 0.5, fract( s.add( abs( v.sub( 0.5 ) ).mul( 1.6 ) ).div( 2.4 ) ) ), stripes = step( 0.5, fract( s.div( 4 ) ) );
 	const wall = mix( mix( U.wall, vec3( 1, 0.97, 0.92 ), stripes ), mix( vec3( 1, 0.76, 0.1 ), vec3( 0.13, 0.13, 0.22 ), arrow ), step( 0.02, abs( sharp ) ) );
 	void way; void L;
-	const m = toon( { rim: 0.1, colorNode: road.mul( is( 0 ) ).add( mottled( U.grass ).mul( 1.12 ).mul( is( 1 ) ) ).add( wall.mul( is( 2 ) ) ).add( mix( U.side, U.sideB, step( 0.5, fract( s.div( 6 ) ) ) ).mul( is( 3 ) ) ), side: THREE.DoubleSide } );
+	const m = toon( { rim: 0.1, colorNode: road.mul( is( 0 ) ).add( mottled( U.grass, uv() ).mul( 1.12 ).mul( is( 1 ) ) ).add( wall.mul( is( 2 ) ) ).add( mix( U.side, U.sideB, step( 0.5, fract( s.div( 6 ) ) ) ).mul( is( 3 ) ) ), side: THREE.DoubleSide } );
+	// (its shaded side faces the ground, on a ceiling: light thrown up from there, or it'd be too dark to see the road)
+	m.emissiveNode = m.emissiveNode.add( m.colorNode.mul( smoothstep( 0.25, - 0.6, normalWorld.y ) ).mul( 0.42 ) );
 	return m;
 
 };
@@ -31,7 +33,7 @@ export function createTrackView( scene, T ) {
 	const holes = T.ramps.map( ( g ) => [ g.s + g.len, g.s + g.len + g.gap ] ), pieces = Math.ceil( T.N / PIECE );
 	for ( let q = 0; q < pieces; q ++ ) {
 
-		const P = [], Nn = [], K = [], Uv = [], E = [], H = [], Up = [], I = [], a = q * PIECE, b = Math.min( T.N, a + PIECE );
+		const P = [], Nn = [], K = [], Uv = [], E = [], H = [], Up = [], Sl = [], I = [], a = q * PIECE, b = Math.min( T.N, a + PIECE );
 		// (stations: each sample, and the very ends of a gap)
 		const at = []; for ( let i = a; i <= b; i ++ ) at.push( i * T.STEP ); for ( const h of holes ) for ( const e of h ) if ( e > at[ 0 ] && e < at.at( - 1 ) ) at.push( e ); at.sort( ( x, y ) => x - y );
 		const rows = at.map( ( s ) => ( { s, o: T.at( s === T.L ? 0 : s ) } ) );
@@ -42,7 +44,7 @@ export function createTrackView( scene, T ) {
 			for ( const { s, o } of rows ) {
 
 				const A = p( o ), B = r( o ), first = P.length / 3, nn = n( o );
-				for ( const [ [ u, h ], up ] of [ [ A, 0 ], [ B, 1 ] ] ) { for ( let c = 0; c < 3; c ++ ) P.push( [ o.x, o.y, o.z ][ c ] + o.r[ c ] * u + o.n[ c ] * h ); Nn.push( ...[ 0, 1, 2 ].map( ( c ) => o.r[ c ] * nn[ 0 ] + o.n[ c ] * nn[ 1 ] ) ); K.push( kind ); Uv.push( u, s ); E.push( o.w - Math.abs( u ) ); H.push( Math.abs( o.kr ) > 1 / 48 ? o.kr : 0 ); Up.push( up ); }
+				for ( const [ [ u, h ], up ] of [ [ A, 0 ], [ B, 1 ] ] ) { for ( let c = 0; c < 3; c ++ ) P.push( [ o.x, o.y, o.z ][ c ] + o.r[ c ] * u + o.n[ c ] * h ); Nn.push( ...[ 0, 1, 2 ].map( ( c ) => o.r[ c ] * nn[ 0 ] + o.n[ c ] * nn[ 1 ] ) ); K.push( kind ); Uv.push( u, s ); E.push( o.w - Math.abs( u ) ); H.push( Math.abs( o.kr ) > 1 / 48 ? o.kr : 0 ); Up.push( up ); Sl.push( T.ice( s ) ); }
 				if ( last >= 0 && ! ( open && holes.some( ( [ x, y ] ) => { const m = ( s + was ) / 2; return m > x && m < y; } ) ) ) I.push( last, last + 1, first, first, last + 1, first + 1 );
 				last = first; was = s;
 
@@ -50,7 +52,7 @@ export function createTrackView( scene, T ) {
 
 		};
 		let was = 0;
-		const flat = () => [ 0, 1 ];
+		const flat = () => [ 0, 1 ], deep = ( o ) => DEEP + ( 0.9 - DEEP ) * o.ride, off = ( o ) => o.wall + THICK + 0.6 * ( 1 - o.ride );
 		strip( KIND.road, ( o ) => [ - o.w, 0 ], () => [ 0, 0 ], flat, true ); strip( KIND.road, () => [ 0, 0 ], ( o ) => [ o.w, 0 ], flat, true );
 		for ( const d of [ - 1, 1 ] ) {
 
@@ -58,11 +60,13 @@ export function createTrackView( scene, T ) {
 			strip( KIND.wall, ( o ) => [ d * o.wall, 0 ], ( o ) => [ d * o.wall, WALL ], () => [ - d, 0 ], false );
 			strip( KIND.wall, ( o ) => [ d * o.wall, WALL ], ( o ) => [ d * ( o.wall + THICK ), WALL ], flat, false );
 			strip( KIND.wall, ( o ) => [ d * ( o.wall + THICK ), WALL ], ( o ) => [ d * ( o.wall + THICK ), 0 ], () => [ d, 0 ], false );
-			strip( KIND.bank, ( o ) => [ d * ( o.wall + THICK ), 0 ], ( o ) => [ d * ( o.wall + THICK + 0.6 ), - DEEP ], () => [ d, 0.2 ], true );
+			strip( KIND.bank, ( o ) => [ d * ( o.wall + THICK ), 0 ], ( o ) => [ d * off( o ), - deep( o ) ], () => [ d, 0.2 ], true );
 
 		}
+		// (where it's off the ground, its underside)
+		if ( rows.some( ( { s } ) => T.S[ Math.floor( s / T.STEP ) % T.N ].off ) ) for ( const d of [ - 1, 1 ] ) strip( KIND.bank, ( o ) => [ 0, - deep( o ) ], ( o ) => [ d * off( o ), - deep( o ) ], () => [ 0, - 1 ], true );
 		const g = new THREE.BufferGeometry(); g.setAttribute( 'position', new THREE.Float32BufferAttribute( P, 3 ) ); g.setAttribute( 'normal', new THREE.Float32BufferAttribute( Nn, 3 ) ); g.setAttribute( 'uv', new THREE.Float32BufferAttribute( Uv, 2 ) );
-		for ( const [ n, v ] of Object.entries( { kind: K, edge: E, sharp: H, up: Up } ) ) g.setAttribute( n, new THREE.Float32BufferAttribute( v, 1 ) );
+		for ( const [ n, v ] of Object.entries( { kind: K, edge: E, sharp: H, up: Up, slick: Sl } ) ) g.setAttribute( n, new THREE.Float32BufferAttribute( v, 1 ) );
 		g.setIndex( I ); const m = new THREE.Mesh( g, mat ); m.receiveShadow = m.castShadow = true; root.add( m );
 
 	}

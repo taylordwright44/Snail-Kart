@@ -9,7 +9,8 @@ Snailcats in karts: a cel-shaded racer for one player, or up to twelve over the 
     npm run build      # dist/: a static site, for any host
 
 With the dev server running, in a real Chrome: `node tools/keys.mjs [folder]` plays by key presses and thumbs, `tools/two-players.mjs`
-races two windows against each other (`--netlib`: over the real network), `tools/look.mjs` takes pictures of a lap.
+races two windows against each other (`--netlib`: over the real network), `tools/look.mjs` takes pictures of a lap,
+`tools/portal.mjs` of the portal, the loop and the ceiling (`--webgl`: as where there's no WebGPU).
 
 ## Playing
 
@@ -17,11 +18,20 @@ W or ↑ to go, A and D or the arrows to steer, S or ↓ to brake. Hold Space (o
 pink, and letting go gives a longer boost for each. Let go and drift again at once the other way, and it's one drift: most of its charge is kept. Go held just before "Go!" is a flying start; held too long, the wheels spin. R puts
 you back on the road. A gamepad works too. On a phone the kart goes by itself: the left thumb steers, buttons drift and brake.
 
+Laps can be on other tracks (the lobby's *Portals*): the first and last are at home, every other one in between is somewhere else,
+picked at random as the race starts.
+
 ## How it works
 
 - **Nobody can leave the track** (`game/track.js`, `game/kart.js`). A kart has no x, y, z of its own: only how far along the track it is, how far
   across and how high over it. Across is kept between the walls and high under a ceiling, so there's nowhere else to be, whatever happens. `npm test` throws karts
   about at random to check.
+- **Portals** (`game/route.js`, `render/portal.js`). A race is a list of tracks, one a lap; at its line a ring opens on the next. A kart's
+  place is how far it has come in all, so places, bumps and the walls work through it. The far world is drawn only while the ring is in
+  view, first, into a picture the ring shows.
+- **Walls and ceilings**: a track's point can say which way is up there; leaning, the road holds whoever is on it, at any speed (Monkey
+  Roll's track to ride does, over 10 m/s).
+- **Ice**: a track can have stretches where tyres hardly hold (`ice` in `game/tracks.js`): start turning early.
 - **Tracks** (`game/tracks.js`) are points the road goes through; its bends lean by themselves. Pads and ramps are put on by how far
   along. `npm test` says whether a new one can be raced: not too tight, not through itself, no ground through the road.
 - **Nobody's kart lags for them.** Each player's machine moves its own and sends where it is 30 times a second (`net/pack.js`); the others
@@ -35,4 +45,4 @@ you back on the road. A gamepad works too. On a phone the kart goes by itself: t
 ## Whose it is
 
 Snailcat was made with AI by a friend, for this game's owner. The songs, by their file names: the title's is "Monkey Game" by danyvin, the garden's
-"Aurec House" (by whom isn't given); their terms aren't recorded here yet.
+"Aurec House" (by whom isn't given); Candy Coil's is the one Monkey Roll has for its candy land; Shell Summit's is the one it has for its snowy peaks; their terms aren't recorded here yet.

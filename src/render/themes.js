@@ -1,9 +1,9 @@
 // The places: light, sky, the land's colours and shapes, the stage's tiles. (song: one it borrows, till it has its own)
-export const TILES = { ice: 0x9fdcff, iceB: 0xd9f3ff, pad: 0x3556e8, padB: 0x6fd0ff, cap: 0xa13be0, spot: 0xfff2fb, stem: 0xf3e3cf, solar: 0x1d3fb8, solarB: 0x8fc4ff, rock: 0x8d8496, rockB: 0x5c5468, boost: 0xe8362f, boostB: 0xffe14a, spook: 0x1d6f66, spookB: 0x2f9a86, glow: 0x9dffb8 }; // (unless a place has its own)
+export const TILES = { ice: 0x9fdcff, iceB: 0xd9f3ff, pad: 0x3556e8, padB: 0x6fd0ff, cap: 0xa13be0, spot: 0xfff2fb, stem: 0xf3e3cf, solar: 0x1d3fb8, solarB: 0x8fc4ff, rock: 0x8d8496, rockB: 0x5c5468, boost: 0xe8362f, boostB: 0xffe14a, spook: 0x1d6f66, spookB: 0x2f9a86, glow: 0x9dffb8, road: 0x85899e, roadB: 0x9397ac }; // (unless a place has its own)
 export const THEMES = {
 	garden: { // (a snail's garden: mushrooms and sunflowers as tall as houses.  many: how much stands about; sizes: how wide it is, m, from how big to how big; tints)
 		sun: [ 0.42, 0.7, - 0.42 ], sunCol: 0xfff2cc, strength: 3.1, zenith: 0x1f6fe5, horizon: 0xc4ebff, golden: 0.05, cover: 0.5, haze: 480, fill: [ 0xaedcff, 0x5d7a3a, 1.4 ], song: 'breezy',
-		ground: 0x55ad3a, rock: 0x9a7a55, cap: 0x7ccc58, capAt: 90, grass: 0x5cc040, many: 520,
+		ground: 0x55ad3a, rock: 0x9a7a55, cap: 0x7ccc58, capAt: 90, grass: 0x4aa336, many: 520,
 		trees: [ 'bloom', 'bloom', 'bloom', 'shroom', 'shroom', 'puffs', 'round', 'round', 'palm', 'bush', 'bush', 'rock', 'fern' ],
 		sizes: { bloom: [ 1.1, 1, 2.6 ], shroom: [ 3, 0.8, 2.4 ], puffs: [ 1.6, 1, 1.9 ], round: [ 3, 0.9, 1.6 ], palm: [ 2, 1, 1.6 ], bush: [ 1.2, 0.9, 1.8 ], rock: [ 3.4, 0.5, 1.1 ], fern: [ 1.6, 0.8, 1.3 ] },
 		leaves: [ 0x36a83a, 0x55c23f, 0x2b9440, 0x7fcf45 ], tints: { bloom: [ 0xffc21f, 0xff6fb5, 0xff7a2f, 0xf7f7f2, 0xb45cff ], shroom: [ 0xe8362f, 0xff8a2b, 0xb45cff, 0x2f9bff ], puffs: [ 0xff6fb5, 0xffc21f, 0x25d0c8 ], rock: [ 0xa39a8c, 0x8f8a86 ] },
@@ -23,10 +23,11 @@ export const THEMES = {
 	},
 	peaks: {
 		sun: [ 0.3, 0.5, - 0.6 ], sunCol: 0xffeadc, strength: 2.4, zenith: 0x0c1a52, horizon: 0x6f8fd6, golden: 0, cover: - 1, stars: 0.6, aurora: 1, mottle: 0.12, haze: 480, fill: [ 0xa9c4ff, 0x8a9cd0, 1.5 ], apart: true, // (a polar evening)
-		ground: 0xe4edf8, rock: 0x6f7c92, cap: 0xffffff, capAt: 30, grass: 0xd3e4f2, blades: 0.5, land: 'peaks',
+		ground: 0xe4edf8, rock: 0x6f7c92, cap: 0xffffff, capAt: 30, grass: 0xd3e4f2, blades: 0.5, land: 'peaks', many: 460,
+		sizes: { snowpine: [ 2, 0.9, 2.1 ], crystals: [ 1.9, 0.9, 2 ], igloo: [ 4.6, 0.8, 1.2 ], snowman: [ 1.7, 0.9, 1.7 ] }, tints: { snowpine: [ 0x2f6652, 0x3a7560 ], crystals: [ 0x7fe3ff, 0x9fc4ff, 0xb9a8ff ] },
 		trees: [ ...Array( 12 ).fill( 'snowpine' ), 'crystals', 'igloo', 'snowman' ], near: [ ...Array( 6 ).fill( 'snowpine' ), 'crystals', 'crystals', 'igloo', 'snowman', 'snowman' ], thick: 0.1, leaves: [ 0xeaf3ff ], pines: [ 0x2f6652, 0x3a7560 ],
 		crystal: [ 0x7fe3ff, 0x9fc4ff, 0xb9a8ff ], bright: [ 0xe8362f, 0x2f7fe8, 0xffb52e, 0x21b8a6, 0xff5fa2 ],
-		tiles: { tileA: 0x7a5cff, tileB: 0xece6ff, moveA: 0xff5fa2, moveB: 0xffd9ea, side: 0x3b2f8f, rail: 0x59e0ff, wall: 0x2f7fe0, bumper: 0xff8a2b }
+		tiles: { tileA: 0x7a5cff, tileB: 0xece6ff, moveA: 0xff5fa2, moveB: 0xffd9ea, side: 0x3b2f8f, rail: 0x59e0ff, wall: 0x2f7fe0, bumper: 0xff8a2b, road: 0x56628c, roadB: 0x606d99 }
 	},
 	jungle: {
 		sun: [ 0.35, 0.8, - 0.25 ], sunCol: 0xfff1b8, strength: 2.9, zenith: 0x2b8fc0, horizon: 0xd6f2c4, golden: 0.12, cover: 0.5, haze: 260, fill: [ 0xb9e6c0, 0x3f6a35, 1.4 ], river: - 2.6, water: [ 0x178f86, 0x37bfa8 ], sand: 0xb3a262, temple: true, // (a lost one: temple.js)
@@ -58,10 +59,11 @@ export const THEMES = {
 		tiles: { tileA: 0xe5383b, tileB: 0xfff3dd, moveA: 0x2f6fe0, moveB: 0xffd23f, side: 0x8c2f39, rail: 0xffc53d, wall: 0x2f6fe0, bumper: 0xff4d8d, stem: 0xf7efe4 }
 	},
 	candy: { // (pink icing, sweets for trees)
-		sun: [ 0.42, 0.7, - 0.38 ], sunCol: 0xfff0e2, strength: 2.7, zenith: 0x9a86f0, horizon: 0xffd3e8, golden: 0.06, cover: 0.5, haze: 420, fill: [ 0xffd9ef, 0xd08ab0, 1.5 ], apart: true,
-		ground: 0xff9fc6, rock: 0xa8674a, cap: 0xfff4f8, capAt: 42, grass: 0xffb6d5, blades: 0.45, land: 'hills', seed: 29,
+		sun: [ 0.42, 0.7, - 0.38 ], sunCol: 0xfff0e2, strength: 2.7, zenith: 0x9a86f0, horizon: 0xffd3e8, golden: 0.06, cover: 0.5, haze: 420, fill: [ 0xffe2f2, 0xe6b4cc, 1.5 ], apart: true,
+		ground: 0xff9fc6, rock: 0xa8674a, cap: 0xfff4f8, capAt: 42, grass: 0xffb6d5, blades: 0.45, land: 'hills', seed: 29, many: 420,
+		sizes: { lolly: [ 2.1, 0.9, 2.2 ], cane: [ 2.4, 0.9, 2 ], gumdrops: [ 2.5, 0.7, 1.7 ], floss: [ 2.4, 0.9, 1.7 ], cupcake: [ 2.6, 0.8, 1.9 ] }, tints: {},
 		trees: [ 'lolly', 'cane', 'gumdrops', 'floss', 'cupcake', 'lolly', 'floss' ], near: [ 'gumdrops', 'cane', 'lolly' ], thick: 0.12, leaves: [ 0xff5f9e, 0x5fd6c4, 0xffc845, 0xa97bff, 0x5fb4ff ], pines: [ 0xffffff ],
-		tiles: { tileA: 0xff86ba, tileB: 0xfff3f8, moveA: 0x46c9b8, moveB: 0xdffff6, side: 0x8a5238, sideB: 0xa8694a, rail: 0xffd98a, wall: 0x9b7bff, bumper: 0xff3d7f, ice: 0xffc4e2, iceB: 0xfff0fa, cap: 0xff5f9e, stem: 0xfff6ec, pad: 0xff5fa2, padB: 0xfff0a8 }
+		tiles: { tileA: 0xff86ba, tileB: 0xfff3f8, moveA: 0x46c9b8, moveB: 0xdffff6, side: 0x8a5238, sideB: 0xa8694a, rail: 0xffd98a, wall: 0x9b7bff, bumper: 0xff3d7f, ice: 0xffc4e2, iceB: 0xfff0fa, road: 0x93707c, roadB: 0xa07d88, cap: 0xff5f9e, stem: 0xfff6ec, pad: 0xff5fa2, padB: 0xfff0a8 }
 	},
 	sky: { // (no land either: a sea of clouds far below, and balloons)
 		sun: [ 0.45, 0.62, 0.4 ], sunCol: 0xfff3da, strength: 3, zenith: 0x1f78e0, horizon: 0xd6f0ff, golden: 0, cover: 0.5, haze: 900, fill: [ 0xc6e2ff, 0xbcd0f0, 1.6 ],

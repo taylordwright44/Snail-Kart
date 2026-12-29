@@ -55,7 +55,7 @@ export function createKartView( models, scene ) {
 	const head = bone( 'Head' ), neck = bone( 'Neck' ), ears = [ bone( 'Ear_L' ), bone( 'Ear_R' ) ];
 	let roll = 0, st = 0, yaw = 0, pitch = 0, squash = 0, sv = 0, joy = 0, wasG = 1, first = true; const up = new THREE.Vector3( 0, 1, 0 );
 	return {
-		root, up, pos: root.position,
+		root, up, pos: root.position, at: null, // (at: the world it's in; game.js puts it there)
 		set color( c ) { paint.tint.set( c ); }, get visible() { return root.visible; }, set visible( v ) { root.visible = v; },
 		hit() { ouch.reset().setEffectiveWeight( 1 ).setEffectiveTimeScale( 1.6 ).play(); },
 		update( T, k, dt, cheer = false ) {
@@ -75,7 +75,7 @@ export function createKartView( models, scene ) {
 			void ears;
 
 		},
-		dispose() { mixer.stopAllAction(); who.traverse( ( o ) => o.skeleton?.dispose() ); scene.remove( root ); }
+		dispose() { mixer.stopAllAction(); who.traverse( ( o ) => o.skeleton?.dispose() ); root.removeFromParent(); }
 	};
 
 }

@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, mrt, vec4, normalView } from 'three/tsl';
 
+// (over: which way is up there)
 export function createFx( scene, MAX = 260 ) {
 
 	const s = new THREE.Shape();
@@ -14,15 +15,15 @@ export function createFx( scene, MAX = 260 ) {
 	mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false;
 	scene.add( mesh );
 	return {
-		burst( x, y, z, { n = 12, colors = [ 0xffd23f, 0xffffff ], speed = 4, size = 0.09, up = 2, life = 0.7, g = 9 } = {} ) {
+		burst( x, y, z, { n = 12, colors = [ 0xffd23f, 0xffffff ], speed = 4, size = 0.09, up = 2, life = 0.7, g = 9, over = [ 0, 1, 0 ] } = {} ) {
 
-			for ( let i = 0; i < n && P.length < MAX; i ++ ) { const a = Math.random() * 6.283, u = Math.random() * 2 - 1, r = Math.sqrt( 1 - u * u ) * speed * ( 0.5 + Math.random() * 0.5 ); P.push( { x, y, z, vx: Math.cos( a ) * r, vy: u * speed * 0.6 + up, vz: Math.sin( a ) * r, t: 0, life: life * ( 0.6 + Math.random() * 0.6 ), size, g, r: Math.random() * 6, c: colors[ i % colors.length ] } ); }
+			for ( let i = 0; i < n && P.length < MAX; i ++ ) { const a = Math.random() * 6.283, u = Math.random() * 2 - 1, r = Math.sqrt( 1 - u * u ) * speed * ( 0.5 + Math.random() * 0.5 ); P.push( { x, y, z, vx: Math.cos( a ) * r + over[ 0 ] * up, vy: u * speed * 0.6 + over[ 1 ] * up, vz: Math.sin( a ) * r + over[ 2 ] * up, over, t: 0, life: life * ( 0.6 + Math.random() * 0.6 ), size, g, r: Math.random() * 6, c: colors[ i % colors.length ] } ); }
 
 		},
 		update( dt ) {
 
 			let n = 0;
-			for ( let i = P.length - 1; i >= 0; i -- ) { const p = P[ i ]; p.t += dt; if ( p.t > p.life ) { P[ i ] = P[ P.length - 1 ]; P.pop(); continue; } p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
+			for ( let i = P.length - 1; i >= 0; i -- ) { const p = P[ i ]; p.t += dt; if ( p.t > p.life ) { P[ i ] = P[ P.length - 1 ]; P.pop(); continue; } p.vx -= p.over[ 0 ] * p.g * dt; p.vy -= p.over[ 1 ] * p.g * dt; p.vz -= p.over[ 2 ] * p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
 			for ( const p of P ) { mesh.setMatrixAt( n, m4.compose( v.set( p.x, p.y, p.z ), q.setFromEuler( e.set( p.r + p.t * 7, p.r * 2 + p.t * 9, 0 ) ), sc.setScalar( p.size * Math.min( 1, ( 1 - p.t / p.life ) * 3 ) ) ) ); c.set( p.c ).toArray( tint.array, n * 3 ); n ++; }
 			mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = tint.needsUpdate = true;
 

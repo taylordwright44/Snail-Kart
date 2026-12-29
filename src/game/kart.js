@@ -8,7 +8,7 @@
 import { CEIL } from './track.js';
 const { sin, cos, abs, min, max, sign, sqrt, hypot, atan2, exp } = Math;
 export const DT = 1 / 120, TOP = 30, HALF = 0.95; // s; m/s; m: from its middle to its side
-const ACC = 15, BRAKE = 36, BACK = 9, G = 26, GRIP = 10, SLIDE = 2.7, HOP = 3.4, OUT = 1.3;
+const ACC = 15, BRAKE = 36, BACK = 9, G = 26, GRIP = 10, SLIDE = 2.7, ICE = 0.3, HOP = 3.4, OUT = 1.3;
 export const LEVELS = [ 0.75, 1.7, 2.9 ], GIVES = [ 0.65, 1.15, 1.9 ]; // s: of drifting for a blue, an orange, a pink spark; of boost, each gives
 export const FAST = 1.36; // (a boost: this much over the top)
 export const LINK = 0.4, KEPT = 0.85; // s: from letting go to drifting the other way, for it to count as one drift; how much of its charge is kept
@@ -17,7 +17,7 @@ const BASE = 0.98, MOD = 0.68; // rad/s: how fast a drift turns, and how much st
 export const turnRate = ( v ) => 2.5 * min( 1, abs( v ) / 6 ) / ( 1 + abs( v ) * 0.045 );
 
 export const newKart = ( d = 0, u = 0 ) => ( { d, s: d, u, h: 0, a: 0, v: 0, w: 0, vh: 0, ground: true, air: 0, slide: 0, charge: 0, level: 0, boost: 0, held: false, out: 0, safe: d, hit: 0, landed: 0, padded: false, gave: 0, steer: 0, pace: 1, spin: 0, last: null, swing: 0, linked: false, ghost: 0 } );
-export const lapOf = ( T, k ) => Math.floor( k.d / T.L ) + 1;
+export const lapOf = ( T, k ) => T.lap( k.d );
 
 const at = {};
 export function stepKart( T, k, i, dt = DT ) {
@@ -31,7 +31,7 @@ export function stepKart( T, k, i, dt = DT ) {
 
 	}
 	T.at( k.d, at ); k.s = T.wrap( k.d );
-	const wall = at.wall - HALF, verge = k.ground && abs( k.u ) > at.w + 0.3, floor = T.floor( k.s );
+	const verge = k.ground && abs( k.u ) > at.w + 0.3, floor = T.floor( k.s );
 	k.steer += ( max( - 1, min( 1, i.steer ) ) - k.steer ) * min( 1, dt * 12 );
 	const st = k.steer;
 
@@ -58,7 +58,7 @@ export function stepKart( T, k, i, dt = DT ) {
 	if ( k.spin > 0 ) { k.spin -= dt; rate = 0; }
 	if ( ! k.ground && ! k.swing ) rate *= 0.45;
 	const t = rate * dt, c = cos( t ), sn = sin( t ), v0 = k.v * c + k.w * sn; k.w = k.w * c - k.v * sn; k.v = v0; k.a += t;
-	if ( k.ground ) { const was = k.w; k.w *= exp( - ( k.slide ? SLIDE : GRIP ) * dt ); if ( k.v > 0 ) k.v = sqrt( k.v * k.v + ( was * was - k.w * k.w ) * 0.92 ); }
+	if ( k.ground ) { const was = k.w; k.w *= exp( - ( k.slide ? SLIDE : GRIP ) * ( 1 - ( 1 - ICE ) * T.ice( k.d ) ) * dt ); if ( k.v > 0 ) k.v = sqrt( k.v * k.v + ( was * was - k.w * k.w ) * 0.92 ); }
 
 	// ---- going
 	k.boost = max( 0, k.boost - dt ); k.padded = k.ground && T.pad( k.s, k.u ); if ( k.padded ) k.boost = max( k.boost, 1.1 );
@@ -80,6 +80,7 @@ export function stepKart( T, k, i, dt = DT ) {
 	k.d += ds; k.u += over * dt; k.a -= at.kr * ds; k.a = atan2( sin( k.a ), cos( k.a ) );
 
 	// ---- the walls: along them, slower
+	const wall = T.wall( k.d ) - HALF;
 	if ( abs( k.u ) > wall ) {
 
 		const side = sign( k.u ); k.u = side * wall;
@@ -95,10 +96,10 @@ export function stepKart( T, k, i, dt = DT ) {
 	}
 
 	// ---- up and down: off a ramp's end, or a crest taken fast; never higher than the ceiling
-	const next = T.floor( k.d ), lift = - G * at.n[ 1 ] - at.kv * along * along;
+	const next = T.floor( k.d ), lift = - G * at.pull - ( at.ride > 0 ? 0 : at.kv * along * along ); // (held to a wall or a ceiling, however it bends)
 	if ( k.ground ) {
 
-		if ( next === null || floor === null || next < k.h - 0.4 ) { k.ground = false; const g = T.ramps.find( ( r ) => k.s >= r.s - 2 && k.s < r.s + r.len + 2 ); k.vh = g && along > 0 ? along * g.rise / g.len : 0; }
+		if ( next === null || floor === null || next < k.h - 0.4 ) { k.ground = false; const r = T.ramp( k.d ), g = r && k.s < r.s + r.len + 2 ? r : null; k.vh = g && along > 0 ? along * g.rise / g.len : 0; }
 		else if ( lift > 0 ) { k.ground = false; k.vh = 0; k.h = next; } else { k.h = next; k.vh = 0; k.air = 0; if ( abs( k.u ) < at.w ) k.safe = k.d; }
 
 	}
@@ -106,7 +107,7 @@ export function stepKart( T, k, i, dt = DT ) {
 
 		k.air += dt; k.vh += min( lift, - 4 ) * dt; k.h += k.vh * dt;
 		if ( k.h > CEIL ) { k.h = CEIL; k.vh = min( 0, k.vh ); }
-		if ( next === null ) { if ( k.h < - 1.4 ) { k.out = dt; k.v = k.w = 0; k.slide = 0; k.charge = 0; k.level = 0; k.boost = 0; const g = T.ramps.find( ( r ) => k.s >= r.s && k.s < r.s + r.len + r.gap + 2 ); if ( g ) k.safe = k.d - k.s + g.s + g.len + g.gap + 3; } }
+		if ( next === null ) { if ( k.h < - 1.4 ) { k.out = dt; k.v = k.w = 0; k.slide = 0; k.charge = 0; k.level = 0; k.boost = 0; const g = T.ramp( k.d ); if ( g ) k.safe = k.d - k.s + g.s + g.len + g.gap + 3; } }
 		else if ( k.h <= next ) { if ( k.h < next - 1 && k.vh < 0 ) k.v *= 0.6; k.landed = - k.vh; k.h = next; k.vh = 0; k.ground = true; k.air = 0; }
 
 	}
@@ -117,7 +118,7 @@ export function stepKart( T, k, i, dt = DT ) {
 /** two karts in one another: mine moved by its half, and knocked aside. → how hard, or 0 */
 export function bump( T, k, o ) {
 
-	let ds = ( ( k.d - o.d ) % T.L + T.L * 1.5 ) % T.L - T.L / 2; const du = k.u - o.u;
+	const ds = T.gap( k.d, o.d ), du = k.u - o.u;
 	if ( k.out || k.ghost || abs( k.h - o.h ) > 1.4 || abs( ds ) > 2.3 || abs( du ) > 1.9 ) return 0;
 	const px = 1.9 - abs( du ), ps = 2.3 - abs( ds );
 	if ( px < ps * 1.4 ) { const side = du < 0 ? - 1 : 1, into = max( 0, ( ( o.vu ?? 0 ) - speedOver( k ) ) * side ); k.u += side * px * 0.5; push( k, 0, side * ( into * 0.55 + 1.2 ) ); return into + 1; }

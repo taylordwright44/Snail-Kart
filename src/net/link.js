@@ -1,7 +1,8 @@
 // Between the session (who's here, who runs the race) and the race itself: snapshots, and the others' karts.
 //
 //   const net = link( session, M )          net.others: Map id → { id, name, color, order, st (their latest), shown }
-//   net.frame( now, dt, clock, pose, T )    sends and receives; the others' karts moved to where they'd be by now, along the road:
+//   net.frame( now, dt, clock, pose, T )   (T: the race's laps, route.js)
+//                      sends and receives; the others' karts moved to where they'd be by now, along the road:
 //                                           what's guessed goes round the bends with it, and between the walls
 //   net.act( a )                            a request to whoever runs the race
 const SNAP_MS = 500, POSE_MS = 33;
