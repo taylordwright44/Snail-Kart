@@ -171,13 +171,38 @@ export function createCourseView( scene, T, theme ) {
 const spot = {}, turned = new THREE.Matrix4();
 
 // ---- what's been thrown or dropped: a few of each, moved about
+// a snail's shell: a tube wound in on itself, each turn less than half the one round it, striped; its mouth down in front, its flat sides left and right
+const coil = ( c, dark, lip = 0xfff4dc, R = 0.62 ) => {
+
+	const N = 60, M = 12, TURNS = 2.6, P = [], Co = [], a = new THREE.Color( c ), b = new THREE.Color( dark ), at = ( i, j ) => { const f = i / N, th = f * TURNS * 6.283, r = R * Math.exp( - 0.138 * th ), w = r * 0.43, side = R * 0.62 * ( r / R ) ** 0.3, q = j / M * 6.283, out = r + w * Math.cos( q ), y = - 0.5 + th; return [ side * Math.sin( q ), R * 1.42 + out * Math.sin( y ), out * Math.cos( y ) ]; };
+	const put = ( l, k ) => { for ( const p of l ) { P.push( ...p ); Co.push( k.r, k.g, k.b ); } };
+	for ( let i = 0; i < N; i ++ ) for ( let j = 0; j < M; j ++ ) { const p = at( i, j ), q = at( i + 1, j ), r = at( i + 1, j + 1 ), s = at( i, j + 1 ), k = i % 6 < 2 ? b : a; put( [ p, q, r, p, r, s ], k ); }
+	const g = new THREE.BufferGeometry(); g.setAttribute( 'position', new THREE.Float32BufferAttribute( P, 3 ) ); g.setAttribute( 'color', new THREE.Float32BufferAttribute( Co, 3 ) );
+	// (round to the eye: each point's normal is the tube's own there)
+	const n = []; for ( let i = 0; i < N; i ++ ) for ( let j = 0; j < M; j ++ ) for ( const [ di, dj ] of [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 0 ], [ 1, 1 ], [ 0, 1 ] ] ) { const th = ( i + di ) / N * TURNS * 6.283 - 0.5, q = ( j + dj ) / M * 6.283; n.push( Math.sin( q ), Math.cos( q ) * Math.sin( th ), Math.cos( q ) * Math.cos( th ) ); }
+	g.setAttribute( 'normal', new THREE.Float32BufferAttribute( n, 3 ) ); g.setAttribute( 'uv', new THREE.Float32BufferAttribute( new Float32Array( P.length / 3 * 2 ), 2 ) );
+	const mouth = ( q ) => q.rotateX( 0.5 ).translate( 0, R * 1.42 + R * Math.sin( - 0.5 ), R * Math.cos( - 0.5 ) );
+	return [ g, paint( mouth( new THREE.TorusGeometry( 1, 0.2, 8, 22 ).rotateX( Math.PI / 2 ).scale( R * 0.6, R * 0.55, R * 0.43 ) ), lip ), paint( mouth( new THREE.CylinderGeometry( 1, 1, 0.04, 22 ).scale( R * 0.6, 1, R * 0.43 ) ), 0x3a2230 ), ball( R * 0.17, R * 0.42, R * 1.42, 0, dark ), ball( R * 0.17, - R * 0.42, R * 1.42, 0, dark ) ];
+
+};
+// a banana's peel: four flaps hanging out from the stem, their pale insides turned up at the tips
+const flap = ( turn, long ) => {
+
+	const line = [ [ 0.05, 0.92, 0.13 ], [ 0.24, 0.86, 0.27 ], [ 0.48, 0.58, 0.36 ], [ 0.7, 0.24, 0.37 ], [ 0.98, 0.1, 0.3 ], [ 1.24, 0.2, 0.18 ], [ 1.38, 0.42, 0.05 ] ], out = [], side = ( up ) => line.map( ( [ r, y, w ], i ) => { const [ a, b ] = [ line[ Math.max( 0, i - 1 ) ], line[ Math.min( line.length - 1, i + 1 ) ] ], l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), n = up ? 0.045 : - 0.045; return [ ( r + ( a[ 1 ] - b[ 1 ] ) / l * n ) * long, y + ( b[ 0 ] - a[ 0 ] ) / l * n, w ]; } );
+	for ( const [ up, c ] of [ [ true, 0xffd21f ], [ false, 0xfff6cf ] ] ) { const L = side( up ), P = [], Uv = [], I = []; L.forEach( ( [ r, y, w ], i ) => { for ( const d of [ - 1, 0, 1 ] ) { P.push( d * w, y - ( up ? Math.abs( d ) * 0.05 : 0 ), r ); Uv.push( 0, 0 ); } if ( i ) for ( const q of [ 0, 1 ] ) { const a = ( i - 1 ) * 3 + q, l = up ? [ a, a + 3, a + 1, a + 1, a + 3, a + 4 ] : [ a, a + 1, a + 3, a + 1, a + 4, a + 3 ]; I.push( ...l ); } } ); const g = new THREE.BufferGeometry(); g.setAttribute( 'position', new THREE.Float32BufferAttribute( P, 3 ) ); g.setAttribute( 'uv', new THREE.Float32BufferAttribute( Uv, 2 ) ); g.setIndex( I ); g.computeVertexNormals(); out.push( paint( g.rotateY( turn ), c ) ); }
+	return out;
+
+};
+// Monkey Roll's mine: a dark disc on a striped plate, with a lamp that blinks
+const mine = ( lamp ) => [ ...Array.from( { length: 16 }, ( _, i ) => paint( new THREE.CylinderGeometry( 0.98, 1.08, 0.1, 2, 1, false, i * Math.PI / 8, Math.PI / 8 ).translate( 0, 0.05, 0 ), i % 2 ? 0xffc21f : 0x1d1f27 ) ), rod( 0.66, 0.78, 0.28, 0, 0.22, 0, 0x3a4152, 24 ), ...[ 0, 1, 2, 3 ].map( ( k ) => rod( 0.08, 0.1, 0.18, Math.sin( k * 1.571 + 0.785 ) * 0.5, 0.42, Math.cos( k * 1.571 + 0.785 ) * 0.5, 0xb9c0cc, 8 ) ), ball( 0.31, 0, 0.36, 0, lamp ) ];
 const DROPS = {
-	shell: () => [ ball( 0.72, 0, 0.6, 0, 0x37b24d, 1, 0.8, 1.15 ), paint( new THREE.TorusGeometry( 0.7, 0.13, 8, 22 ).rotateX( Math.PI / 2 ).translate( 0, 0.45, 0 ), 0xfff8ec ), ...[ 0.42, 0.22 ].map( ( r, i ) => paint( new THREE.TorusGeometry( r, 0.07, 6, 18 ).rotateX( Math.PI / 2 ).translate( 0, 1.02 + i * 0.12, 0 ), 0xb2f2bb ) ) ],
-	seeker: () => [ ball( 0.72, 0, 0.6, 0, 0xe8362f, 1, 0.8, 1.15 ), paint( new THREE.TorusGeometry( 0.7, 0.13, 8, 22 ).rotateX( Math.PI / 2 ).translate( 0, 0.45, 0 ), 0xfff8ec ), ...[ - 1, 1 ].flatMap( ( d ) => [ ball( 0.2, d * 0.3, 0.95, 0.62, 0xffffff ), ball( 0.1, d * 0.3, 0.97, 0.8, 0x14213d ), ball( 0.5, d * 0.95, 0.75, - 0.1, 0xffffff, 1, 0.16, 0.55 ) ] ) ],
-	decoy: () => [ ball( 0.95, 0, 1.25, - 0.15, 0xff9a2e, 0.72, 1, 1 ), ...[ 0.62, 0.32 ].flatMap( ( r ) => [ - 1, 1 ].map( ( d ) => paint( new THREE.TorusGeometry( r, 0.09, 6, 20 ).rotateY( Math.PI / 2 ).translate( d * 0.62, 1.25, - 0.15 ), 0xc9521a ) ) ), ball( 0.5, 0, 0.35, 0.2, 0xffe9c2, 1.1, 0.7, 2.6 ), ball( 0.46, 0, 0.95, 1.35, 0xffe9c2 ), ...[ - 1, 1 ].flatMap( ( d ) => [ rod( 0.05, 0.05, 0.6, d * 0.22, 1.5, 1.4, 0xffe9c2, 6 ), ball( 0.17, d * 0.22, 1.85, 1.4, 0xffffff ), ball( 0.09, d * 0.22, 1.87, 1.53, 0x14213d ), ball( 0.1, d * 0.3, 0.88, 1.72, 0xff8fa8, 1, 0.7, 0.5 ) ] ), paint( new THREE.TorusGeometry( 0.95, 0.2, 8, 24 ).rotateX( Math.PI / 2 ).scale( 1, 1, 1.35 ).translate( 0, 0.2, 0.25 ), 0x2f9bff ) ],
+	shell: () => coil( 0x37b24d, 0x1c7a35 ),
+	seeker: () => [ ...coil( 0xe8362f, 0x9c1420 ), ...[ - 1, 1 ].flatMap( ( d ) => [ rod( 0.05, 0.06, 0.5, d * 0.2, 1.72, 0.3, 0xffe9c2, 6 ), ball( 0.17, d * 0.2, 2.0, 0.32, 0xffffff ), ball( 0.09, d * 0.2, 2.02, 0.45, 0x14213d ) ] ), paint( new THREE.ConeGeometry( 0.24, 0.8, 12 ).rotateX( - Math.PI / 2 ).translate( 0, 0.85, - 1.15 ), 0xff9a2e ) ],
+	decoy: () => coil( 0xff9a2e, 0xc9521a, 0xfff4dc, 0.72 ),
+	mine: () => mine( 0x7a1010 ), mineLit: () => mine( 0xff5a3a ),
 	// (a salt shaker with fins, its lid first)
 	salt: () => [ paint( new THREE.CylinderGeometry( 0.52, 0.66, 1.9, 8 ).rotateX( Math.PI / 2 ).translate( 0, 0.7, - 0.1 ), 0xf4f9ff ), paint( new THREE.CylinderGeometry( 0.6, 0.6, 0.24, 16 ).rotateX( Math.PI / 2 ).translate( 0, 0.7, 0.92 ), 0x8d99ae ), ball( 0.57, 0, 0.7, 1.0, 0xb8c2d4, 1, 1, 0.95 ), ...[ [ 0, 0 ], [ 0.26, 0 ], [ - 0.26, 0 ], [ 0, 0.26 ], [ 0, - 0.26 ] ].map( ( [ x, y ] ) => ball( 0.065, x, 0.7 + y, 1.5 - ( x * x + y * y ) * 0.9, 0x14213d ) ), ...[ 0, 1, 2, 3 ].map( ( i ) => paint( new THREE.BoxGeometry( 0.1, 0.75, 0.7 ).translate( 0, 0.85, - 0.85 ).rotateZ( i * Math.PI / 2 + Math.PI / 4 ).translate( 0, 0.7, 0 ), 0xe8362f ) ), ...[ - 1, 1 ].map( ( d ) => box( 0.06, 0.55, 0.5, d * 0.6, 0.7, 0, 0x2f9bff ) ), ball( 0.36, 0, 0.7, - 1.15, 0xff9a2e, 1, 1, 1.5 ) ],
-	banana: () => [ - 0.5, 0.5, 1.6, 2.6 ].map( ( a, i ) => paint( new THREE.TorusGeometry( 0.52, 0.17, 7, 10, 1.5 ).rotateZ( 0.2 ).translate( - 0.1, - 0.1, 0 ).rotateY( a * 1.55 ).translate( 0, 0.4, 0 ), i % 2 ? 0xffe14a : 0xffd21f ) ).concat( ball( 0.34, 0, 0.62, 0, 0xffe14a, 0.8, 1.2, 0.8 ), rod( 0.09, 0.13, 0.32, 0, 1.1, 0, 0x7a5a1e, 7 ) ),
+	banana: () => [ ...[ [ 0.3, 1 ], [ 1.9, 0.9 ], [ 3.3, 1.05 ], [ 4.9, 0.92 ] ].flatMap( ( [ a, l ] ) => flap( a, l ) ), ball( 0.17, 0, 0.88, 0, 0xffd21f, 1, 0.8, 1 ), rod( 0.07, 0.1, 0.3, 0, 1.1, 0, 0x7a5a1e, 7 ) ],
 	slime: () => [ ball( 1, 0, 0.05, 0, 0x8ce04a, 2.4, 0.16, 2.2 ), ball( 1, 1.3, 0.05, 1.2, 0x8ce04a, 1, 0.15, 1 ), ball( 1, - 1.4, 0.05, - 1, 0x8ce04a, 1.1, 0.15, 0.9 ), ...[ [ 0.6, 0.4, 0.3 ], [ - 0.8, 0.7, 0.22 ], [ 0.2, - 0.9, 0.26 ] ].map( ( [ x, z, r ] ) => ball( r, x, 0.2, z, 0xd3ff9e, 1, 0.8, 1 ) ) ]
 };
 export function createItemView( scene ) {
@@ -190,7 +215,7 @@ export function createItemView( scene ) {
 		/** list: [ { kind, d (by this track), u, h, t } ] */
 		update( T, list ) {
 
-			const n = {}; for ( const q of list ) { const i = n[ q.kind ] = ( n[ q.kind ] ?? - 1 ) + 1, m = kinds[ q.kind ].pool[ i ] ?? make( q.kind ); m.visible = true; stand( T, m, q.d, q.u, q.h, q.kind === 'shell' ? q.t * 14 : q.kind === 'seeker' ? Math.sin( q.t * 9 ) * 0.2 : q.kind === 'decoy' ? Math.PI + Math.sin( q.t * 4 ) * 0.25 : q.kind === 'salt' && q.vd < 0 ? Math.PI : 0 ); if ( q.kind === 'salt' ) m.rotateZ( q.t * 5 ); m.scale.setScalar( Math.min( 1, 0.2 + q.t * 5 ) ); }
+			const n = {}; for ( const q of list ) { const look = q.kind === 'mine' && q.t * 2 % 1 < 0.45 ? 'mineLit' : q.kind, i = n[ look ] = ( n[ look ] ?? - 1 ) + 1, m = kinds[ look ].pool[ i ] ?? make( look ); m.visible = true; stand( T, m, q.d, q.u, q.h, q.kind === 'shell' ? q.t * 14 : q.kind === 'seeker' ? Math.sin( q.t * 9 ) * 0.2 : q.kind === 'decoy' ? q.t * 7 : q.kind === 'salt' && q.vd < 0 ? Math.PI : 0 ); if ( q.kind === 'salt' ) m.rotateZ( q.t * 5 ); m.scale.setScalar( Math.min( 1, 0.2 + q.t * 5 ) * ( q.kind === 'decoy' ? 0.8 : 1 ) ); }
 			for ( const [ k, { pool } ] of Object.entries( kinds ) ) for ( let i = ( n[ k ] ?? - 1 ) + 1; i < pool.length; i ++ ) pool[ i ].visible = false;
 
 		}

@@ -6,7 +6,7 @@ export function createRev() {
 
 	const V = {
 		at: 0, reset() { V.at = 0; }, update( dt, held ) { V.at = Math.max( 0, Math.min( 1, V.at + ( held ? UP : - DOWN ) * dt ) ); },
-		start() { const r = V.at; return r >= RED ? { name: 'Too many revs!', boost: 0, spin: 0.8 } : r >= BEST[ 0 ] && r <= BEST[ 1 ] ? { name: 'Perfect start!', boost: 1.7, spin: 0 } : r >= GOOD ? { name: 'Good start!', boost: 0.9, spin: 0 } : { name: '', boost: 0, spin: 0 }; }
+		start() { const r = V.at; return r >= RED ? { name: 'Too many revs!', boost: 0, spin: 0.8 } : r >= BEST[ 0 ] && r <= BEST[ 1 ] ? { name: 'Perfect start!', boost: 2.5, spin: 0 } : r >= GOOD ? { name: 'Good start!', boost: 1.4, spin: 0 } : { name: '', boost: 0, spin: 0 }; }
 	};
 	return V;
 

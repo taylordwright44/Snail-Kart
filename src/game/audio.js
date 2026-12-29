@@ -1,6 +1,25 @@
 // Sounds, all made here (Web Audio): the ball's rumble, knocks, bananas, the countdown, the goal.
 let motor = null, screech = null;
 let ctx = null, out = null, roll = null, gale = null, noise = null, volume = 0.6;
+/** tyres screeching: two notes that rub against each other, shaken by noise so they're rough and never still, and the hiss of the rubber */
+export function tyres( ctx, to ) {
+
+	const n = ctx.sampleRate * 2, b = ctx.createBuffer( 1, n, ctx.sampleRate ), d = b.getChannelData( 0 ); for ( let i = 0; i < n; i ++ ) d[ i ] = Math.random() * 2 - 1;
+	const node = ( kind, o = {}, type ) => { const q = ctx[ `create${ kind }` ](); for ( const k in o ) q[ k ].value = o[ k ]; if ( type ) q.type = type; return q; }, hum = ( at ) => { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.start( 0, at ); return s; };
+	const a = node( 'Oscillator', {}, 'sawtooth' ), c = node( 'Oscillator', {}, 'sawtooth' ), body = node( 'BiquadFilter', { frequency: 1900, Q: 1.6 }, 'bandpass' ), top = node( 'BiquadFilter', { frequency: 4200 }, 'lowpass' ), cry = node( 'Gain', { gain: 0 } ), hiss = node( 'Gain', { gain: 0 } );
+	const slow = node( 'BiquadFilter', { frequency: 45 }, 'lowpass' ), shake = node( 'Gain', { gain: 900 } ), air = node( 'BiquadFilter', { frequency: 2300, Q: 0.8 }, 'bandpass' );
+	hum( 0 ).connect( slow ).connect( shake ); shake.connect( a.frequency ); shake.connect( c.frequency ); a.connect( body ); c.connect( body ); body.connect( top ).connect( cry ).connect( to ); hum( 0.9 ).connect( air ).connect( hiss ).connect( to ); a.start(); c.start();
+	let on = false;
+	return { set( t, k, tight, level, soft ) {
+
+		const hz = 780 + 130 * tight + 55 * level, first = k > 0.05 && ! on; on = k > 0.05;
+		if ( first ) for ( const [ o, m ] of [ [ a, 1.35 ], [ c, 1.75 ] ] ) { o.frequency.cancelScheduledValues( t ); o.frequency.setValueAtTime( hz * m, t ); } // (it bites: a chirp, falling to its note)
+		a.frequency.setTargetAtTime( hz, t, 0.09 ); c.frequency.setTargetAtTime( hz * 1.29, t, 0.09 );
+		cry.gain.setTargetAtTime( soft ? 0 : k * ( 0.06 + 0.025 * tight ), t, on ? 0.035 : 0.07 ); hiss.gain.setTargetAtTime( k * ( soft ? 0.1 : 0.055 ), t, 0.05 );
+
+	} };
+
+}
 export function unlock() {
 
 	if ( ctx ) { if ( ctx.state !== 'running' ) ctx.resume(); return ctx; }
@@ -16,7 +35,7 @@ export function unlock() {
 	{ const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; s.loop = true; f.type = 'bandpass'; f.frequency.value = 500; f.Q.value = 0.7; g.gain.value = 0; s.connect( f ).connect( g ).connect( out ); s.start( 0, 0.7 ); gale = { f, g }; }
 	{ // (the motor: two buzzes a fifth apart, dulled; the tyres: a thin band of noise)
 		const a = ctx.createOscillator(), b = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), k = ctx.createGain(); a.type = 'sawtooth'; b.type = 'triangle'; k.gain.value = 0.7; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = 0; a.connect( f ); b.connect( k ).connect( f ); f.connect( g ).connect( out ); a.start(); b.start(); motor = { a, b, f, g };
-		const s = ctx.createBufferSource(), sf = ctx.createBiquadFilter(), sg = ctx.createGain(); s.buffer = noise; s.loop = true; s.playbackRate.value = 1.8; sf.type = 'bandpass'; sf.frequency.value = 1500; sf.Q.value = 5; sg.gain.value = 0; s.connect( sf ).connect( sg ).connect( out ); s.start(); screech = { f: sf, g: sg };
+		screech = tyres( ctx, out );
 	}
 	return ctx;
 
@@ -45,8 +64,8 @@ function tone( f0, f1, t, { type = 'triangle', gain = 0.25, at = 0 } = {} ) {
 export const sound = {
 	/** the motor: how fast, 0 … 1 and over; k: how loud */
 	engine( v, k = 1, mode = 0 ) { if ( ! motor ) return; const by = [ 1, 0.72, 1.45 ][ mode ], t = ctx.currentTime, gear = v < 0.3 ? v / 0.3 : v < 0.62 ? 0.45 + ( v - 0.3 ) / 0.32 * 0.6 : 0.65 + ( v - 0.62 ) * 1.1, hz = ( 52 + 88 * gear ) * by; motor.a.frequency.setTargetAtTime( hz, t, 0.05 ); motor.b.frequency.setTargetAtTime( hz * 1.5, t, 0.05 ); motor.f.frequency.setTargetAtTime( 260 + 700 * v, t, 0.08 ); motor.g.gain.setTargetAtTime( 0.075 * k, t, 0.08 ); },
-	/** tyres sliding, 0 … 1; level: the spark's, higher each */
-	skid( k, level = 0 ) { if ( ! screech ) return; const t = ctx.currentTime; screech.g.gain.setTargetAtTime( k * 0.5, t, 0.06 ); screech.f.frequency.setTargetAtTime( 1300 + 350 * level, t, 0.05 ); },
+	/** tyres sliding: k how much, 0 … 1; tight: how hard it's steered in, − 1 … 1; level: the spark's, a bit higher each; soft: on grass or water, only a hiss */
+	skid( k, tight = 0, level = 0, soft = false ) { if ( screech ) screech.set( ctx.currentTime, k, tight, level, soft ); },
 	spark( level ) { const f = [ 0, 660, 880, 1175 ][ level ]; tone( f, f * 1.5, 0.16, { type: 'square', gain: 0.07 } ); },
 	lap() { [ 784, 1047, 1319 ].forEach( ( f, i ) => tone( f, f, 0.2, { gain: 0.18, at: i * 0.08 } ) ); },
 	/** it changes: to a boat, a plane, a kart again */

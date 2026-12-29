@@ -5,7 +5,7 @@
 import * as THREE from 'three/webgpu';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { attribute, mix, mrt, normalView, positionViewDirection, texture, time, uniform, uv, float, vec3, vec4 } from 'three/tsl';
+import { attribute, color, mix, mrt, normalView, positionViewDirection, texture, time, uniform, uv, float, vec3, vec4 } from 'three/tsl';
 import { toon } from './shade.js';
 import { loadAll } from './assets.js';
 import { FLIP } from '../game/kart.js';
@@ -14,6 +14,18 @@ import { CHARACTERS, known } from '../game/characters.js';
 const WHEELS = [ [ - 0.78, 0.33, 0.82, 0.33 ], [ 0.78, 0.33, 0.82, 0.33 ], [ - 0.84, 0.4, - 0.78, 0.4 ], [ 0.84, 0.4, - 0.78, 0.4 ] ];
 const { damp } = THREE.MathUtils;
 let made = null;
+// a flame, from its foot up y: an orange one, seen only from inside ( so it's an edge about the other ), and in it a yellow one
+let fire = null; function flame() {
+
+	if ( ! fire ) {
+
+		const g = new THREE.LatheGeometry( [ [ 0, 0 ], [ 0.13, 0.01 ], [ 0.23, 0.2 ], [ 0.25, 0.42 ], [ 0.19, 0.78 ], [ 0.09, 1.2 ], [ 0, 1.6 ] ].map( ( p ) => new THREE.Vector2( ...p ) ), 14 ), out = new THREE.MeshBasicNodeMaterial( { side: THREE.BackSide } ), inner = new THREE.MeshBasicNodeMaterial();
+		out.colorNode = color( 0xff5a14 ); inner.colorNode = color( 0xffd93d ); fire = { g, out, inner };
+
+	}
+	const all = new THREE.Group(), a = new THREE.Mesh( fire.g, fire.out ), b = new THREE.Mesh( fire.g, fire.inner ); b.scale.set( 0.62, 0.72, 0.62 ); all.add( a, b ); return all;
+
+}
 function parts() {
 
 	if ( made ) return made;
@@ -24,7 +36,7 @@ function parts() {
 		...[ - 1, 1 ].map( ( d ) => paint( blob( d * 0.56, 0.43, - 0.25, 0.22, 0.2, 0.72 ), 0xffffff, 1 ) ), paint( blob( 0, 0.24, 0, 0.72, 0.12, 1.2 ), 0x2a3350 ),
 		paint( new THREE.TorusGeometry( 0.5, 0.09, 8, 26 ).rotateX( Math.PI / 2 ).scale( 1, 1, 1.42 ).translate( 0, 0.6, - 0.12 ), 0xffd23f ), // (round the seat)
 		paint( blob( 0, 0.48, 1.52, 0.13, 0.13, 0.1 ), 0xffd23f ), ...[ - 0.27, 0.27 ].map( ( x ) => paint( blob( x, 0.55, 1.33, 0.12, 0.13, 0.1 ), 0xfffbe8 ) ),
-		...[ - 0.3, 0.3 ].map( ( x ) => paint( rod( 0.1, 0.13, 0.5 ).rotateX( - 1.2 ).translate( x, 0.5, - 1.32 ), 0x8d97b5 ) ),
+		...[ - 0.36, 0.36 ].flatMap( ( x ) => [ paint( rod( 0.13, 0.1, 0.8 ).rotateX( - 1.2 ).translate( x, 0.5, - 1.32 ), 0xb9c3da ), paint( new THREE.TorusGeometry( 0.13, 0.03, 8, 18 ).rotateX( Math.PI / 2 - 1.2 ).translate( x, 0.64, - 1.69 ), 0x7c88a8 ), paint( rod( 0.11, 0.11, 0.03 ).rotateX( - 1.2 ).translate( x, 0.65, - 1.7 ), 0x343b57 ) ] ), // (the exhausts)
 		...[ - 0.5, 0.5 ].map( ( x ) => paint( new THREE.BoxGeometry( 0.08, 0.5, 0.2 ).translate( x, 0.72, - 1.08 ), 0x2a3350 ) ), paint( new THREE.BoxGeometry( 1.5, 0.08, 0.42 ).rotateX( - 0.15 ).translate( 0, 0.98, - 1.13 ), 0xffffff, 1 ),
 		paint( new THREE.TorusGeometry( 0.17, 0.035, 6, 16 ).rotateX( - 0.6 ).translate( 0, 0.88, 0.36 ), 0x2a3350 ), paint( rod( 0.03, 0.03, 0.4 ).rotateX( - 0.6 - Math.PI / 2 + Math.PI ).translate( 0, 0.76, 0.52 ), 0x2a3350 ), // (the wheel)
 		...[ 0.82, - 0.78 ].map( ( z ) => paint( rod( 0.06, 0.06, 1.5 ).rotateZ( Math.PI / 2 ).translate( 0, 0.34, z ), 0x2a3350 ) )
@@ -76,7 +88,7 @@ function sit( body, clips ) {
 const M = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), Q = new THREE.Quaternion(), at = {};
 export function createKartView( models, scene, character ) {
 
-	const P = parts(), root = new THREE.Group(), tilt = new THREE.Group(), turn = new THREE.Group(), paint = { tint: new THREE.Color() }; root.add( turn ); turn.add( tilt ); scene.add( root );
+	const P = parts(), fires = [ - 0.36, 0.36 ].map( ( x ) => { const m = flame(); m.position.set( x, 0.63, - 1.66 ); m.rotation.set( - 0.72, 0, x > 0 ? - 0.22 : 0.22 ); /* (up and out, to be seen from behind) */ m.visible = false; return m; } ), root = new THREE.Group(), tilt = new THREE.Group(), turn = new THREE.Group(), paint = { tint: new THREE.Color() }; root.add( turn ); turn.add( tilt ); scene.add( root ); tilt.add( ...fires );
 	const hull = new THREE.Mesh( P.body, P.mat ); hull.userData.paint = paint; hull.castShadow = true; hull.receiveShadow = true; tilt.add( hull );
 	const wheels = WHEELS.map( ( [ x, y, z, r ], i ) => { const g = new THREE.Group(), w = new THREE.Mesh( P.wheel, P.mat ); w.userData.paint = paint; w.scale.setScalar( r ); w.castShadow = true; g.position.set( x, y, z ); g.add( w ); tilt.add( g ); return { g, w, x, y, z, r, front: i < 2 }; } );
 	const more = ( g, x, y, z ) => { const m = new THREE.Mesh( g, P.mat ); m.userData.paint = paint; m.castShadow = true; m.position.set( x, y, z ); m.visible = false; tilt.add( m ); return m; }, floats = more( P.floats, 0, 0, 0 ), wings = more( P.wings, 0, 0, 0 ), prop = more( P.prop, 0, 0.62, - 1.62 );
@@ -93,7 +105,7 @@ export function createKartView( models, scene, character ) {
 
 	};
 	be( character );
-	let roll = 0, st = 0, yaw = 0, pitch = 0, squash = 0, sv = 0, joy = 0, wasG = 1, sea = 0, air = 0, high = 0, climb = 0, age = Math.random() * 9, first = true, seen = null, flip = 0, way = 0, spun = 0, blown = 0, gilt = false; const own = new THREE.Color(), up = new THREE.Vector3( 0, 1, 0 );
+	let roll = 0, st = 0, yaw = 0, pitch = 0, squash = 0, sv = 0, joy = 0, wasG = 1, sea = 0, air = 0, high = 0, climb = 0, age = Math.random() * 9, first = true, seen = null, flip = 0, way = 0, spun = 0, blown = 0, gilt = false, blaze = 0; const own = new THREE.Color(), up = new THREE.Vector3( 0, 1, 0 );
 	return {
 		root, up, pos: root.position, at: null, // (at: the world it's in; game.js puts it there)
 		get character() { return id; }, set character( v ) { be( v ); },
@@ -105,7 +117,7 @@ export function createKartView( models, scene, character ) {
 			Z.set( ...[ 0, 1, 2 ].map( ( i ) => at.f[ i ] * c + at.r[ i ] * s ) ); Y.fromArray( at.n ); if ( first ) up.copy( Y ); up.lerp( Y, 1 - Math.exp( - ( k.g ? 14 : 3 ) * dt ) ).normalize(); Z.addScaledVector( up, - Z.dot( up ) ).normalize(); X.crossVectors( up, Z );
 			root.quaternion.setFromRotationMatrix( M.makeBasis( X, up, Z ) ); root.position.set( ...T.place( k.d, k.u, k.h ) ); first = false;
 			// (leaning, sliding out, nose up in the air, down on its springs as it lands)
-			st = damp( st, k.st ?? 0, 12, dt ); roll = damp( roll, ( k.st ?? 0 ) * Math.min( 1, Math.abs( k.vd ) / 18 ) * 0.09 + ( k.s ?? 0 ) * 0.07, 8, dt ); yaw = damp( yaw, ( k.s ?? 0 ) * 0.24, 9, dt );
+			st = damp( st, k.st ?? 0, 12, dt ); roll = damp( roll, ( k.st ?? 0 ) * Math.min( 1, Math.abs( k.vd ) / 18 ) * 0.09 + ( k.s ?? 0 ) * 0.07, 8, dt ); yaw = damp( yaw, k.s ? k.s * ( 0.36 + 0.2 * ( k.st ?? 0 ) * k.s ) : 0, 9, dt ); // (drifting: its tail further out the tighter it's steered)
 			pitch = damp( pitch, k.g ? ( k.b ? - 0.06 : 0 ) + ( k.rise ?? 0 ) : - 0.1, 7, dt );
 			if ( k.g && ! wasG ) sv = - 2.4; wasG = k.g; sv += ( - squash * 260 - sv * 17 ) * dt; squash += sv * dt; squash = Math.max( - 0.16, Math.min( 0.16, squash ) );
 			// (floats out on the sea, wings in the air, the wheels folded flat; rocked by the waves; banking, and nose to where it climbs or dives)
@@ -121,6 +133,8 @@ export function createKartView( models, scene, character ) {
 			if ( k.dip ) { tilt.position.y -= 0.16 * k.dip; tilt.rotation.x -= 0.16 * k.dip; }
 			blown = damp( blown, k.e & 4 ? 1 : 0, k.e & 4 ? 9 : 26, dt ); film.visible = blown > 0.03; if ( film.visible ) film.scale.setScalar( blown * ( 1 + 0.03 * Math.sin( age * 6 ) ) );
 			if ( k.e & 8 ) { gilt = true; paint.tint.setHSL( age * 1.6 % 1, 1, 0.6 ); } else if ( gilt ) { gilt = false; paint.tint.copy( own ); }
+			// (flames out of the exhausts for as long as it's boosted, a burst of them as it begins)
+			blaze = k.b || k.e & 8 ? blaze > 0.9 ? damp( blaze, 1, 5, dt ) : 1.55 : damp( blaze, 0, 11, dt ); fires.forEach( ( m, i ) => { m.visible = blaze > 0.04; const f = 1 + 0.2 * Math.sin( age * 47 + i * 2 ) + 0.13 * Math.sin( age * 83 + i ); m.scale.set( blaze * ( 1.12 - 0.12 * f ), blaze * f, blaze * ( 1.12 - 0.12 * f ) ); } );
 			joy = damp( joy, cheer ? 1 : 0, 6, dt ); idle.setEffectiveWeight( 1 - joy ); cheers.setEffectiveWeight( joy ); mixer.update( dt );
 			if ( sat ) { limbs[ 0 ][ 0 ].position.copy( sat.at ); for ( const [ b, q, leg ] of limbs ) if ( leg ) b.quaternion.copy( q ); else if ( joy < 0.99 ) b.quaternion.slerp( q, 1 - joy ); }
 			// (looking where it goes; ears back with the wind)

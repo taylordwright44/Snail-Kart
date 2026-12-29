@@ -3,12 +3,12 @@
 // sharp bends, leaps off waves, and flips when it's up for long enough.
 //   const drive = createDriver( { skill (0 … 1), lane (m: how far to one side it keeps), rand } );   drive( T, k, wants? ) → what stepKart takes
 //     wants: ( d, u ) → how much it would like to be there (coins, boxes: less than 0; what's been dropped: more), or nothing
-import { turnRate, speedAlong, speedOver, SLIDES, FLIP, G } from './kart.js';
+import { turnRate, speedAlong, speedOver, arcFor, FLIP, G } from './kart.js';
 import { DECK } from './course.js';
 const { abs, min, max, sign, atan2, sqrt } = Math;
 export function createDriver( { skill = 1, lane = 0, rand = Math.random } = {} ) {
 
-	const { BASE, MOD } = SLIDES, o = {}, sf = {}, bl = {}, i = { steer: 0, gas: 1, brake: false, drift: false, lift: 0, lost: false };
+	const o = {}, sf = {}, bl = {}, i = { steer: 0, gas: 1, brake: false, drift: false, lift: 0, lost: false };
 	let think = 0, to = 0, way = null, seen = null, slow = 0, bold = true, late = 0;
 	const line = ( T, d, ahead, w ) => max( - 1, min( 1, ahead * 26 ) ) * min( w, 9 ) * 0.55 * skill + lane * ( 1 - min( 1, abs( ahead ) * 26 ) );
 	/** how bad it is to steer for u, seen from here */
@@ -50,8 +50,8 @@ export function createDriver( { skill = 1, lane = 0, rand = Math.random } = {} )
 			else { way = null; home = line( T, k.d, ahead, w ); half = 0; }
 			if ( fly ) to = hoop ? hoop.u : home; else {
 
-				let best = Infinity; const all = half ? [ home, home - half * 0.7, home + half * 0.7, home - half * 0.35, home + half * 0.35 ] : [ home, k.u ]; if ( ! half ) for ( let q = - 6; q <= 6; q ++ ) all.push( q / 6 * ( w - 1.4 ) );
-				for ( const u of all ) { const c = cost( T, k, u, home, v, wants ); if ( c < best ) { best = c; to = u; } }
+				let best = Infinity; const kept = to, pits = [ 0, 26 ].some( ( a ) => T.near( T.wrap( k.d + a ) ).holes.some( ( q ) => ! q.over ) ), all = half ? [ home, home - half * 0.7, home + half * 0.7, home - half * 0.35, home + half * 0.35 ] : [ home, k.u ]; if ( ! half ) for ( let q = - 6; q <= 6; q ++ ) all.push( q / 6 * ( w - 1.4 ) );
+				if ( pits ) all.push( kept ); for ( const u of all ) { const c = cost( T, k, u, home, v, wants ) - ( pits && abs( u - kept ) < 0.8 ? 14 : 0 ); /* (a side once chosen is kept to, unless another's much better) */ if ( c < best ) { best = c; to = u; } }
 
 			}
 			bold = rand() < 0.5 + 0.5 * skill; late = 0.35 + 0.5 * rand();
@@ -67,8 +67,9 @@ export function createDriver( { skill = 1, lane = 0, rand = Math.random } = {} )
 		} else if ( ! k.held ) i.drift = on && skill > 0.5 && tight > 0.62 && k.v > 20 && abs( rate ) > 0.55 && sign( rate ) === sign( sharp );
 		else if ( k.slide ) i.drift = ! ( tight < 0.36 || rate * k.slide < - 0.1 || ( k.level >= 2 && tight < 0.5 ) );
 		else i.drift = k.air < 0.6 && ! k.ground && k.mode !== 2;
+		if ( ! k.held && ! k.soft && ! sea && ! fly && k.ground && skill > 0.4 && k.v > 31 && ! T.pit( k.d, k.u ) && T.pit( k.d + 2.6, k.u ) ) i.drift = true; // (a hole, and no way round it now: hopped)
 		if ( ! k.ground && ! fly && k.big && ! k.slide ) { const under = T.floor( k.d + v * 0.4, k.u, k.h ) ?? 0, left = ( k.vh + sqrt( max( 0, k.vh * k.vh + 2 * G * max( 0, k.h - under ) ) ) ) / G; i.drift = bold && skill > 0.3 && k.trick < 0.05 && left > FLIP + 0.12 && ! k.was; }
-		i.steer = k.slide ? ( rate - k.slide * BASE ) / ( MOD * k.tune.turn ) : i.drift && ! sea && k.ground ? sign( sharp ) : rate / max( 0.3, turnRate( v ) * k.tune.turn );
+		i.steer = k.slide ? k.slide * arcFor( rate * k.slide, k.tune.turn ) : i.drift && ! sea && k.ground ? sign( sharp ) : rate / max( 0.3, turnRate( v ) * k.tune.turn );
 		i.steer = max( - 1, min( 1, i.steer ) ); i.brake = false; i.gas = 1;
 		return i;
 

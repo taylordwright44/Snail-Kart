@@ -46,7 +46,7 @@ for ( const [ i, def ] of TRACKS.entries() ) {
 }
 const T = getTrack( 0 ), run = ( k, i, s, each = () => {} ) => { for ( let t = 0; t < s; t += DT ) { stepKart( T, k, i ); each( k ); } };
 const run2 = ( k, i, s ) => { for ( let t = 0; t < s; t += DT ) stepKart( ring, k, i ); };
-test( 'top speed, and a boost over it', () => { const k = newKart( 10 ), drive = createDriver( { skill: 0.4 } ); k.d = 125; let best = 0; for ( let t = 0; t < 4; t += DT ) { stepKart( T, k, drive( T, k ) ); best = Math.max( best, k.v ); } assert.ok( best > TOP * 0.93 && best < TOP * 1.1, `${ best }` ); k.boost = 2; let fast = 0; run( k, drive( T, k ), 1, () => { fast = Math.max( fast, k.v ); } ); assert.ok( fast > TOP * 1.2 && fast < TOP * FAST * 1.02, `${ fast }` ); } );
+test( 'top speed, and a boost over it', () => { const k = newKart( 10 ), drive = createDriver( { skill: 0.4 } ); k.d = 125; let best = 0; for ( let t = 0; t < 9; t += DT ) { stepKart( T, k, drive( T, k ) ); if ( t < 2 ) assert.ok( k.v < TOP * 0.8, 'it takes a while' ); best = Math.max( best, k.v ); } assert.ok( best > TOP * 0.93 && best < TOP * 1.1, `${ best }` ); k.boost = 2; let fast = 0; run( k, drive( T, k ), 1, () => { fast = Math.max( fast, k.v ); } ); assert.ok( fast > TOP * 1.2 && fast < TOP * FAST * 1.02, `${ fast }` ); } );
 const ring = createTrack( { name: 'ring', points: Array.from( { length: 12 }, ( _, i ) => [ 45 * Math.sin( i * Math.PI / 6 ), 0, 45 * Math.cos( i * Math.PI / 6 ), 9 ] ) } ), way = Math.sign( ring.at( 5 ).kr );
 test( 'a drift: sparks while it is held, and a boost let go; steered harder it turns tighter', () => {
 
@@ -54,6 +54,13 @@ test( 'a drift: sparks while it is held, and a boost let go; steered harder it t
 	assert.ok( go( 1 ).turned > go( - 1 ).turned + 0.4 );
 	const { k } = go( - 0.5 ); run2( k, { steer: - way * 0.2, gas: 1, drift: true }, 0.7 ); assert.equal( k.slide, way ); assert.ok( k.level >= 1 );
 	stepKart( ring, k, { steer: 0, gas: 1, drift: false } ); assert.ok( k.gave >= 1 && k.boost >= GIVES[ 0 ] - 0.01 );
+
+} );
+test( 'a drift is steered: in, tight; let go, about a bend; out, nearly straight; a tap is some of it', () => {
+
+	const how = ( plan ) => { const k = newKart( 5 ); k.v = 30; run2( k, { steer: way, gas: 1, drift: true }, 0.35 ); let turned = 0; for ( let t = 0; t < 1.2; t += DT ) { const a = k.a, d = k.d; k.u = 0; stepKart( ring, k, { steer: way * plan( t ), gas: 1, drift: true } ); if ( t > 0.6 ) turned += ( k.a - a + ring.at( d ).kr * ( k.d - d ) ) * way; } assert.equal( k.slide, way ); return turned / 0.6; };
+	const tight = how( () => 1 ), mid = how( () => 0 ), wide = how( () => - 1 ), tap = how( ( t ) => ( t % 0.3 < 0.1 ? 1 : 0 ) ), half = how( () => 0.5 );
+	assert.ok( tight > mid * 1.8 && wide < mid * 0.25 && wide >= 0, `${ tight } ${ mid } ${ wide }` ); assert.ok( tap > mid * 1.05 && tap < tight * 0.75 && half > mid * 1.2 && half < tight * 0.85, `${ tap } ${ half }` );
 
 } );
 test( 'a gap: over at speed; too slow is down it, three coins the poorer, and put back beyond it', () => {
@@ -73,13 +80,38 @@ test( 'flips: landed, a boost, more for more; caught half way, a stumble; a tap 
 	const late = go( 12, [ 24 / 26 - 0.15 ] ); assert.ok( late.botched && ! late.did && ! late.boost );
 
 } );
+test( 'a flip to the side goes that way, and stops there; one forward stays in line', () => {
+
+	const go = ( steer ) => { const k = newKart( 60 ), T0 = getTrack( 0 ); k.v = 30; launch( k, 13 ); let at = null; for ( let t = 0; t < 0.95; t += DT ) { stepKart( T0, k, { steer: t > 0.1 && t < 0.13 ? steer : 0, gas: 1, drift: t > 0.1 && t < 0.13 } ); if ( at === null && t > 0.6 ) at = k.u; } return [ k.u, k.u - at ]; };
+	const r = go( 1 ), l = go( - 1 ), f = go( 0 ); assert.ok( r[ 0 ] > 2.8 && r[ 0 ] < 5 && l[ 0 ] < - 2.8 && l[ 0 ] > - 5 && Math.abs( f[ 0 ] ) < 0.5 && Math.abs( r[ 1 ] ) < 0.8, JSON.stringify( [ r, l, f ] ) );
+
+} );
 test( 'hit: spun round, slower, three coins gone; a bubble takes it once; gold feels nothing; not twice at once', () => {
 
-	const k = Object.assign( newKart( 5 ), { v: 30, coins: 5 } ); assert.ok( strike( k ) ); assert.ok( k.coins === 2 && k.v < 15 && k.dizzy > 1 ); assert.ok( ! strike( k ) ); for ( let t = 0; t < 1.2; t += DT ) stepKart( ring, k, { steer: 0, gas: 1 } ); assert.ok( ! k.dizzy && ! strike( k ), 'and none for a moment after' );
+	const k = Object.assign( newKart( 5 ), { v: 30, coins: 5 } ); assert.ok( strike( k ) ); assert.ok( k.coins === 2 && k.v < 24 && k.v > 18 && k.dizzy > 1 ); assert.ok( ! strike( k ) ); for ( let t = 0; t < 1.2; t += DT ) { stepKart( ring, k, { steer: 0, gas: 1 } ); assert.ok( k.v > 10, `it slides on: ${ k.v }` ); } assert.ok( ! k.dizzy && ! strike( k ), 'and none for a moment after' );
 	const b = Object.assign( newKart( 5 ), { bubble: 5, coins: 5 } ); assert.ok( ! strike( b ) && ! b.bubble && b.coins === 5 && b.popped ); assert.ok( ! strike( Object.assign( newKart( 5 ), { star: 3 } ) ) );
 
 } );
-test( 'coins: faster with more, up to a hundred', () => { const top = ( coins ) => { const k = Object.assign( newKart( 20 ), { coins } ); let v = 0; for ( let t = 0; t < 4; t += DT ) { k.u = 0; k.a = 0; k.d = 20; stepKart( T, k, { steer: 0, gas: 1 } ); v = Math.max( v, k.v ); } return v; }; assert.equal( COINS, 100 ); assert.ok( top( 100 ) > top( 0 ) * 1.06 && top( 100 ) < top( 0 ) * 1.08 && top( 20 ) > top( 0 ) * 1.02 && top( 60 ) > top( 20 ) ); } );
+test( 'into a wall, however straight, or a rock: slowed and off along the road, never stopped', () => {
+
+	for ( const deg of [ 20, 45, 70, 90 ] ) { const k = Object.assign( newKart( 125, T.wall( 125 ) - 2 ), { v: 34, a: deg * Math.PI / 180 } ); let hit = 0, least = 99; for ( let t = 0; t < 1; t += DT ) { stepKart( T, k, { steer: 0, gas: 1 } ); hit = Math.max( hit, k.hit ); least = Math.min( least, Math.hypot( k.v, k.w ) ); } assert.ok( hit > 5 && least > 10 && speedAlong( k ) > 12, `${ deg }: ${ least } ${ speedAlong( k ) }` ); }
+	const B = getTrack( 3 ), q = B.near( [ ...Array( 370 ).keys() ].map( ( i ) => i * 10 ).find( ( s ) => B.near( s ).rocks.length ) ).rocks[ 0 ], k = Object.assign( newKart( q.s - 15, q.u ), { v: 34 } ); for ( let t = 0; t < 2.5; t += DT ) stepKart( B, k, { steer: 0, gas: 1 } ); assert.ok( k.d > q.s + 12, `round it: ${ k.d - q.s }` );
+
+} );
+test( 'coins: faster with more, up to a hundred', () => { const top = ( coins ) => { const k = Object.assign( newKart( 20 ), { coins } ); let v = 0; for ( let t = 0; t < 12; t += DT ) { k.u = 0; k.a = 0; k.d = 20; stepKart( T, k, { steer: 0, gas: 1 } ); v = Math.max( v, k.v ); } return v; }; assert.equal( COINS, 100 ); assert.ok( top( 100 ) > top( 0 ) * 1.06 && top( 100 ) < top( 0 ) * 1.08 && top( 20 ) > top( 0 ) * 1.02 && top( 60 ) > top( 20 ) ); } );
+test( 'run into from behind: nobody is held there; the one with more behind it goes by, faster, the other slower and aside', () => {
+
+	const ram = ( front, back, by ) => { const a = Object.assign( newKart( 60, 0, tuned( front ) ), { v: 30, pace: 0.85 } ), b = Object.assign( newKart( 56.5, 0, tuned( back ) ), { v: 30 + by } ), T0 = getTrack( 0 ); let won = 0, lost = 0, early = 0; for ( let t = 0; t < 1.6; t += DT ) { for ( const k of [ a, b ] ) stepKart( T0, k, { steer: 0, gas: 1 } ); const as = ( k ) => ( { d: k.d, u: k.u, h: k.h, vd: speedAlong( k ), vu: speedOver( k ), m: k.tune.mass, b: k.boost > 0 } ), p = as( a ), q = as( b ); bump( T0, a, q ); bump( T0, b, p ); won ||= b.won ? 1 : a.won ? - 1 : 0; lost ||= a.shoved ? 1 : b.shoved ? - 1 : 0; if ( won && ! early && t > 0.5 ) early = speedAlong( b ) - speedAlong( a ); a.shoved = b.shoved = 0; a.won = b.won = false; } return { a, b, won, lost, early }; };
+	const E = [ 3, 3, 3, 3, 3 ]; for ( const by of [ 1.5, 4, 10 ] ) { const r = ram( E, E, by ); assert.ok( r.won === 1 && r.lost === 1 && r.b.d > r.a.d + 2.3 && r.early > 4 && Math.abs( r.a.u - r.b.u ) > 1.9, `${ by }: ${ r.b.d - r.a.d } ${ r.early }` ); }
+	const r = ram( [ 3, 2, 6, 3, 1 ], [ 6, 3, 0, 3, 3 ], 4 ); assert.ok( r.won === - 1 && r.lost === - 1 && r.a.d > r.b.d, 'the heavy one in front wins' );
+
+} );
+test( 'a hole: driven over it, down; hopped at its edge, over; by its rim, no harm', () => {
+
+	const T0 = getTrack( 0 ), q = T0.holes.find( ( h ) => ! h.over ); const go = ( hop, u = q.u, v = 36 ) => { const k = Object.assign( newKart( q.s - 14, u ), { v } ); for ( let t = 0; t < 1.1; t += DT ) { k.a = 0; k.u = u; stepKart( T0, k, { steer: 0, gas: 1, drift: hop && k.d > q.s - 1.5 } ); if ( k.out ) return false; } return true; };
+	for ( const v of [ 25, 36, 48 ] ) assert.ok( ! go( false, q.u, v ), `${ v }` ); assert.ok( go( true ) ); assert.ok( go( false, q.u + q.w - 0.3 ) );
+
+} );
 test( 'two karts side by side push each other apart, about the finish line too', () => { for ( const d of [ 200, 0 ] ) { const a = newKart( d, 0.4 ), b = newKart( d + 0.2 + T.L * 0, - 0.4 ); for ( let q = 0; q < 30; q ++ ) { bump( T, a, { ...b, vd: 0, vu: 0 } ); bump( T, b, { ...a, vd: 0, vu: 0 } ); } assert.ok( a.u - b.u > 1.7 ); } } );
 const meet = ( A, B, s = 0.5 ) => { const a = Object.assign( newKart( 125, 0, tuned( A.tune ) ), { v: 28 }, A ), b = Object.assign( newKart( 125, 0, tuned( B.tune ) ), { v: 28 }, B ); let shoved = [ 0, 0 ], won = [ false, false ]; a.tune = tuned( A.tune ); b.tune = tuned( B.tune ); for ( let t = 0; t < s; t += DT ) { for ( const k of [ a, b ] ) stepKart( T, k, { steer: 0, gas: 1 } ); const as = ( k ) => ( { d: k.d, u: k.u, h: k.h, vd: speedAlong( k ), vu: speedOver( k ), m: k.tune.mass, b: k.boost > 0 } ), p = as( a ), q = as( b ); bump( T, a, q ); bump( T, b, p ); [ a, b ].forEach( ( k, i ) => { shoved[ i ] ||= k.shoved; won[ i ] ||= k.won; } ); } return { a, b, shoved, won }; };
 test( 'run into from the side: thrown well aside, coins lost to whoever did it; the heavier hardly', () => {

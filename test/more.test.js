@@ -44,7 +44,7 @@ test( 'a slipstream: pulled along, then thrown forward; not beside, too far behi
 	assert.equal( after( 6, 0.5 ).slung, 1 ); assert.ok( after( 6, 0.5 ).tow > 0.9 ); for ( const q of [ after( 6, 3 ), after( TOW.to + 2, 0 ), after( - 6, 0 ), after( 6, 0, 5 ) ] ) assert.ok( q.slung === 0 && q.tow === 0 );
 
 } );
-test( 'the start: nothing, good, perfect, too much; eased off, it falls again', () => { const at = ( s ) => { const V = createRev(); for ( let t = 0; t < s; t += 1 / 60 ) V.update( 1 / 60, true ); return V; }; assert.deepEqual( [ 0.4, 1.05, 1.27, 2 ].map( ( s ) => at( s ).start().boost ), [ 0, 0.9, 1.7, 0 ] ); assert.ok( at( 2 ).start().spin > 0 ); const V = at( 2 ); for ( let i = 0; i < 15; i ++ ) V.update( 1 / 60, false ); assert.equal( V.start().name, 'Perfect start!' ); } );
+test( 'the start: nothing, good, perfect, too much; eased off, it falls again', () => { const at = ( s ) => { const V = createRev(); for ( let t = 0; t < s; t += 1 / 60 ) V.update( 1 / 60, true ); return V; }; assert.deepEqual( [ 0.4, 1.05, 1.27, 2 ].map( ( s ) => at( s ).start().boost ), [ 0, 1.4, 2.5, 0 ] ); assert.ok( at( 2 ).start().spin > 0 ); const V = at( 2 ); for ( let i = 0; i < 15; i ++ ) V.update( 1 / 60, false ); assert.equal( V.start().name, 'Perfect start!' ); } );
 test( 'round the bay, by road, by boat and by wing', () => { const { t, modes } = drive( T, { seed: 2 } ); assert.equal( modes.size, 3 ); assert.ok( t < 115 ); } );
 test( 'six karts racing in a bunch: bumps never fling anyone', () => {
 

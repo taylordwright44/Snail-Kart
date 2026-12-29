@@ -51,6 +51,8 @@ export function createCourse( T, def ) {
 			return o;
 
 		},
+		/** well inside a hole in the road ( its very edge is forgiven ) */
+		pit( s, u ) { s = wrap( s ); for ( const q of near( s ).holes ) if ( ! q.over && s > q.s + 1.2 && s < q.s + q.len - 0.6 && abs( u - q.u ) < q.w - 0.5 ) return q; return null; },
 		floor: ( s, u = 0, h = Infinity ) => C.surf( s, u, h ).h,
 		/** what's in the way, beside: { u: where it stops, side } or null (the side of a ramp, or of a bridge that's too low to go under) */
 		block( s, u, h, o ) { s = wrap( s ); for ( const q of near( s ).tops ) if ( s >= q.s + 1 && s < q.s + q.len ) { const a = q.at( s ); if ( a.h > h + STEP_UP && ( q.solid || a.h < h + 2.3 ) && abs( u - a.u ) < a.w + SIDES ) { o.side = u < a.u ? - 1 : 1; o.u = a.u + o.side * ( a.w + SIDES ); return o; } } return null; },

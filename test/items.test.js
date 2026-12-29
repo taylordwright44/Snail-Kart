@@ -11,7 +11,7 @@ const T = getTrack( 0 ), R = createRoute( [ T, T ] ), DT = 1 / 60;
 const two = ( lag = 0.08 ) => {
 
 	let now = 0; const wire = [], M = [ 0, 1 ].map( ( i ) => { const m = { said: [], who: { id: i ? 'b' : 'a', k: newKart( 0 ), place: i + 1, of: 2 } }; m.W = createItems( { rand: mulberry32( 3 + i ), tell: ( q ) => wire.push( { to: 1 - i, at: now + lag, q: JSON.parse( JSON.stringify( q ) ) } ), said: ( what, who, x, by ) => m.said.push( [ what, who?.id ?? null, x?.kind ?? x, by ] ) } ); m.W.start( R ); return m; } );
-	const all = () => M.map( ( { who: { id, k } } ) => ( { id, d: k.d, u: k.u, h: k.h, star: k.star } ) );
+	const all = () => M.map( ( { who: { id, k } } ) => ( { id, d: k.d, u: k.u, h: k.h, vd: k.v, star: k.star } ) );
 	return { M, all, run( s, each = () => {} ) { for ( let t = 0; t < s; t += DT ) { now += DT; for ( let i = wire.length - 1; i >= 0; i -- ) if ( wire[ i ].at <= now ) { const [ w ] = wire.splice( i, 1 ); M[ w.to ].W.hear( w.q, lag ); } for ( const m of M ) m.W.step( DT, [ m.who ], all() ); each(); } } };
 
 };
@@ -34,6 +34,30 @@ test( 'dropped behind: it lies there for whoever comes, not for the one who drop
 	const s = two(), [ c, d ] = s.M; c.who.k.d = 60; d.who.k.d = 20; give( c, 'slime' ); c.W.use( c.who, s.all() ); c.who.k.d = 200; s.run( 2, () => { d.who.k.d += 25 * DT; } ); assert.ok( d.who.k.slime > 0 && ! d.who.k.dizzy );
 
 } );
+test( 'a guard snail: round and round its kart, both see it there; it takes a hit from any side, what lies ahead too, and is not spent on whoever drives by', () => {
+
+	const out = ( b = 400 ) => { const q = two(), [ a ] = q.M; a.who.k.d = 60; q.M[ 1 ].who.k.d = b; give( a, 'decoy' ); a.W.use( a.who, q.all() ); q.run( 1.5, () => { a.who.k.d += 30 * DT; } ); return q; };
+	{ const { M: [ a, b ], run } = out(), at = new Set(); run( 2, () => { for ( const m of [ a, b ] ) { const t = m.W.things[ 0 ], x = t.d - a.who.k.d, y = t.u - a.who.k.u; assert.ok( Math.abs( Math.hypot( x, y ) - 2.4 ) < 0.6 ); at.add( `${ x > 0 }${ y > 0 }` ); } } ); assert.equal( at.size, 4, 'all round it' ); assert.ok( ! a.who.k.hurt ); assert.equal( a.W.threat( a.who ), null ); }
+	for ( const q of [ { kind: 'shell', d: - 25, vd: 58 }, { kind: 'shell', d: 25, vd: - 22 }, { kind: 'seeker', d: - 25, vd: 58, at: 'a' }, { kind: 'banana', d: 1, vh: 0 }, { kind: 'slime', d: 2, vh: 0 } ] ) { const { M: [ a, b ], run } = out(); a.W.hear( { k: 'use', q: { id: 'x', by: 'b', u: 0, h: 0, ...q, d: a.who.k.d + q.d } } ); run( 1.5 ); assert.ok( ! a.who.k.hurt && ! a.who.k.slime && a.said.some( ( s ) => s[ 0 ] === 'blocked' ), `${ q.kind } ${ q.d }` ); assert.equal( a.W.things.length + b.W.things.length, 0 ); }
+	const { M: [ a, b ], all, run } = out(); give( a, 'seeker' ); a.W.use( a.who, all() ); run( 0.3 ); assert.ok( a.W.things.some( ( t ) => t.kind === 'decoy' ), 'its own go out past it' ); Object.assign( b.who.k, { d: a.who.k.d - 2.4, u: 0 } ); run( 2 ); assert.ok( ! b.who.k.hurt && a.W.things.some( ( t ) => t.kind === 'decoy' ) );
+
+} );
+test( 'warned of whatever could hit them: one sent for someone else too, gold behind, and what lies ahead ( that one softly )', () => {
+
+	const one = ( q, k = {} ) => { const { M: [ a, b ], all, run } = two(); a.who.k.d = 20; Object.assign( b.who.k, { d: 60, u: 0, v: 20 }, k ); run( 0.05 ); if ( q ) b.W.hear( { k: 'use', q: { id: 'x', by: 'a', u: 0, h: 0, ...q } } ); run( 0.2 ); return b.W.threat( b.who ); };
+	assert.equal( one( null ), null ); for ( const kind of [ 'shell', 'seeker' ] ) { const w = one( { kind, d: 30, vd: 58, at: 'nobody' } ); assert.ok( w && w.kind === kind && ! w.ahead && ! w.soft, kind ); }
+	assert.equal( one( { kind: 'shell', d: 30, u: 9, vd: 58 } ), null, 'well to one side' ); assert.equal( one( { kind: 'shell', d: 90, vd: 58 } ), null, 'gone by' );
+	for ( const kind of [ 'banana', 'slime' ] ) { const w = one( { kind, d: 80, vh: 0 } ); assert.ok( w?.soft && w.ahead && w.kind === kind, kind ); assert.equal( one( { kind, d: 45, vh: 0 } ), null ); }
+	const { M: [ a, b ], run } = two(); Object.assign( a.who.k, { d: 30, v: 40, star: 5 } ); Object.assign( b.who.k, { d: 60, v: 20 } ); run( 0.1 ); assert.equal( b.W.threat( b.who )?.kind, 'star' );
+
+} );
+test( 'a mine: whoever drives on it is thrown up, and whoever is by them, and the next mine goes with it; as many as peels, and no more to drop than before', () => {
+
+	const { M: [ a, b ], all, run } = two(); a.who.k.d = 60; b.who.k.d = 45; Object.assign( a.who.k, { d: 51.5 } ); for ( const m of [ a, b ] ) for ( const [ id, d ] of [ [ 'm1', 50 ], [ 'm2', 47.5 ], [ 'm3', 90 ] ] ) m.W.hear( { k: 'use', q: { id, kind: 'mine', by: 'z', d, u: d === 50 ? 2.5 : 0, h: 0 } } );
+	run( 0.6, () => { b.who.k.d += 5 * DT; } ); assert.ok( b.who.k.hurt === 'mine' && b.who.k.sprung === 9 && a.who.k.hurt === 'mine' ); for ( const m of [ a, b ] ) assert.deepEqual( m.W.things.map( ( t ) => t.id ), [ 'm3' ] );
+	const r = mulberry32( 4 ), c = {}; for ( let i = 0; i < 20000; i ++ ) { const id = pick( 1, 8, r ); c[ id ] = ( c[ id ] ?? 0 ) + 1; } assert.ok( Math.abs( c.mine / c.banana - 1 ) < 0.12 && Math.abs( ( c.mine + c.banana ) / 20000 - 3.5 / 13.6 ) < 0.05, JSON.stringify( c ) );
+
+} );
 test( 'gold: whoever they touch', () => { const { M: [ a, b ], all, run } = two(); a.who.k.d = 20; b.who.k.d = 21; give( a, 'star' ); a.W.use( a.who, all() ); run( 0.1 ); assert.ok( a.who.k.star > 6 && b.who.k.hurt === 'star' && ! a.who.k.hurt ); } );
 test( 'coins and boxes: taken, gone, back again; no more than there may be; two things at a time, and not at once', () => {
 
@@ -51,7 +75,7 @@ test( 'every coin and box in the way is picked up, on every lap, through portals
 } );
 test( 'whoever is last gets what brings them on; the first, what guards them; salt only when it may', () => {
 
-	const n = ( place, salt ) => { const r = mulberry32( 9 ), c = {}; for ( let i = 0; i < 4000; i ++ ) { const id = pick( place, 8, r, salt ); c[ id ] = ( c[ id ] ?? 0 ) + 1; } return ( ...l ) => l.reduce( ( t, id ) => t + ( c[ id ] ?? 0 ), 0 ) / 4000; }, first = n( 1 ), last = n( 8 ), fast = [ 'dash', 'dash3', 'star' ], guard = [ 'banana', 'slime', 'decoy', 'bubble' ];
+	const n = ( place, salt ) => { const r = mulberry32( 9 ), c = {}; for ( let i = 0; i < 4000; i ++ ) { const id = pick( place, 8, r, salt ); c[ id ] = ( c[ id ] ?? 0 ) + 1; } return ( ...l ) => l.reduce( ( t, id ) => t + ( c[ id ] ?? 0 ), 0 ) / 4000; }, first = n( 1 ), last = n( 8 ), fast = [ 'dash', 'dash3', 'star' ], guard = [ 'banana', 'mine', 'slime', 'decoy', 'bubble' ];
 	assert.ok( first( ...guard ) > 0.8 && first( ...fast ) < 0.06 && ! first( 'star', 'seeker', 'salt' ) ); assert.ok( last( ...fast ) > 0.65 && last( ...guard ) < 0.06 && last( 'salt' ) > 0.05 ); assert.equal( n( 8, false )( 'salt' ), 0 ); assert.ok( n( 4 )( 'shell', 'seeker' ) > 0.25 );
 
 } );
