@@ -9,6 +9,14 @@ export const THEMES = {
 		leaves: [ 0x36a83a, 0x55c23f, 0x2b9440, 0x7fcf45 ], tints: { bloom: [ 0xffc21f, 0xff6fb5, 0xff7a2f, 0xf7f7f2, 0xb45cff ], shroom: [ 0xe8362f, 0xff8a2b, 0xb45cff, 0x2f9bff ], puffs: [ 0xff6fb5, 0xffc21f, 0x25d0c8 ], rock: [ 0xa39a8c, 0x8f8a86 ] },
 		tiles: { side: 0xa8602c, sideB: 0xc98042, wall: 0x2f7fe8, rail: 0xffd23f }
 	},
+	bay: { // (islands in a warm sea)
+		sun: [ 0.45, 0.72, - 0.36 ], sunCol: 0xfff3d2, strength: 3.1, zenith: 0x1b72e8, horizon: 0xbdeeff, golden: 0.04, cover: 0.47, haze: 620, fill: [ 0xaee4ff, 0x8a8a5a, 1.45 ], song: 'sky',
+		ground: 0x62bd45, rock: 0xb58a62, cap: 0x86d060, capAt: 120, grass: 0x52ab3a, many: 420,
+		trees: [ 'palm', 'palm', 'palm', 'palm', 'fern', 'bush', 'rock', 'parasol', 'conch', 'bloom' ],
+		sizes: { palm: [ 2, 1, 1.9 ], fern: [ 1.6, 0.8, 1.3 ], bush: [ 1.2, 0.9, 1.8 ], rock: [ 3.4, 0.5, 1.1 ], parasol: [ 2.8, 0.9, 1.2 ], conch: [ 1.9, 0.8, 1.9 ], bloom: [ 1.1, 0.9, 1.7 ] },
+		leaves: [ 0x36a83a, 0x55c23f, 0x2b9440, 0x7fcf45 ], tints: { parasol: [ 0xff5a4a, 0x2f9bff, 0xffb52e, 0xff6fb5 ], conch: [ 0xff9d7a, 0xffb3c7, 0xf7c873, 0xb79cff ], bloom: [ 0xff6fb5, 0xffc21f, 0xff7a2f ], rock: [ 0xb8a88e, 0xa39a8c ] },
+		tiles: { side: 0xb07a45, sideB: 0xd09a5c, wall: 0xff7a4a, rail: 0xffd23f, road: 0x8f8d98, roadB: 0x9d9ba6 }
+	},
 	meadow: {
 		sun: [ 0.45, 0.72, 0.35 ], sunCol: 0xffebc0, strength: 3.1, zenith: 0x1c6ae0, horizon: 0xc6e8fa, golden: 0.04, cover: 0.49, haze: 480, fill: [ 0xa8cff5, 0x6a7a4a, 1.4 ], river: - 2.6, farm: true, apart: true,
 		ground: 0x5b8f35, rock: 0x8a8f86, cap: 0xf4f8ff, capAt: 95, grass: 0x6aa23a, blades: 1, land: 'hills',

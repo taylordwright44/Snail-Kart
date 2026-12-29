@@ -7,13 +7,16 @@
 //     pads: [ { s, len, u?, w? } ]                speed pads (no u: right across)
 //     ice: [ { s, len } ]                         tyres hardly hold there
 //     high: m                                     over that it stands clear of the ground (q.off: so does whatever holds you)
+//     sea: [ { s, len } ]                         no road but water, at height def.water: a boat there
+//     air: [ { s, len } ]                         no road at all: it flies, up and down as well (T.top: how high)
+//     hoops: [ { s, u, h } ]                      in the air, to go through for a boost
 //     ramps: [ { s, len, rise, gap } ]            up over len m, then no road for gap m
 //   T.at( s, o )      → { x, y, z, f, r, n, kr, kv, w, wall }    f ahead, r right, n up; kr, kv: how it bends to the right, and up, 1/m
 //   T.place( s, u, h )  → [ x, y, z ]       T.floor( s ) how high the road is there (a ramp), or null over a gap
 //   T.leg( s )        → { T, from, i }: a race's laps can be on different tracks (route.js); a track alone is all one
 //   T.wall( s )       how far across anyone can go: a verge beyond the road's edge
 const { hypot, max, min, abs, floor, sqrt } = Math;
-export const VERGE = 3.2, EDGE = 0.8, CEIL = 14; // m: grass between the road and the wall (EDGE: where it holds you); nobody gets higher than this
+export const VERGE = 3.2, EDGE = 0.8, CEIL = 14, SKY = 9, HOOP = 2.5; // m (SKY: how high over its way they can fly; HOOP: a hoop's middle to its rim): grass between the road and the wall (EDGE: where it holds you); nobody gets higher than this
 const cross = ( a, b ) => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ], dot = ( a, b ) => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ];
 const unit = ( a ) => { const l = hypot( ...a ) || 1; return [ a[ 0 ] / l, a[ 1 ] / l, a[ 2 ] / l ]; };
 
@@ -48,14 +51,17 @@ export function createTrack( def ) {
 	const calm = ( list, R ) => list.map( ( _, i ) => { const o = [ 0, 0, 0, 0, 0, 0, 0 ]; for ( let j = - R; j <= R; j ++ ) { const p = list[ ( ( i + j ) % list.length + list.length ) % list.length ]; for ( let c = 0; c < 7; c ++ ) o[ c ] += p[ c ] / ( 2 * R + 1 ); } return o; } );
 	const { out, L, N, STEP } = even( calm( calm( calm( even( fine ).out, 7 ), 7 ), 5 ) ), S = out.map( ( p ) => ( { p, up: unit( p.slice( 4 ) ) } ) );
 	const near = ( i ) => S[ ( i % N + N ) % N ];
+	// (where it's water it lies flat, just on it)
+	const wraps = ( s ) => ( s % L + L ) % L, seas = def.sea ?? [], airs = def.air ?? [], hoops = def.hoops ?? [], within = ( list, s, soft ) => { let k = 0; for ( const q of list ) k = max( k, min( 1, ( s - q.s ) / soft, ( q.s + q.len - s ) / soft ) ); return k; };
+	S.forEach( ( q, i ) => { q.wet = within( seas, i * STEP, 14 ); q.flat = within( seas.map( ( w ) => ( { s: w.s - 45, len: w.len + 90 } ) ), i * STEP, 35 ); /* (and leans no more, some way before) */ q.aloft = within( airs, i * STEP, 1 ) > 0; q.p[ 1 ] += ( ( def.water ?? 0 ) - q.p[ 1 ] ) * q.wet; } );
 	// ---- the way it goes, and leaning into its bends
 	for ( let i = 0; i < N; i ++ ) S[ i ].f = unit( [ 0, 1, 2 ].map( ( c ) => near( i + 1 ).p[ c ] - near( i - 1 ).p[ c ] ) );
-	S.forEach( ( q, i ) => { let k = 0; for ( let j = - 8; j <= 8; j ++ ) k += near( i + j ).up[ 1 ] < 0.96 ? 1 / 17 : 0; q.ride = k; q.off = k > 0 || q.p[ 1 ] > ( def.high ?? Infinity ); } );
+	S.forEach( ( q, i ) => { let k = 0; for ( let j = - 8; j <= 8; j ++ ) k += near( i + j ).up[ 1 ] < 0.96 ? 1 / 17 : 0; q.ride = k; q.off = k > 0 || q.wet >= 1 || q.aloft || q.p[ 1 ] > ( def.high ?? Infinity ); } );
 	const bend = S.map( ( q, i ) => { const a = near( i - 3 ).f, b = near( i + 3 ).f, r = unit( cross( q.f, q.up ) ); return dot( [ 0, 1, 2 ].map( ( c ) => b[ c ] - a[ c ] ), r ) / ( 6 * STEP ); } );
 	S.forEach( ( q, i ) => {
 
 		let k = 0, m = 0; for ( let j = - 14; j <= 14; j ++ ) { const g = 15 - abs( j ); k += bend[ ( ( i + j ) % N + N ) % N ] * g; m += g; }
-		const lean = max( - 0.3, min( 0.3, k / m * 6 ) ) * ( 1 - q.ride ), r = unit( cross( q.f, q.up ) ), up = cross( r, q.f ), c = Math.cos( lean ), s = Math.sin( lean );
+		const lean = max( - 0.3, min( 0.3, k / m * 6 ) ) * ( 1 - q.ride ) * ( 1 - q.flat ), r = unit( cross( q.f, q.up ) ), up = cross( r, q.f ), c = Math.cos( lean ), s = Math.sin( lean );
 		// (into the bend: turning right, the right side goes down)
 		q.r = [ 0, 1, 2 ].map( ( j ) => r[ j ] * c - up[ j ] * s ); q.n = [ 0, 1, 2 ].map( ( j ) => up[ j ] * c + r[ j ] * s ); q.w = q.p[ 3 ]; q.wall = q.w + VERGE + ( EDGE - VERGE ) * q.ride;
 		// (how hard it's pulled to the road, of the usual: by its weight, or held)
@@ -64,9 +70,9 @@ export function createTrack( def ) {
 	} );
 	S.forEach( ( q, i ) => { const a = near( i - 3 ).f, b = near( i + 3 ).f, d = [ 0, 1, 2 ].map( ( c ) => ( b[ c ] - a[ c ] ) / ( 6 * STEP ) ); q.kr = dot( d, q.r ); q.kv = dot( d, q.n ); } );
 
-	const wrap = ( s ) => ( s % L + L ) % L, ramps = def.ramps ?? [], pads = def.pads ?? [], ices = def.ice ?? [];
+	const wrap = wraps, ramps = def.ramps ?? [], pads = def.pads ?? [], ices = def.ice ?? [];
 	const T = {
-		name: def.name, theme: def.theme, def, L, N, STEP, S, ramps, pads, wrap,
+		name: def.name, theme: def.theme, def, L, N, STEP, S, ramps, pads, seas, airs, hoops, wrap,
 		at( s, o = {} ) {
 
 			const q = wrap( s ) / STEP, i = floor( q ) % N, k = q - floor( q ), a = S[ i ], b = S[ ( i + 1 ) % N ], mix = ( u, v ) => u + ( v - u ) * k, v3 = ( u, v ) => [ mix( u[ 0 ], v[ 0 ] ), mix( u[ 1 ], v[ 1 ] ), mix( u[ 2 ], v[ 2 ] ) ];
@@ -85,6 +91,14 @@ export function createTrack( def ) {
 		pad( s, u ) { s = wrap( s ); return pads.some( ( p ) => s >= p.s && s < p.s + p.len && ( p.u === undefined || abs( u - p.u ) < ( p.w ?? 1.6 ) ) ); },
 		/** how slippery, 0 … 1 */
 		ice( s ) { s = wrap( s ); let k = 0; for ( const i of ices ) k = max( k, min( 1, ( s - i.s ) / 6, ( i.s + i.len - s ) / 6 ) ); return k; },
+		/** what it is there: 0 a road, 1 the sea, 2 the air */
+		mode( s ) { s = wrap( s ); return seas.some( ( q ) => s >= q.s && s < q.s + q.len ) ? 1 : airs.some( ( q ) => s >= q.s && s < q.s + q.len ) ? 2 : 0; },
+		/** how high anyone gets there: flying, brought down again to where the road goes on */
+		top( s ) { s = wrap( s ); for ( const q of airs ) if ( s >= q.s && s < q.s + q.len ) return min( SKY, 2.5 + ( s - q.s ) * 0.4, 0.5 + ( q.s + q.len - s ) * 0.26 ); return CEIL; },
+		/** through a hoop, going from s − ds to s? */
+		hooped( s, ds, u, h ) { s = wrap( s ); return hoops.some( ( q ) => s >= q.s && s - ds < q.s && hypot( u - q.u, h - q.h ) < HOOP - 0.2 ); },
+		/** the next hoop: { ahead (m), u, h }, or null */
+		hoop( s, far = 70 ) { s = wrap( s ); let b = null; for ( const q of hoops ) if ( q.s > s && q.s - s < ( b?.ahead ?? far ) ) b = { ahead: q.s - s, u: q.u, h: q.h }; return b; },
 		/** where a kart waits for the start: i 0 is the one in front */
 		grid: ( i ) => ( { d: - 7 - i * 3.4, u: i % 2 ? 2.7 : - 2.7 } )
 	}, one = { T, from: 0, i: 0 };

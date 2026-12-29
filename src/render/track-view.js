@@ -30,12 +30,13 @@ const roadMaterial = ( L ) => {
 export function createTrackView( scene, T ) {
 
 	const root = new THREE.Group(), mat = roadMaterial( T.L ); scene.add( root );
-	const holes = T.ramps.map( ( g ) => [ g.s + g.len, g.s + g.len + g.gap ] ), pieces = Math.ceil( T.N / PIECE );
+	// (into the sea it goes on a bit, under the water; from a cliff's edge there's none)
+	const SINK = 14, holes = T.ramps.filter( ( g ) => g.gap ).map( ( g ) => [ g.s + g.len, g.s + g.len + g.gap ] ), none = [ ...T.seas.map( ( q ) => [ q.s + SINK, q.s + q.len - SINK ] ), ...T.airs.map( ( q ) => [ q.s, q.s + q.len ] ) ], sunk = ( s ) => { let k = 0; for ( const q of T.seas ) k = Math.max( k, Math.min( 1, ( s - q.s ) / SINK, ( q.s + q.len - s ) / SINK ) ); return - 3.4 * k; }, pieces = Math.ceil( T.N / PIECE );
 	for ( let q = 0; q < pieces; q ++ ) {
 
 		const P = [], Nn = [], K = [], Uv = [], E = [], H = [], Up = [], Sl = [], I = [], a = q * PIECE, b = Math.min( T.N, a + PIECE );
 		// (stations: each sample, and the very ends of a gap)
-		const at = []; for ( let i = a; i <= b; i ++ ) at.push( i * T.STEP ); for ( const h of holes ) for ( const e of h ) if ( e > at[ 0 ] && e < at.at( - 1 ) ) at.push( e ); at.sort( ( x, y ) => x - y );
+		const at = []; for ( let i = a; i <= b; i ++ ) at.push( i * T.STEP ); for ( const h of [ ...holes, ...none ] ) for ( const e of h ) if ( e > at[ 0 ] && e < at.at( - 1 ) ) at.push( e ); at.sort( ( x, y ) => x - y );
 		const rows = at.map( ( s ) => ( { s, o: T.at( s === T.L ? 0 : s ) } ) );
 		// a strip: from ( u, h ) to ( u, h ) across, all along; its normal across the road's own frame
 		const strip = ( kind, p, r, n, open ) => {
@@ -43,9 +44,9 @@ export function createTrackView( scene, T ) {
 			let last = - 1;
 			for ( const { s, o } of rows ) {
 
-				const A = p( o ), B = r( o ), first = P.length / 3, nn = n( o );
-				for ( const [ [ u, h ], up ] of [ [ A, 0 ], [ B, 1 ] ] ) { for ( let c = 0; c < 3; c ++ ) P.push( [ o.x, o.y, o.z ][ c ] + o.r[ c ] * u + o.n[ c ] * h ); Nn.push( ...[ 0, 1, 2 ].map( ( c ) => o.r[ c ] * nn[ 0 ] + o.n[ c ] * nn[ 1 ] ) ); K.push( kind ); Uv.push( u, s ); E.push( o.w - Math.abs( u ) ); H.push( Math.abs( o.kr ) > 1 / 48 ? o.kr : 0 ); Up.push( up ); Sl.push( T.ice( s ) ); }
-				if ( last >= 0 && ! ( open && holes.some( ( [ x, y ] ) => { const m = ( s + was ) / 2; return m > x && m < y; } ) ) ) I.push( last, last + 1, first, first, last + 1, first + 1 );
+				const A = p( o ), B = r( o ), low = sunk( s ), first = P.length / 3, nn = n( o );
+				for ( const [ [ u, h ], up ] of [ [ A, 0 ], [ B, 1 ] ] ) { for ( let c = 0; c < 3; c ++ ) P.push( [ o.x, o.y, o.z ][ c ] + o.r[ c ] * u + o.n[ c ] * ( h + low ) ); Nn.push( ...[ 0, 1, 2 ].map( ( c ) => o.r[ c ] * nn[ 0 ] + o.n[ c ] * nn[ 1 ] ) ); K.push( kind ); Uv.push( u, s ); E.push( o.w - Math.abs( u ) ); H.push( Math.abs( o.kr ) > 1 / 48 ? o.kr : 0 ); Up.push( up ); Sl.push( T.ice( s ) ); }
+				if ( last >= 0 && ! none.some( ( [ x, y ] ) => { const m = ( s + was ) / 2; return m > x && m < y; } ) && ! ( open && holes.some( ( [ x, y ] ) => { const m = ( s + was ) / 2; return m > x && m < y; } ) ) ) I.push( last, last + 1, first, first, last + 1, first + 1 );
 				last = first; was = s;
 
 			}
@@ -67,6 +68,7 @@ export function createTrackView( scene, T ) {
 		if ( rows.some( ( { s } ) => T.S[ Math.floor( s / T.STEP ) % T.N ].off ) ) for ( const d of [ - 1, 1 ] ) strip( KIND.bank, ( o ) => [ 0, - deep( o ) ], ( o ) => [ d * off( o ), - deep( o ) ], () => [ 0, - 1 ], true );
 		const g = new THREE.BufferGeometry(); g.setAttribute( 'position', new THREE.Float32BufferAttribute( P, 3 ) ); g.setAttribute( 'normal', new THREE.Float32BufferAttribute( Nn, 3 ) ); g.setAttribute( 'uv', new THREE.Float32BufferAttribute( Uv, 2 ) );
 		for ( const [ n, v ] of Object.entries( { kind: K, edge: E, sharp: H, up: Up, slick: Sl } ) ) g.setAttribute( n, new THREE.Float32BufferAttribute( v, 1 ) );
+		if ( ! I.length ) continue;
 		g.setIndex( I ); const m = new THREE.Mesh( g, mat ); m.receiveShadow = m.castShadow = true; root.add( m );
 
 	}
@@ -75,16 +77,21 @@ export function createTrackView( scene, T ) {
 	const laid = ( s, len, u, w, h ) => { const n = Math.ceil( len ), P = [], Nn = [], Uv = [], I = []; for ( let i = 0; i <= n; i ++ ) { const q = s + len * i / n, o = T.at( q ); for ( const x of [ - 1, 1 ] ) { P.push( ...T.place( q, u + x * w, h( i / n ) ) ); Nn.push( ...o.n ); Uv.push( x * w, len * i / n ); } if ( i ) { const k = i * 2; I.push( k - 2, k - 1, k, k, k - 1, k + 1 ); } } const g = new THREE.BufferGeometry(); g.setAttribute( 'position', new THREE.Float32BufferAttribute( P, 3 ) ); g.setAttribute( 'normal', new THREE.Float32BufferAttribute( Nn, 3 ) ); g.setAttribute( 'uv', new THREE.Float32BufferAttribute( Uv, 2 ) ); g.setIndex( I ); return g; };
 	const run = abs( fract( uv().y.add( abs( fract( uv().x.div( 3.2 ).add( 0.5 ) ).sub( 0.5 ) ).mul( 3.2 * 0.9 ) ).div( 2 ).sub( U.time.mul( 1.8 ) ) ).sub( 0.5 ) ).mul( 2 ), padMat = toon( { rim: 0, side: THREE.DoubleSide, colorNode: mix( U.boost, U.boostB, smoothstep( 0.46, 0.54, run ) ) } );
 	padMat.emissiveNode = padMat.emissiveNode.add( mix( U.boost, U.boostB, smoothstep( 0.46, 0.54, run ) ).mul( 0.35 ) );
-	for ( const p of T.pads ) { const m = new THREE.Mesh( laid( p.s, p.len, p.u ?? 0, p.u === undefined ? T.at( p.s ).w - 0.7 : p.w ?? 1.6, () => 0.05 ), padMat ); m.receiveShadow = true; root.add( m ); }
+	for ( const p of T.pads ) { const m = new THREE.Mesh( laid( p.s, p.len, p.u ?? 0, p.u === undefined ? T.at( p.s ).w - 0.7 : p.w ?? 1.6, () => ( T.mode( p.s ) ? 0.14 : 0.05 ) ), padMat ); m.receiveShadow = true; root.add( m ); }
 	// ---- ramps: planks up to the edge, the wedge's sides
 	const plank = fract( uv().y.div( 1.1 ) ), rampMat = toon( { side: THREE.DoubleSide, colorNode: mix( mix( vec3( 0.95, 0.55, 0.16 ), vec3( 1, 0.8, 0.34 ), step( 0.5, fract( uv().y.div( 2.2 ) ) ) ), vec3( 0.42, 0.2, 0.07 ), step( 0.93, plank ) ) } );
+	for ( const q of T.airs ) for ( const e of [ q.s, q.s + q.len ] ) { // (where the road breaks off: its end)
+
+		const o = T.at( e ), w = o.wall + THICK, g = new THREE.BufferGeometry(); g.setAttribute( 'position', new THREE.Float32BufferAttribute( [ T.place( e, - w, - 0.01 ), T.place( e, w, - 0.01 ), T.place( e, - w, - 6 ), T.place( e, w, - 6 ) ].flat(), 3 ) ); g.setAttribute( 'normal', new THREE.Float32BufferAttribute( Array( 4 ).fill( o.f ).flat(), 3 ) ); g.setAttribute( 'uv', new THREE.Float32BufferAttribute( [ - w, 0, w, 0, - w, 6, w, 6 ], 2 ) ); g.setIndex( [ 0, 2, 1, 1, 2, 3 ] ); const m = new THREE.Mesh( g, rampMat ); m.castShadow = true; root.add( m );
+
+	}
 	for ( const g of T.ramps ) {
 
 		const w = T.at( g.s ).wall - 0.02, geos = [ laid( g.s, g.len, 0, w, ( k ) => 0.03 + k * g.rise ) ], e = g.s + g.len, o = T.at( e ), face = new THREE.BufferGeometry();
 		face.setAttribute( 'position', new THREE.Float32BufferAttribute( [ T.place( e, - w, g.rise ), T.place( e, w, g.rise ), T.place( e, - w, - DEEP ), T.place( e, w, - DEEP ) ].flat(), 3 ) ); face.setAttribute( 'normal', new THREE.Float32BufferAttribute( Array( 4 ).fill( o.f ).flat(), 3 ) ); face.setAttribute( 'uv', new THREE.Float32BufferAttribute( [ - w, 0, w, 0, - w, 3, w, 3 ], 2 ) ); face.setIndex( [ 0, 2, 1, 1, 2, 3 ] );
 		// (and the far side, where the road goes on)
 		const f = e + g.gap, back = face.clone(); back.attributes.position.array.set( [ T.place( f, - w, 0 ), T.place( f, w, 0 ), T.place( f, - w, - DEEP ), T.place( f, w, - DEEP ) ].flat() );
-		const m = new THREE.Mesh( mergeGeometries( [ ...geos, face, back ] ), rampMat ); m.castShadow = m.receiveShadow = true; root.add( m );
+		const m = new THREE.Mesh( mergeGeometries( [ ...geos, face, ...( g.gap ? [ back ] : [] ) ] ), rampMat ); m.castShadow = m.receiveShadow = true; root.add( m );
 
 	}
 

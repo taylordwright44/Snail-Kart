@@ -1,11 +1,12 @@
 // Starts the page: the picture, the title, then a race alone, hosted, or joined with a code.
-// URL: ?join=CODE (fills it in); for tests ?solo=1 or ?host=1 (straight in), name=, t=loop (tabs of one browser, no internet), lag= (ms), webgl
+// URL: ?join=CODE (fills it in); for tests ?solo=1 or ?host=1 (straight in), name=, character=, t=loop (tabs of one browser, no internet), lag= (ms), webgl
 import { createFullscreen } from './ui/fullscreen.js';
 import { song } from './render/themes.js';
 import { createEngine } from './render/engine.js';
 import { loadModels } from './render/kart-view.js';
 import { createGame } from './game/game.js';
 import { COLORS, ownColor } from './game/colors.js';
+import { known } from './game/characters.js';
 import { createInput } from './game/input.js';
 import { createAwake } from './ui/awake.js';
 import { outerPage } from './ui/outer.js';
@@ -15,20 +16,20 @@ import { NetlibTransport, LoopbackTransport } from './net/transport.js';
 import { link } from './net/link.js';
 import { createVoice } from './net/voice.js';
 import { GAME_NAME, saved, save } from './game/name.js';
-import { unlock, setVolume } from './game/audio.js';
+import { unlock, setVolume, loudness } from './game/audio.js';
 import { createMusic, MUSIC } from './game/music.js';
 import { U } from './render/shade.js';
 
 const q = new URLSearchParams( location.search ), load = document.querySelector( '#load' ), calm = matchMedia( '(prefers-reduced-motion: reduce)' ).matches; document.title = GAME_NAME;
-const me = { name: q.get( 'name' ) ?? saved( 'name', '' ), color: saved( 'color' ) }; if ( ! COLORS.includes( me.color ) ) me.color = COLORS[ Math.floor( Math.random() * COLORS.length ) ];
-const look = () => ( { color: me.color } ), myName = () => ( me.name || 'Snail' ).slice( 0, 18 ), say = ( t ) => { load.querySelector( 'p' ).textContent = t; };
+const me = { name: q.get( 'name' ) ?? saved( 'name', '' ), color: saved( 'color' ), character: known( q.get( 'character' ) ?? saved( 'character' ) ) }; if ( ! COLORS.includes( me.color ) ) me.color = COLORS[ Math.floor( Math.random() * COLORS.length ) ];
+const look = () => ( { color: me.color, character: me.character } ), myName = () => ( me.name || 'Snail' ).slice( 0, 18 ), say = ( t ) => { load.querySelector( 'p' ).textContent = t; };
 // (what a ban goes by: made up here, says nothing about anyone)
 let tag = saved( 'tag' ); if ( typeof tag !== 'string' ) save( 'tag', tag = [ ...crypto.getRandomValues( new Uint8Array( 12 ) ) ].map( ( v ) => v.toString( 16 ).padStart( 2, '0' ) ).join( '' ) );
 
 try {
 
 	say( 'Starting' ); const engine = await createEngine( { scale: saved( 'scale', matchMedia( '(hover: none) and (pointer: coarse)' ).matches ? 0.75 : 1 ) } );
-	say( 'Fetching Snailcat' ); const models = await loadModels( engine.renderer ), input = createInput( engine.renderer.domElement ), G = createGame( { engine, models, input, me } ); await G.warm( say );
+	say( 'Fetching the drivers' ); const models = await loadModels( engine.renderer ), input = createInput( engine.renderer.domElement ), G = createGame( { engine, models, input, me } ); await G.warm( say );
 	setVolume( saved( 'volume', 0.6 ) ); engine.speedFx.enabled = saved( 'rush', ! calm ); const music = createMusic(); music.volume = saved( 'music', MUSIC );
 	for ( const e of [ 'pointerdown', 'pointerup', 'keydown' ] ) addEventListener( e, () => music.start( unlock() ) );
 	const full = G.full = createFullscreen( { isTouch: () => input.touch, saved, save } ), awake = createAwake(), state = () => G.M.state;
@@ -59,6 +60,7 @@ try {
 
 		},
 		color( c ) { me.color = c; save( 'color', c ); online?.setLook( look() ); ui.redraw(); },
+		character( c ) { me.character = known( c ); save( 'character', me.character ); online?.setLook( look() ); ui.redraw(); },
 		async copy( _, b ) { const url = `${ location.origin }${ location.pathname }?join=${ online.code }`; try { await navigator.clipboard.writeText( url ); b.textContent = 'Copied'; } catch { prompt( 'Invite link:', url ); } },
 		kick( id ) { online?.kick( id ); }, ban( id ) { online?.kick( id, true ); }, pass( id ) { online?.passHost( id ); }, mute( id ) { voice?.mute( id ); }, talk( v ) { voice?.talk( v ); },
 		voiceOn() { const v = online.config.voice === false; online.setConfig( { voice: v } ); save( 'voice', v ); }, auto() { online.autoAccept = ! online.autoAccept; online.setConfig( { ask: ! online.autoAccept } ); },
@@ -73,7 +75,7 @@ try {
 	addEventListener( 'pagehide', () => online?.leave( true ) );
 	let last = performance.now();
 	engine.renderer.setAnimationLoop( () => { const now = performance.now(), dt = Math.min( 0.1, ( now - last ) / 1000 ); last = now; U.time.value = now / 1000; G.frame( dt, now ); voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : song( G.track.theme ) ); ui.update( G ); awake.on = input.touch && ! G.title; G.draw(); } );
-	window.__sk = { G, engine, music, get session() { return online; } }; load.remove();
+	window.__sk = { G, engine, music, loudness, get session() { return online; } }; load.remove();
 	if ( q.get( 'join' ) ) ui.code = q.get( 'join' ); if ( q.has( 'solo' ) ) G.play( null ); if ( q.has( 'host' ) ) document.querySelector( '[data-a=host]' ).click();
 
 } catch ( e ) { console.error( e ); say( `This didn't start: ${ e.message }` ); load.classList.add( 'bad' ); }

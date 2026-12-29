@@ -2,18 +2,21 @@
 // here, so it answers at once. Alone, five others are driven here too.
 import * as THREE from 'three/webgpu';
 import { createTrackView } from '../render/track-view.js';
+import { createWayView } from '../render/way-view.js';
 import { createWorld } from '../render/world.js';
 import { createKartView } from '../render/kart-view.js';
 import { createFx } from '../render/fx.js';
 import { createPortal } from '../render/portal.js';
 import { TRACKS, getTrack } from './tracks.js';
 import { createRoute } from './route.js';
-import { newKart, stepKart, createDriver, bump, lapOf, speedAlong, speedOver, DT, TOP } from './kart.js';
+import { newKart, stepKart, createDriver, bump, draft, TOW, lapOf, speedAlong, speedOver, DT, TOP } from './kart.js';
 import { createRace, ranked, READY, SPEEDS } from './race.js';
+import { createRev } from './rev.js';
 import { COLORS } from './colors.js';
+import { CHARACTERS } from './characters.js';
 import { sound } from './audio.js';
 
-const RIVALS = [ [ 'Slimothy', 1, 0.985 ], [ 'Shelldon', 0.95, 0.965 ], [ 'Escarglow', 0.9, 0.95 ], [ 'Dewdrop', 0.7, 0.93 ], [ 'Mossy', 0.45, 0.91 ] ]; // (how good, how fast)
+const RIVALS = [ [ 'Slimothy', 1, 0.985 ], [ 'Shelldon', 0.95, 0.965 ], [ 'Bananza', 0.9, 0.95, 'monkey' ], [ 'Escarglow', 0.7, 0.93 ], [ 'Chimpion', 0.45, 0.91, 'monkey' ] ]; // (how good, how fast)
 const SPARKS = [ [ 0xffffff ], [ 0x4fc3ff, 0xffffff ], [ 0xff9a2e, 0xffe27a ], [ 0xff5fd0, 0xffffff ] ];
 const { damp } = THREE.MathUtils;
 
@@ -24,14 +27,15 @@ export function createGame( { engine, models, input, me } ) {
 	const members = () => ( net ? net.session.members.map( ( m ) => ( { id: m.id, active: m.id === net.session.me || !! net.session.status.get( m.id )?.active } ) ) : [ { id: 'me', active: true } ] );
 	const myId = () => net?.session.me ?? 'me', M = createRace( { roster: members, tracks: TRACKS.length } ), act = ( a ) => ( net ? net.act( a ) : M.act( 'me', a, { ownerId: 'me' } ) );
 
-	let k = newKart(), prev = { d: 0, u: 0, h: 0, a: 0 }, bots = [], acc = 0, key = '', phase = '', beep = 9, lap = 1, lapT = 0, laps = [], done = null, gasT = 0, wrong = 0, puff = 0, jolt = 0, was = 0, order = [], auto = null;
+	let k = newKart(), prev = { d: 0, u: 0, h: 0, a: 0 }, bots = [], acc = 0, key = '', phase = '', beep = 9, lap = 1, lapT = 0, laps = [], done = null, tip = 0, tips = 0, slung = 0, start = '', wrong = 0, puff = 0, jolt = 0, was = 0, order = [], auto = null;
+	const rev = createRev();
 	const cam = { on: new THREE.Vector3( 0, 0, 1 ), up: new THREE.Vector3( 0, 1, 0 ), snap: true, back: 0, orbit: 0 }, gate = createPortal( engine );
 	// ---- the worlds: each track with its land, in a group of its own; one shown at a time (and another through a portal)
 	const worlds = new Map();
 	const worldOf = ( i ) => {
 
 		let w = worlds.get( i ); if ( w ) return w;
-		const T = getTrack( i ), home = new THREE.Group(), theme = engine.theme( T.theme ), o = T.at( 0 ); scene.add( home ); createTrackView( home, T );
+		const T = getTrack( i ), home = new THREE.Group(), theme = engine.theme( T.theme ), o = T.at( 0 ); scene.add( home ); createTrackView( home, T ); createWayView( home, T );
 		w = { i, T, home, land: createWorld( home, T, theme ), fx: createFx( home, 420 ), tint: T.def.tint ?? 0xffffff, sun: new THREE.Vector3( o.x, o.y, o.z ) }; worlds.set( i, w ); return w;
 
 	};
@@ -44,34 +48,42 @@ export function createGame( { engine, models, input, me } ) {
 	const line = () => { // (everyone to the start, all of them the same way round)
 
 		const ids = net ? [ ...net.session.members ].sort( ( a, b ) => a.order - b.order ).map( ( m ) => m.id ) : [ 'me' ], slot = net ? Math.max( 0, ids.indexOf( myId() ) ) : RIVALS.length, g = R.grid( slot );
-		k = newKart( g.d, g.u ); Object.assign( prev, { d: k.d, u: k.u, h: 0, a: 0 } ); lap = 1; lapT = 0; laps = []; done = null; gasT = 0; wrong = 0; cam.snap = true; auto = null; rush.update( 9, 0, false );
+		k = newKart( g.d, g.u ); Object.assign( prev, { d: k.d, u: k.u, h: 0, a: 0 } ); lap = 1; lapT = 0; laps = []; done = null; tip = slung = 0; start = ''; rev.reset(); wrong = 0; cam.snap = true; auto = null; rush.update( 9, 0, false );
 		for ( const b of bots ) b.view.dispose(); bots = [];
-		if ( ! net && ! title && M.state.phase !== 'lobby' ) { const free = COLORS.filter( ( c ) => c !== me.color ); bots = RIVALS.map( ( [ name, skill, pace ], i ) => { const s = R.grid( i ), v = createKartView( models, scene ), color = free[ i * 2 % free.length ]; v.color = color; return { id: `bot${ i }`, name, color, k: newKart( s.d, s.u ), pace, drive: createDriver( { skill, lane: ( i - 2 ) * 1.3 } ), view: v, done: null, best: null, lapT: 0, lap: 1 }; } ); }
+		if ( ! net && ! title && M.state.phase !== 'lobby' ) { const free = COLORS.filter( ( c ) => c !== me.color ); bots = RIVALS.map( ( [ name, skill, pace, who ], i ) => { const s = R.grid( i ), v = createKartView( models, scene, who ), color = free[ i * 2 % free.length ]; v.color = color; return { id: `bot${ i }`, name, color, k: newKart( s.d, s.u ), pace, drive: createDriver( { skill, lane: ( i - 2 ) * 1.3 } ), skill, view: v, done: null, best: null, lapT: 0, lap: 1 }; } ); }
 
 	};
 	const hud = { phase: 'title', place: 1, of: 1, lap: 1, laps: 3, time: 0, speed: 0, level: 0, charge: 0, wrong: false, order: [] };
 	// (how fast it's all driven: a kart's own steps are made that much longer, so every line, jump and drift is the same, only sooner)
 	const pace = () => ( title ? 1 : SPEEDS[ M.state.opts.speed ?? 1 ][ 1 ] );
-	const poseOf = ( q, d = q.d, u = q.u, h = q.h, a = q.a ) => ( { d, u, h, a, vd: speedAlong( q ) * pace(), vu: speedOver( q ) * pace(), w: q.w, st: q.steer, s: q.slide, l: q.level, g: q.ground ? 1 : 0, b: q.boost ? 1 : 0, o: q.out ? 1 : 0 } );
+	const poseOf = ( q, d = q.d, u = q.u, h = q.h, a = q.a ) => ( { d, u, h, a, vd: speedAlong( q ) * pace(), vu: speedOver( q ) * pace(), vh: q.vh * pace(), w: q.w, st: q.steer, s: q.slide, l: q.level, g: q.ground ? 1 : 0, b: q.boost ? 1 : 0, o: q.out ? 1 : 0 } );
 	const v3 = new THREE.Vector3(), eye = new THREE.Vector3(), go = new THREE.Vector3(), o = {}, side = new THREE.Vector3();
 
 	const lean = ( dt ) => cam.up.lerp( v3.fromArray( o.n ).lerp( THREE.Object3D.DEFAULT_UP, 0.4 * ( 1 - o.ride ) ), 1 - Math.exp( - ( 5 + 4 * o.ride ) * pace() * dt ) ).normalize(), m4 = new THREE.Matrix4();
 	/** through a portal: what the camera remembers goes along */
 	const crossed = ( a, b ) => { gate.map( a.T, b.T, m4 ); cam.on.transformDirection( m4 ); cam.up.transformDirection( m4 ); mine.up.transformDirection( m4 ); if ( done === null ) { sound.warp(); spray( k.d + 1, k.u, k.h + 0.6, { n: 40, speed: 9, up: 3, size: 0.13, life: 0.7, colors: [ b.tint, 0xffffff ] } ); } };
 
-	function step( inp, others, free ) {
+	function step( inp, others, free, hit ) {
 
 		Object.assign( prev, { d: k.d, u: k.u, h: k.h, a: k.a } );
 		if ( ! free ) return;
 		const level = k.level, dry = ! k.out; stepKart( R, k, auto ? auto( R, k ) : inp, DT * pace() );
 		if ( k.linked ) { sound.spark( Math.max( 1, k.level ) ); spray( k.d, k.u, k.h + 0.2, { n: 14, speed: 5, up: 1.5, life: 0.45, colors: SPARKS[ Math.max( 1, k.level ) ] } ); }
 		if ( dry && k.out ) { sound.splash(); spray( k.d, k.u, - 1.2, { n: 70, speed: 6, up: 8, size: 0.2, life: 1.2, g: 16, colors: R.leg( k.d ).T.def.lake ? [ 0xffffff, 0x9fe4ff, 0x35b6e6 ] : [ 0xffffff, 0xdcecff ] } ); }
+		if ( k.turned ) { // (a boat, a plane, a kart again)
+
+			sound.change( k.mode ); if ( k.mode === 2 && done === null && ++ tips < 4 ) tip = 2.2; if ( k.mode !== 2 ) tip = 0;
+			spray( k.d, k.u, k.h + 0.4, k.mode === 1 ? { n: 40, speed: 5, up: 5, size: 0.16, life: 0.8, g: 14, colors: [ 0xffffff, 0x9fe4ff, 0x58dcd2 ] } : { n: 22, speed: 5, up: 2, life: 0.5, size: 0.12, colors: [ 0xffffff, 0xffe27a ] } ); if ( k.mode === 1 ) sound.splash();
+
+		}
+		if ( k.hooped ) { sound.hoop(); sound.boost(); spray( k.d + 1, k.u, k.h + 0.8, { n: 26, speed: 7, up: 1, size: 0.13, life: 0.6, g: 2, colors: [ 0xffd23f, 0xffffff ] } ); }
 		if ( k.level > level ) sound.spark( k.level );
 		if ( k.gave ) { sound.boost(); }
 		if ( k.padded && ! was ) sound.pad(); was = k.padded;
 		if ( k.hit > 3 ) { sound.knock( Math.min( 9, k.hit ) ); jolt = Math.max( jolt, Math.min( 1, k.hit / 16 ) ); spray( k.d, k.u + Math.sign( k.u ) * 0.8, k.h + 0.5, { n: 8, speed: 5 } ); if ( k.hit > 7 ) mine.hit(); }
-		if ( k.landed > 5 ) { sound.knock( 3 ); spray( k.d, k.u, k.h + 0.1, { n: 8, speed: 4, up: 1, colors: [ 0xf0e6c8, 0xffffff ] } ); }
-		for ( const q of others ) { const h = bump( R, k, q ); if ( h > 2 ) { sound.knock( h + 2 ); jolt = Math.max( jolt, 0.3 ); } }
+		if ( k.landed > 5 && k.mode === 1 ) { sound.splash(); spray( k.d, k.u, k.h + 0.1, { n: 30, speed: 6, up: 4, size: 0.15, g: 14, colors: [ 0xffffff, 0x9fe4ff ] } ); } else if ( k.landed > 5 ) { sound.knock( 3 ); spray( k.d, k.u, k.h + 0.1, { n: 8, speed: 4, up: 1, colors: [ 0xf0e6c8, 0xffffff ] } ); }
+		draft( R, k, others, DT * pace() ); if ( k.slung ) { sound.sling(); slung = 1.1; }
+		if ( hit ) for ( const q of others ) { const h = bump( R, k, q ); if ( h > 2 ) { sound.knock( h + 2 ); jolt = Math.max( jolt, 0.3 ); } }
 
 	}
 
@@ -80,23 +92,25 @@ export function createGame( { engine, models, input, me } ) {
 		const S = M.state, paused = net ? net.session.authority === null : false; if ( ! title ) M.update( dt, paused );
 		lay( title || S.phase === 'lobby' ? [ S.opts.track ] : S.route );
 		const at = `${ title }:${ S.n }:${ net ? net.session.members.length && S.phase === 'lobby' && net.session.members.length : '' }`; if ( at !== key ) { key = at; line(); }
-		if ( S.phase !== phase ) { if ( S.phase === 'race' && phase === 'ready' ) { sound.go(); if ( gasT > 0.12 && gasT < 1 ) { k.boost = 1.1; sound.boost(); } else if ( gasT > 1.9 ) k.spin = 0.7; } if ( S.phase === 'ready' ) beep = 3; phase = S.phase; }
+		if ( S.phase !== phase ) { if ( S.phase === 'race' && phase === 'ready' ) { sound.go(); const s = rev.start(); start = s.name; k.boost = s.boost; k.spin = s.spin; if ( s.boost ) sound.boost(); for ( const b of bots ) if ( Math.random() < 0.65 * b.skill ) b.k.boost = Math.random() < 0.3 * b.skill ? 1.5 : 0.9; } if ( S.phase === 'ready' ) beep = 3; phase = S.phase; }
 		if ( S.phase === 'ready' && ! title ) { const n = Math.ceil( READY - S.t ); if ( n <= 3 && n < beep + 1 && n > 0 ) { sound.tick(); beep = n - 1; } }
 		const clock = title ? 0 : M.clock(), racing = ! title && ( S.phase === 'race' || S.phase === 'final' ), inp = input.read();
-		if ( S.phase === 'ready' ) gasT = inp.gas && ! input.touch ? gasT + dt : 0; // (by thumbs the gas is always on: that's no early start)
+		tip = Math.max( 0, tip - dt ); slung = Math.max( 0, slung - dt );
+		if ( S.phase === 'ready' && ! title ) rev.update( dt, input.touch ? inp.drift : inp.gas > 0.3 ); // (by thumbs the gas is always on: they rev with the other button)
 
 		// ---- everyone moved, 120 steps a second
-		const solid = []; if ( net && S.opts.collide && racing ) for ( const q of net.others.values() ) if ( q.shown && q.st.n === ( S.n & 65535 ) && ! q.away && ! q.st.o ) solid.push( { ...q.shown, vd: q.shown.vd / pace(), vu: q.shown.vu / pace() } );
+		const solid = []; if ( net && racing ) for ( const q of net.others.values() ) if ( q.shown && q.st.n === ( S.n & 65535 ) && ! q.away && ! q.st.o ) solid.push( { ...q.shown, vd: q.shown.vd / pace(), vu: q.shown.vu / pace() } );
 		acc = Math.min( acc + dt, 0.1 );
 		for ( ; acc >= DT; acc -= DT ) {
 
 			const mineAs = { d: k.d, u: k.u, h: k.h, vd: speedAlong( k ), vu: speedOver( k ) };
-			step( inp, net ? solid : S.opts.collide ? bots.map( ( b ) => ( { d: b.k.d, u: b.k.u, h: b.k.h, vd: speedAlong( b.k ), vu: speedOver( b.k ) } ) ) : [], racing && ! paused );
+			step( inp, net ? solid : bots.map( ( b ) => ( { d: b.k.d, u: b.k.u, h: b.k.h, vd: speedAlong( b.k ), vu: speedOver( b.k ) } ) ), racing && ! paused, S.opts.collide );
 			for ( const q of solid ) q.d += q.vd * DT * pace();
 			if ( racing ) for ( const b of bots ) {
 
 				Object.assign( b, { pd: b.k.d, pu: b.k.u, ph: b.k.h, pa: b.k.a } );
 				b.k.pace = b.pace + ( b.done === null ? Math.max( - 0.05, Math.min( 0.035, ( k.d - b.k.d ) / 1200 ) ) : - 0.2 ); stepKart( R, b.k, b.drive( R, b.k ), DT * pace() );
+				draft( R, b.k, [ mineAs, ...bots.filter( ( c ) => c !== b ).map( ( c ) => ( { d: c.k.d, u: c.k.u, h: c.k.h, vd: speedAlong( c.k ) } ) ) ], DT * pace() );
 				if ( S.opts.collide ) { bump( R, b.k, mineAs ); for ( const c of bots ) if ( c !== b ) bump( R, b.k, { d: c.k.d, u: c.k.u, h: c.k.h, vd: speedAlong( c.k ), vu: speedOver( c.k ) } ); }
 
 			}
@@ -117,14 +131,14 @@ export function createGame( { engine, models, input, me } ) {
 		wrong = racing && done === null && my.vd < - 2 ? wrong + dt : 0;
 
 		// ---- everyone drawn
-		const rise = k.ground && R.floor( k.d ) > 0 ? - 0.2 : 0; mine.color = me.color; mine.visible = ! k.ghost || Math.floor( now / 90 ) % 2 === 0; const from = mine.at; dwell( mine, my.d ); if ( from && from !== mine.at && ! cam.snap && racing ) crossed( from, mine.at );
+		const rise = k.ground && R.floor( k.d ) > 0 ? - 0.2 : 0; mine.color = me.color; mine.character = me.character; mine.visible = ! k.ghost || Math.floor( now / 90 ) % 2 === 0; const from = mine.at; dwell( mine, my.d ); if ( from && from !== mine.at && ! cam.snap && racing ) crossed( from, mine.at );
 		mine.update( R, { ...my, rise }, dt, title ? Math.sin( now / 2600 ) > 0.5 : done !== null );
 		for ( const b of bots ) { const q = b.k, m = b.pd === undefined || Math.abs( q.d - b.pd ) > 3 ? poseOf( q ) : poseOf( q, mix( b.pd, q.d ), mix( b.pu, q.u ), mix( b.ph, q.h ), turn( b.pa, q.a ) ); dwell( b.view, m.d ); b.view.update( R, { ...m, rise: q.ground && R.floor( q.d ) > 0 ? - 0.2 : 0 }, dt, b.done !== null ); }
 		if ( net ) {
 
 			net.frame( now, dt, clock, { ...poseOf( k ), n: S.n & 65535, t: clock }, R );
 			for ( const [ id, v ] of views ) if ( ! net.others.has( id ) ) { v.dispose(); views.delete( id ); }
-			for ( const q of net.others.values() ) { let v = views.get( q.id ); if ( ! v ) views.set( q.id, v = createKartView( models, scene ) ); v.visible = !! q.shown; if ( ! q.shown ) continue; v.color = /^#[0-9a-f]{6}$/i.test( q.color ?? '' ) ? q.color : '#cccccc'; dwell( v, q.shown.d ); v.update( R, { ...q.st, ...q.shown }, dt, S.players[ q.id ]?.done != null ); }
+			for ( const q of net.others.values() ) { let v = views.get( q.id ); if ( ! v ) views.set( q.id, v = createKartView( models, scene ) ); v.visible = !! q.shown; if ( ! q.shown ) continue; v.character = q.character; v.color = /^#[0-9a-f]{6}$/i.test( q.color ?? '' ) ? q.color : '#cccccc'; dwell( v, q.shown.d ); v.update( R, { ...q.st, ...q.shown }, dt, S.players[ q.id ]?.done != null ); }
 
 		}
 		// ---- sparks, flames, dust
@@ -134,15 +148,20 @@ export function createGame( { engine, models, input, me } ) {
 			for ( const p of all ) {
 
 				if ( Math.abs( p.d - my.d ) > 90 ) continue; R.at( p.d, o ); const back = ( x, z, h ) => { const c = Math.cos( p.a - p.s * 0 ), s = Math.sin( p.a ); return [ p.d + z * c - x * s, p.u + z * s + x * c, p.h + h ]; };
-				if ( p.s && p.g ) for ( const x of [ - 0.85, 0.85 ] ) spray( ...back( x, - 1, 0.12 ), p.l ? { n: 2, speed: 3.2, up: 1.8, life: 0.35, size: 0.075 + 0.02 * p.l, colors: SPARKS[ p.l ] } : { n: 1, speed: 1.2, up: 0.8, life: 0.4, size: 0.1, g: 1, colors: [ 0xd8dcea ] } );
+				const mode = R.mode( p.d ); if ( p.s && ( p.g || mode === 2 ) ) for ( const x of [ - 0.85, 0.85 ] ) spray( ...back( x, - 1, 0.12 ), p.l ? { n: 2, speed: 3.2, up: 1.8, life: 0.35, size: 0.075 + 0.02 * p.l, colors: SPARKS[ p.l ] } : { n: 1, speed: 1.2, up: 0.8, life: 0.4, size: 0.1, g: 1, colors: [ 0xd8dcea ] } );
 				if ( p.b ) for ( const x of [ - 0.3, 0.3 ] ) spray( ...back( x, - 1.6, 0.6 ), { n: 2, speed: 1.6, up: 0.3, life: 0.28, size: 0.15, g: 0, colors: [ 0xff7a1f, 0xffe27a, 0xffffff ] } );
-				if ( p.g && Math.abs( p.u ) > o.w + 0.3 && p.vd > 6 ) spray( ...back( 0, - 1.1, 0.1 ), { n: 2, speed: 2.4, up: 2, life: 0.5, colors: [ 0x5cc040, 0x8f6a3a ] } );
+				// (a wake; the air parted at its wingtips; and in someone's slipstream, that rushing by)
+				if ( mode === 1 && p.g && Math.abs( p.vd ) > 5 ) for ( const x of [ - 0.95, 0.95 ] ) spray( ...back( x, - 1.3, 0.1 ), { n: p.s ? 3 : 1, speed: 2 + p.vd * 0.04, up: 2.6, life: 0.55, size: 0.12, g: 9, colors: [ 0xffffff, 0xc9f3ff ] } );
+				if ( mode === 2 && p.vd > 15 ) for ( const x of [ - 2.5, 2.5 ] ) spray( ...back( x, - 0.3, 0.95 ), { n: 1, speed: 0.15, up: 0, life: 0.7, size: 0.075, g: 0, colors: [ 0xffffff ] } );
+				if ( p === my && k.tow > 0.3 ) for ( const x of [ - 1.3, 1.3 ] ) spray( ...back( x * ( 0.8 + Math.random() * 0.5 ), 2.5 + Math.random() * 4, 0.4 + Math.random() * 1.3 ), { n: 1, speed: 0.3, up: 0, life: 0.3, size: 0.07, g: 0, colors: [ 0xffffff, 0x9fe4ff ] } );
+				if ( ! mode && p.g && Math.abs( p.u ) > o.w + 0.3 && p.vd > 6 ) spray( ...back( 0, - 1.1, 0.1 ), { n: 2, speed: 2.4, up: 2, life: 0.5, colors: [ 0x5cc040, 0x8f6a3a ] } );
 
 			}
 
 		}
 		for ( const w of worlds.values() ) w.fx.update( dt );
-		sound.engine( title ? 0 : speed / TOP, title || paused ? 0 : 1 ); sound.skid( k.slide && k.ground && racing ? 0.5 : Math.min( 0.5, Math.max( 0, Math.abs( k.w ) - 5 ) * 0.1 ) * ( k.ground && racing ? 1 : 0 ), k.level ); sound.wind( racing ? Math.max( 0, felt / TOP - 0.95 ) * 1.2 : 0 );
+		const revving = S.phase === 'ready' && ! title; sound.engine( title ? 0 : revving ? rev.at * 1.15 : speed / TOP, title || paused ? 0 : 1, k.mode ); input.flying = racing && k.mode === 2;
+		if ( revving && rev.at > 0.15 && Math.random() < dt * 30 ) for ( const x of [ - 0.3, 0.3 ] ) spray( k.d - 1.6, k.u + x, 0.55, { n: rev.at > 0.6 ? 2 : 1, speed: 1 + rev.at, up: 0.6, life: 0.35, size: 0.1 + 0.06 * rev.at, g: 0, colors: rev.at > 0.92 ? [ 0x3a3a48, 0x5a5a68 ] : rev.at > 0.6 ? [ 0xff7a1f, 0xffe27a ] : [ 0xd8dcea ] } ); sound.skid( k.slide && k.ground && racing ? 0.5 : Math.min( 0.5, Math.max( 0, Math.abs( k.w ) - 5 ) * 0.1 ) * ( k.ground && racing ? 1 : 0 ), k.level ); sound.wind( racing ? Math.max( 0, felt / TOP - 0.95 ) * 1.2 : 0 );
 
 		// ---- the camera: behind the way it's going, over the road
 		const pos = mine.pos, leg = R.leg( my.d ); R.at( my.d, o ); const way = my.vd > 3 ? Math.atan2( my.vu, my.vd ) * 0.65 + my.a * 0.35 : my.a, c = Math.cos( way ), s = Math.sin( way ); go.set( ...[ 0, 1, 2 ].map( ( i ) => o.f[ i ] * c + o.r[ i ] * s ) );
@@ -150,7 +169,7 @@ export function createGame( { engine, models, input, me } ) {
 
 			cam.orbit += dt * 0.35; const a = title ? 2.5 + Math.sin( now / 6000 ) * 0.4 : cam.orbit, r = title ? 5 : 6.5, h = title ? 1.6 : 2.6; if ( cam.snap ) cam.up.fromArray( o.n ); lean( dt ); side.crossVectors( cam.up, go ); eye.copy( pos ).addScaledVector( go, Math.cos( title ? a - 2 : a ) * r ).addScaledVector( side, Math.sin( title ? a - 2 : a ) * r ).addScaledVector( cam.up, h );
 			// (between the walls, and off the ground)
-			if ( o.ride < 0.5 ) eye.y = Math.max( eye.y, mine.at.land.land.heightAt( eye.x, eye.z ) + 1.2 ); camera.position.lerp( eye, cam.snap ? 1 : 1 - Math.exp( - 4 * dt ) ); camera.up.copy( cam.up ); camera.lookAt( v3.copy( pos ).addScaledVector( camera.up, 0.9 ) ); cam.on.copy( go );
+			if ( o.ride < 0.5 ) eye.y = Math.max( eye.y, Math.max( mine.at.land.land.heightAt( eye.x, eye.z ), mine.at.land.land.water ?? - 99 ) + 1.2 ); camera.position.lerp( eye, cam.snap ? 1 : 1 - Math.exp( - 4 * dt ) ); camera.up.copy( cam.up ); camera.lookAt( v3.copy( pos ).addScaledVector( camera.up, 0.9 ) ); cam.on.copy( go );
 
 		} else {
 
@@ -163,7 +182,7 @@ export function createGame( { engine, models, input, me } ) {
 
 		}
 		cam.snap = false; jolt *= Math.exp( - 6 * dt );
-		rush.update( dt, title || done !== null || ! racing ? 0 : felt * ( 1 + ( pace() - 1 ) * 0.35 ), racing && done === null && k.boost > 0 ); rush.shake( camera ); if ( jolt > 0.02 ) { const j = jolt * jolt * 0.04; camera.rotation.x += Math.sin( now * 0.071 ) * j; camera.rotation.z += Math.sin( now * 0.053 + 1 ) * j; }
+		rush.update( dt, title || done !== null || ! racing ? 0 : felt * ( 1 + ( pace() - 1 ) * 0.35 ) + Math.min( 1, k.draft ) * 7, racing && done === null && k.boost > 0 ); rush.shake( camera ); if ( jolt > 0.02 ) { const j = jolt * jolt * 0.04; camera.rotation.x += Math.sin( now * 0.071 ) * j; camera.rotation.z += Math.sin( now * 0.053 + 1 ) * j; }
 		if ( title ) camera.setViewOffset( innerWidth, innerHeight, innerWidth > 800 ? - innerWidth * 0.17 : 0, innerWidth > 800 ? 0 : innerHeight * 0.24, innerWidth, innerHeight ); else if ( camera.view?.enabled ) camera.clearViewOffset();
 		mine.at.sun.copy( pos ).addScaledVector( cam.on, title ? 0 : 12 );
 		// ---- which world my eye is in. All of that was in my kart's: just through a portal, my eye is still this side of it
@@ -172,7 +191,7 @@ export function createGame( { engine, models, input, me } ) {
 		else if ( R.portal( i ) && ! title && S.phase !== 'lobby' && half > 0 ) beyond = [ main, worldOf( R.route[ i + 1 ] ), leg.from + leg.T.L - my.d ];
 		if ( beyond ) gate.put( beyond[ 0 ].home, beyond[ 0 ].T, beyond[ 1 ].tint, beyond[ 2 ] ? THREE.MathUtils.smoothstep( half, 0, 40 ) : 1 ); else gate.put( null );
 		const soon = R.portal( i ) && half > 0 && half < 80;
-		Object.assign( hud, { next: soon ? leg.T !== R.laps[ i + 1 ] && R.laps[ i + 1 ].name : null, arrived: R.portal( i - 1 ) ? leg.T.name : null, phase: title ? 'title' : S.phase, t: S.t, clock, time: done ?? Math.max( 0, clock ), lapTime: clock - lapT, last: laps.at( - 1 ) ?? null, lap, laps: S.opts.laps, place: order.findIndex( ( q ) => q.id === myId() ) + 1, of: order.length, order, speed, level: k.level, charge: k.charge, slide: k.slide, wrong: wrong > 0.8, out: !! k.out, done, paused, left: S.end - S.t, boost: k.boost } );
+		Object.assign( hud, { rev: S.phase === 'ready' && ! title ? rev.at : null, start, tip: tip > 0, slung: slung > 0, draft: k.draft / TOW.full, next: soon ? leg.T !== R.laps[ i + 1 ] && R.laps[ i + 1 ].name : null, arrived: R.portal( i - 1 ) ? leg.T.name : null, phase: title ? 'title' : S.phase, t: S.t, clock, time: done ?? Math.max( 0, clock ), lapTime: clock - lapT, last: laps.at( - 1 ) ?? null, lap, laps: S.opts.laps, place: order.findIndex( ( q ) => q.id === myId() ) + 1, of: order.length, order, speed, level: k.level, charge: k.charge, slide: k.slide, wrong: wrong > 0.8, out: !! k.out, done, paused, left: S.end - S.t, boost: k.boost } );
 
 	}
 	return {
@@ -198,15 +217,17 @@ async warm( say ) {
 			const pause = () => new Promise( ( r ) => setTimeout( r ) );
 			for ( let i = 0; i < TRACKS.length; i ++ ) { say( `Building ${ TRACKS[ i ].name }` ); await pause(); worldOf( i ); }
 			lay( [ 0 ] ); line();
+			const them = Object.keys( CHARACTERS ).map( ( id ) => createKartView( models, scene, id ) );
 			for ( const w of worlds.values() ) {
 
+				for ( const v of them ) w.home.add( v.root );
 				w.fx.burst( 0, 3, 0, { life: 9 } ); frame( 0.016, performance.now() ); rush.update( 9, 99, true ); w.home.add( mine.root ); mine.at = w; gate.put( w.home, w.T );
 				const hid = []; w.home.traverse( ( q ) => { if ( ! q.visible || q.frustumCulled ) hid.push( [ q, q.visible, q.frustumCulled ] ); } ); for ( const [ q ] of hid ) { q.visible = true; q.frustumCulled = false; }
 				show( w ); gate.root.visible = false; engine.through( camera, { x: 0, y: 0, w: 8, h: 8 } ); gate.root.visible = true; engine.render();
 				for ( const [ q, v, c ] of hid ) { q.visible = v; q.frustumCulled = c; } w.fx.update( 99 ); await pause();
 
 			}
-			gate.put( null ); rush.update( 9, 0, false );
+			for ( const v of them ) v.dispose(); gate.put( null ); rush.update( 9, 0, false );
 
 		}
 	};

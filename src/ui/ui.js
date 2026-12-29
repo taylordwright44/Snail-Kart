@@ -3,8 +3,10 @@ import * as THREE from 'three/webgpu';
 import { GAME_NAME, MAX_PLAYERS, saved, save } from '../game/name.js';
 import { TRACKS } from '../game/tracks.js';
 import { COLORS } from '../game/colors.js';
+import { CHARACTERS } from '../game/characters.js';
 import { MUSIC } from '../game/music.js';
 import { READY, LAPS, SPEEDS } from '../game/race.js';
+import { GOOD, BEST, RED } from '../game/rev.js';
 import { createChatLog } from './chatlog.js';
 
 const esc = ( s ) => String( s ).replace( /[&<>"']/g, ( c ) => `&#${ c.charCodeAt( 0 ) };` ), safe = ( c ) => ( /^#[0-9a-f]{6}$/i.test( c ?? '' ) ? c : '#cccccc' );
@@ -15,11 +17,12 @@ export function createUI( { me, on } ) {
 	const root = document.createElement( 'div' ); root.id = 'ui';
 	root.innerHTML = `
 	<section id="title" hidden><h1>${ esc( GAME_NAME ).replace( /(?<=[a-z])(?=[A-Z])/, '<br>' ) }</h1>
-		<div class="who"><div class="name"><input id="pname" maxlength="18" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Your name"></div><div class="swatches"></div></div>
+		<div class="who"><div class="name"><input id="pname" maxlength="18" placeholder="Your name" autocomplete="off" spellcheck="false" aria-label="Your name"></div><div class="picks"></div><div class="swatches"></div></div>
 		<div class="go"><button class="big" data-a="solo">Play solo</button><button class="big alt" data-a="host">Host a game</button></div>
 		<form class="join"><input id="code" maxlength="8" placeholder="Code" autocomplete="off" spellcheck="false" aria-label="Game code"><button class="alt">Join</button></form><p class="status" role="status"></p></section>
 	<section id="lobby" hidden></section>
 	<div id="hud" hidden><div class="place"><b></b><sup></sup><small></small></div><div class="laps"></div><div class="times"></div><svg class="map" aria-hidden="true"></svg><ol class="board"></ol><div class="speed"><b></b><small>km/h</small><i></i></div></div>
+	<div id="rev" hidden><small></small><div style="--good:${ GOOD * 100 }%; --best0:${ BEST[ 0 ] * 100 }%; --best1:${ BEST[ 1 ] * 100 }%; --red:${ RED * 100 }%"><i></i></div></div>
 	<div id="shout" aria-live="polite"></div><section id="results" hidden></section><div id="tags"></div>
 	<div id="chat"><div class="log"></div><input maxlength="200" placeholder="Say something" hidden aria-label="Chat message"></div>
 	<div id="thumbs" hidden><button data-h="brake">Brake</button><button data-h="drift">Drift</button></div>
@@ -40,6 +43,7 @@ export function createUI( { me, on } ) {
 	const name = $( '#pname' ), code = $( '#code' ); name.value = me.name ?? ''; name.addEventListener( 'input', () => { me.name = name.value.trim(); save( 'name', me.name ); } );
 	$( '.join' ).addEventListener( 'submit', ( e ) => { e.preventDefault(); on.join( code.value ); } );
 	const swatches = () => COLORS.map( ( c ) => `<button data-a="color" data-v="${ c }" style="--c:${ c }" class="${ c === me.color ? 'on' : '' }" aria-label="kart colour ${ c }"></button>` ).join( '' );
+	const picks = () => Object.entries( CHARACTERS ).map( ( [ id, c ] ) => `<button data-a="character" data-v="${ id }" class="${ id === me.character ? 'on' : '' }" aria-pressed="${ id === me.character }" title="${ c.name }"><img src="${ import.meta.env.BASE_URL }models/${ id }.webp" alt=""><span>${ c.name }</span></button>` ).join( '' );
 	const calm = matchMedia( '(prefers-reduced-motion: reduce)' ).matches, coarse = matchMedia( '(hover: none) and (pointer: coarse)' ).matches;
 	for ( const [ id, k, d, f ] of [ [ '#music', 'music', MUSIC, ( v ) => on.music( + v ) ], [ '#vol', 'volume', 0.6, ( v ) => on.volume( + v ) ], [ '#voices', 'voices', 1, ( v ) => on.voices( + v ) ], [ '#mic', 'mic', 'ptt', ( v ) => on.mic( v ) ], [ '#res', 'scale', coarse ? 0.75 : 1, ( v ) => on.scale( + v ) ], [ '#rush', 'rush', ! calm, ( v ) => on.rush( v === '1' ) ] ] ) { const e = $( id ), v = saved( k, d ); e.value = typeof v === 'boolean' ? + v : v; e.addEventListener( e.tagName === 'SELECT' ? 'change' : 'input', () => { f( e.value ); if ( e.tagName === 'SELECT' ) e.blur(); } ); }
 	$( '#full' ).addEventListener( 'change', ( e ) => on.full( e.target.value === '1' ) );
@@ -67,7 +71,7 @@ export function createUI( { me, on } ) {
 		say( who, said, color = '#fff' ) { put( who, said, color ); kept.add( who, said, color ); }, chatOf( c ) { log.innerHTML = ''; for ( const l of kept.open( c ) ) put( ...l, true ); },
 		status( t ) { $( '#title .status' ).textContent = t; }, busy( b ) { for ( const x of root.querySelectorAll( '#title button' ) ) x.disabled = b; }, set code( c ) { code.value = c; },
 		menu( open = $( '#menu' ).hidden ) { $( '#menu' ).hidden = ! open; }, over( why ) { $( '#over p' ).textContent = why; $( '#over' ).hidden = false; ui.menu( false ); },
-		redraw() { html( $( '#title .swatches' ), swatches() ); }, clearAsks() { $( '#asks' ).innerHTML = ''; },
+		redraw() { html( $( '#title .swatches' ), swatches() ); html( $( '#title .picks' ), picks() ); }, clearAsks() { $( '#asks' ).innerHTML = ''; },
 		ask( who, yes, no ) { const d = document.createElement( 'div' ); d.innerHTML = '<span></span><button>Let in</button><button class="alt">No</button>'; d.firstChild.textContent = `${ who } wants to join`; const [ a, b ] = d.querySelectorAll( 'button' ); a.onclick = () => { yes(); d.remove(); }; b.onclick = () => { no(); d.remove(); }; $( '#asks' ).append( d ); },
 		update( G ) {
 
@@ -82,12 +86,12 @@ export function createUI( { me, on } ) {
 			if ( lobbyOn ) {
 
 				const o = S.opts, dis = host ? '' : 'disabled', sw = ( label, act, v ) => `<div class="row"><span>${ label }</span><button role="switch" aria-checked="${ v }" aria-label="${ label }" class="switch ${ v ? 'on' : '' }" data-a="${ act }" ${ dis }><i></i></button></div>`;
-				html( $( '#lobby' ), `${ s ? `<div class="code"><small>Game code</small><b>${ esc( s.code ) }</b><button class="alt" data-a="copy">Copy invite link</button></div>${ roster( G, list ) }<small>${ list.length } of ${ MAX_PLAYERS } players</small>` : '<h2>Solo race</h2>' }<div class="swatches">${ swatches() }</div>
+				html( $( '#lobby' ), `${ s ? `<div class="code"><small>Game code</small><b>${ esc( s.code ) }</b><button class="alt" data-a="copy">Copy invite link</button></div>${ roster( G, list ) }<small>${ list.length } of ${ MAX_PLAYERS } players</small>` : '<h2>Solo race</h2>' }<div class="picks">${ picks() }</div><div class="swatches">${ swatches() }</div>
 				<h3>Track</h3><div class="courses">${ TRACKS.map( ( t, i ) => `<button data-a="track" data-v="${ i }" ${ dis } class="${ i === o.track ? 'on' : '' }"><b>${ esc( t.name ) }</b></button>` ).join( '' ) }</div>
 				<div class="row"><span>Laps</span><span class="seg">${ LAPS.map( ( n ) => `<button data-a="laps" data-v="${ n }" class="${ n === o.laps ? 'on' : '' }" aria-pressed="${ n === o.laps }" ${ dis }>${ n }</button>` ).join( '' ) }</span></div>
 				<div class="row"><span>Speed</span><span class="seg">${ SPEEDS.map( ( [ n ], i ) => `<button data-a="speed" data-v="${ i }" class="${ i === o.speed ? 'on' : '' }" aria-pressed="${ i === o.speed }" ${ dis }>${ n }</button>` ).join( '' ) }</span></div>
 				${ sw( 'Portals to other tracks', 'portals', o.portals ) }${ sw( 'Karts bump each other', 'collide', o.collide ) }${ s ? sw( 'Voice chat', 'voiceOn', s.config.voice !== false ) : '' }${ s?.isOwner ? sw( 'Ask me before letting people in', 'auto', ! s.autoAccept ) : '' }
-				${ host ? '<button class="big" data-a="start">Start</button>' : '<p class="wait">Waiting for the host to start.</p>' }<small>${ touch ? 'It drives by itself: steer with your left thumb. Hold Drift round a bend, and let go for a boost; or drift again at once the other way to keep it building.' : `W to go, A and D to steer, S to brake (or the arrow keys). Hold Space round a bend to drift, and let go for a boost; or drift again at once the other way to keep it building. R puts you back on the road.${ s ? ' T to talk, Enter to chat.' : '' }` }</small>` );
+				${ host ? '<button class="big" data-a="start">Start</button>' : '<p class="wait">Waiting for the host to start.</p>' }<small>${ touch ? 'It drives by itself: steer with your left thumb. Hold Drift round a bend, and let go for a boost; or drift again at once the other way to keep it building. In the air, your thumb climbs and dives too.' : `W to go, A and D to steer, S to brake (or the arrow keys). Before the start, rev with W and be in the green at "Go!". Hold Space round a bend to drift, and let go for a boost; or drift again at once the other way to keep it building. In the air, W and S climb and dive. Stay close behind someone to be pulled along. R puts you back on the road.${ s ? ' T to talk, Enter to chat.' : '' }` }</small>` );
 
 			}
 			// ---- the menu
@@ -100,15 +104,16 @@ export function createUI( { me, on } ) {
 			if ( inRace ) {
 
 				text( $( '.place b' ), h.place ); text( $( '.place sup' ), nth( h.place ) ); text( $( '.place small' ), `of ${ h.of }` ); text( $( '#hud .laps' ), `Lap ${ Math.min( h.lap, h.laps ) }/${ h.laps }` ); text( $( '#hud .times' ), time( h.time ) );
-				text( $( '#hud .speed b' ), Math.round( h.speed * 3.6 ) ); $( '#hud .speed i' ).className = h.slide ? `l${ h.level }` : ''; $( '#hud .speed i' ).style.setProperty( '--f', h.slide ? `${ Math.min( 100, h.charge / 2.9 * 100 ) }%` : '0%' );
+				text( $( '#hud .speed b' ), Math.round( h.speed * 3.6 ) ); $( '#hud .speed i' ).className = h.slide ? `l${ h.level }` : h.draft > 0.05 ? 'tow' : ''; $( '#hud .speed i' ).style.setProperty( '--f', h.slide ? `${ Math.min( 100, h.charge / 2.9 * 100 ) }%` : `${ Math.min( 100, h.draft * 100 ) }%` );
 				html( $( '#hud .board' ), h.order.length < 2 ? '' : h.order.map( ( q ) => { const p = by.get( q.id ); return p ? `<li style="--c:${ p.color }" class="${ p.me ? 'me' : '' }"><i></i><span>${ esc( p.name ) }</span>${ q.done !== null ? '<em>in</em>' : '' }</li>` : ''; } ).join( '' ) );
 				for ( const [ id, e ] of dots ) if ( ! by.has( id ) ) { e.remove(); dots.delete( id ); }
 				for ( const q of [ ...h.order ].reverse() ) { const p = by.get( q.id ); if ( ! p ) continue; let e = dots.get( q.id ); if ( ! e ) { e = document.createElementNS( 'http://www.w3.org/2000/svg', 'circle' ); e.setAttribute( 'stroke', '#14213d' ); map.append( e ); dots.set( q.id, e ); } const o = G.spot( q.d ); e.style.display = o ? '' : 'none'; if ( ! o ) continue; e.setAttribute( 'cx', - o.x ); e.setAttribute( 'cy', - o.z ); e.setAttribute( 'r', ( p.me ? 9 : 6.5 ) * fit ); e.setAttribute( 'stroke-width', 2.5 * fit ); e.setAttribute( 'fill', p.color ); if ( p.me && map.lastChild !== e ) map.append( e ); }
 
 			}
+			$( '#rev' ).hidden = h.rev === null || h.t < READY - 3.2; if ( h.rev !== null ) { $( '#rev i' ).style.left = `${ h.rev * 100 }%`; text( $( '#rev small' ), touch ? 'Hold Rev: be in the green at Go!' : 'Hold W: be in the green at Go!' ); } text( $( '[data-h=drift]' ), h.rev !== null ? 'Rev' : 'Drift' );
 			// ---- the big words
 			let w = '', sub = ''; const n = Math.ceil( READY - h.t );
-			if ( h.paused && ! title ) { w = 'Paused'; sub = 'Everyone is tabbed out'; } else if ( h.phase === 'ready' ) w = n > 3 ? G.track.name : n; else if ( h.phase === 'race' && h.t < 0.9 ) w = 'Go!'; else if ( h.phase === 'race' && h.done !== null ) { if ( h.clock - h.done < 3 ) { w = `${ h.place }${ nth( h.place ) }!`; sub = time( h.done ); } } else if ( h.phase === 'race' && h.wrong ) w = 'Wrong way!'; else if ( h.phase === 'race' && h.lap > 1 && h.lapTime < 1.6 ) { w = h.arrived ?? ( h.lap === h.laps ? 'Last lap!' : `Lap ${ h.lap }` ); sub = h.arrived ? `${ h.lap === h.laps ? 'Last lap' : `Lap ${ h.lap }` } · ${ time( h.last ) }` : time( h.last ); } else if ( h.phase === 'race' && h.next && h.done === null ) { w = 'Portal ahead'; sub = h.next; } else if ( h.phase === 'race' && h.left < 40 && h.of > 1 && h.done === null ) sub = `${ Math.ceil( h.left ) } s left`;
+			if ( h.paused && ! title ) { w = 'Paused'; sub = 'Everyone is tabbed out'; } else if ( h.phase === 'ready' ) w = n > 3 ? G.track.name : n; else if ( h.phase === 'race' && h.t < 0.9 ) { w = 'Go!'; sub = h.start; } else if ( h.phase === 'race' && h.done !== null ) { if ( h.clock - h.done < 3 ) { w = `${ h.place }${ nth( h.place ) }!`; sub = time( h.done ); } } else if ( h.phase === 'race' && h.wrong ) w = 'Wrong way!'; else if ( h.phase === 'race' && h.lap > 1 && h.lapTime < 1.6 ) { w = h.arrived ?? ( h.lap === h.laps ? 'Last lap!' : `Lap ${ h.lap }` ); sub = h.arrived ? `${ h.lap === h.laps ? 'Last lap' : `Lap ${ h.lap }` } · ${ time( h.last ) }` : time( h.last ); } else if ( h.phase === 'race' && h.tip && h.done === null ) { w = ''; sub = touch ? 'Thumb up or down to climb or dive' : 'W climbs, S dives'; } else if ( h.phase === 'race' && h.slung && h.done === null ) sub = 'Slipstream!'; else if ( h.phase === 'race' && h.next && h.done === null ) { w = 'Portal ahead'; sub = h.next; } else if ( h.phase === 'race' && h.left < 40 && h.of > 1 && h.done === null ) sub = `${ Math.ceil( h.left ) } s left`;
 			const big = w || sub ? `<b>${ esc( w ) }</b><small>${ esc( sub ) }</small>` : ''; if ( big !== shout ) { const pop = ! shout.startsWith( `<b>${ esc( w ) }</b>` ); shout = big; const e = $( '#shout' ); e.innerHTML = big; if ( pop ) { e.className = ''; void e.offsetWidth; e.className = 'pop'; } }
 			// ---- results
 			$( '#results' ).hidden = h.phase !== 'final'; if ( h.phase === 'final' ) html( $( '#results' ), `<div class="card"><h2>${ esc( by.get( h.order[ 0 ]?.id )?.name ?? '' ) }${ by.get( h.order[ 0 ]?.id )?.me && ! me.name ? ' win' : ' wins' }!</h2><table><thead><tr><th></th><th>Racer</th><th>Time</th><th>Best lap</th></tr></thead><tbody>${ h.order.map( ( q, i ) => { const p = by.get( q.id ); return p ? `<tr class="${ p.me ? 'me' : '' }" style="--c:${ p.color }"><td>${ i + 1 }${ nth( i + 1 ) }</td><td><i></i>${ esc( p.name ) }</td><td>${ q.done === null ? 'Not in' : time( q.done ) }</td><td>${ q.best === null ? '' : time( q.best ) }</td></tr>` : ''; } ).join( '' ) }</tbody></table>${ host ? '<div class="go"><button class="big" data-a="start">Race again</button><button class="big alt" data-a="lobby">Back to the lobby</button></div>' : '<p>The host picks what\'s next.</p>' }</div>` );

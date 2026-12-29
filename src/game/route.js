@@ -12,9 +12,9 @@ export function createRoute( laps ) {
 	const leg = ( d ) => { let i = 0; while ( i < last && d >= from[ i + 1 ] ) i ++; return legs[ i ]; };
 	const ask = ( name ) => ( d, ...rest ) => { const l = leg( d ); return l.T[ name ]( d - l.from, ...rest ); };
 	return {
-		laps, legs, leg, end: from.at( - 1 ), at: ask( 'at' ), place: ask( 'place' ), wall: ask( 'wall' ), floor: ask( 'floor' ), pad: ask( 'pad' ), ramp: ask( 'ramp' ), ice: ask( 'ice' ), wrap: ask( 'wrap' ),
+		laps, legs, leg, end: from.at( - 1 ), at: ask( 'at' ), place: ask( 'place' ), wall: ask( 'wall' ), floor: ask( 'floor' ), pad: ask( 'pad' ), ramp: ask( 'ramp' ), ice: ask( 'ice' ), mode: ask( 'mode' ), top: ask( 'top' ), hooped: ask( 'hooped' ), hoop: ask( 'hoop' ), wrap: ask( 'wrap' ),
 		lap: ( d ) => ( d < from.at( - 1 ) ? leg( d ).i + 1 : last + 1 + Math.floor( ( d - from[ last ] ) / laps[ last ].L ) ),
-		gap( a, b ) { if ( Math.abs( a - b ) < 20 ) return a - b; const p = leg( a ), q = leg( b ); return p.T === q.T ? p.T.gap( a - p.from, b - q.from ) : Infinity; },
+		gap( a, b ) { if ( Math.abs( a - b ) < 30 ) return a - b; const p = leg( a ), q = leg( b ); return p.T === q.T ? p.T.gap( a - p.from, b - q.from ) : Infinity; },
 		grid: laps[ 0 ].grid, portal: ( i ) => i >= 0 && i < last && laps[ i ] !== laps[ i + 1 ]
 	};
 

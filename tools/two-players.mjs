@@ -7,8 +7,8 @@ const gate = process.argv.includes( '--portal' ), ok = ( v, what ) => { console.
 try {
 
 	const a = await c.window( `http://localhost:5183/?name=Ann&host=1${ way }`, 0 ); await a.until( '!!window.__sk?.session' ); const code = await a.ev( '__sk.session.code' );
-	const b = await c.window( `http://localhost:5183/?name=Bo&join=${ code }${ way }`, 910 ); await b.until( '!!window.__sk' ); await b.ev( `document.querySelector('.join button').click()` ); await b.until( '!!window.__sk?.session' ); await sleep( 500 );
-	ok( await a.ev( '__sk.G.views.size' ) === 1 && await b.ev( '__sk.G.views.size' ) === 1, 'each sees the other' );
+	const b = await c.window( `http://localhost:5183/?name=Bo&character=monkey&join=${ code }${ way }`, 910 ); await b.until( '!!window.__sk' ); await b.ev( `document.querySelector('.join button').click()` ); await b.until( '!!window.__sk?.session' ); await sleep( 500 );
+	ok( await a.ev( '__sk.G.views.size' ) === 1 && await b.ev( '__sk.G.views.size' ) === 1, 'each sees the other' ); ok( await a.ev( `[...__sk.G.views.values()][0]?.character` ) === 'monkey', 'and as who they are: a monkey' );
 	await a.ev( `document.querySelector('[data-a=laps][data-v="${ gate ? 3 : 1 }"]').click()` ); await a.ev( `document.querySelector('[data-a=start]').click()` );
 	for ( const t of [ a, b ] ) await t.until( `__sk.G.M.state.phase==='race'` ); // (a start puts everyone back in their own hands)
 	for ( const [ t, s ] of [ [ a, 1 ], [ b, 0.6 ] ] ) await t.ev( `import('/src/game/kart.js').then(m=>{ __sk.G.auto=m.createDriver({skill:${ s }}); window.__log=[]; const G=__sk.G; const f=()=>{ if(G.M.state.phase==='race'){ const o=[...G.net.others.values()][0]; __log.push([G.M.clock(),G.kart.d,G.kart.u,o.shown?.d,o.shown?.u,G.hud.place,G.hud.done===null]); } requestAnimationFrame(f); }; f(); })` );

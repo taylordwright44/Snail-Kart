@@ -208,3 +208,13 @@ svg.with { width: 19px; height: 19px; flex: none; vertical-align: -4px; --cut: v
 .touch #hud .map { width: 110px; height: 110px; bottom: auto; top: 64px; right: 14px; } .touch #hud .place { bottom: auto; top: 12px; left: 16px; } .touch #hud .place b { font-size: 60px; } .touch #hud .place sup { font-size: 24px; vertical-align: 26px; } .touch #hud .laps { right: 126px; font-size: 20px; } .touch #hud .times { right: 126px; top: 42px; font-size: 16px; } .touch .board { display: none; }
 .touch #chat-btn { top: 190px; } .touch #reset-btn { right: 66px; } .touch #talk { top: 190px; right: 66px; }
 @media (max-height: 640px) { body:not(.touch) #hud .map { width: 130px; height: 130px; } body:not(.touch) #hud .place b { font-size: 72px; } }
+
+/* ---- who drives; the slipstream's bar */
+.picks { display: flex; gap: 8px; }
+.picks button { display: flex; align-items: center; gap: 8px; flex: 1; padding: 3px 10px 3px 5px; background: var(--paper); box-shadow: none; opacity: .72; } .picks button.on { background: var(--sun); opacity: 1; }
+.picks img { width: 40px; height: 40px; display: block; }
+#hud .tow { --l: #7fe9ff; }
+#rev { position: absolute; left: 50%; bottom: 13%; transform: translateX(-50%); width: min(420px, 56vw); text-align: center; color: #fff; }
+#rev small { font-size: 16px; font-weight: 900; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+#rev div { position: relative; height: 24px; margin-top: 6px; border: 3px solid var(--ink); border-radius: 99px; background: linear-gradient(to right, #fffdf5 var(--good), #ffd23f 0 var(--best0), #34c759 0 var(--best1), #ffd23f 0 var(--red), #ff4d5e 0); }
+#rev i { position: absolute; top: -8px; bottom: -8px; width: 8px; margin-left: -4px; border-radius: 4px; background: #fff; border: 3px solid var(--ink); }

@@ -5,7 +5,7 @@ export function unlock() {
 
 	if ( ctx ) { if ( ctx.state !== 'running' ) ctx.resume(); return ctx; }
 	try { ctx = new AudioContext(); } catch { return null; }
-	out = ctx.createGain(); out.gain.value = volume; out.connect( ctx.destination );
+	out = ctx.createGain(); hush(); out.connect( ctx.destination );
 	const n = ctx.sampleRate * 2, b = ctx.createBuffer( 1, n, ctx.sampleRate ), d = b.getChannelData( 0 );
 	let last = 0;
 	for ( let i = 0; i < n; i ++ ) { last = ( last + 0.03 * ( Math.random() * 2 - 1 ) ) / 1.03; d[ i ] = last * 3.2; }
@@ -21,7 +21,18 @@ export function unlock() {
 	return ctx;
 
 }
-export function setVolume( v ) { volume = v; if ( out ) out.gain.value = v; }
+export function setVolume( v ) { volume = v; hush(); }
+// (nothing's heard while they're somewhere else: another tab, or, not on a phone, another window)
+let away = false; const hush = () => { if ( out ) out.gain.value = away ? 0 : volume; };
+if ( typeof document !== 'undefined' ) {
+
+	const phone = matchMedia( '(hover: none) and (pointer: coarse)' ), look = ( gone ) => { away = document.hidden || gone && ! phone.matches; hush(); };
+	document.addEventListener( 'visibilitychange', () => look( ! document.hasFocus() ) ); addEventListener( 'blur', () => look( true ) );
+	for ( const e of [ 'focus', 'pointerdown', 'keydown' ] ) addEventListener( e, () => look( false ) );
+
+}
+/** for the checks: how loud it all is */
+export const loudness = () => out?.gain.value ?? null;
 function tone( f0, f1, t, { type = 'triangle', gain = 0.25, at = 0 } = {} ) {
 
 	if ( ! ctx || ctx.state !== 'running' ) return;
@@ -33,11 +44,16 @@ function tone( f0, f1, t, { type = 'triangle', gain = 0.25, at = 0 } = {} ) {
 }
 export const sound = {
 	/** the motor: how fast, 0 … 1 and over; k: how loud */
-	engine( v, k = 1 ) { if ( ! motor ) return; const t = ctx.currentTime, gear = v < 0.3 ? v / 0.3 : v < 0.62 ? 0.45 + ( v - 0.3 ) / 0.32 * 0.6 : 0.65 + ( v - 0.62 ) * 1.1, hz = 52 + 88 * gear; motor.a.frequency.setTargetAtTime( hz, t, 0.05 ); motor.b.frequency.setTargetAtTime( hz * 1.5, t, 0.05 ); motor.f.frequency.setTargetAtTime( 260 + 700 * v, t, 0.08 ); motor.g.gain.setTargetAtTime( 0.075 * k, t, 0.08 ); },
+	engine( v, k = 1, mode = 0 ) { if ( ! motor ) return; const by = [ 1, 0.72, 1.45 ][ mode ], t = ctx.currentTime, gear = v < 0.3 ? v / 0.3 : v < 0.62 ? 0.45 + ( v - 0.3 ) / 0.32 * 0.6 : 0.65 + ( v - 0.62 ) * 1.1, hz = ( 52 + 88 * gear ) * by; motor.a.frequency.setTargetAtTime( hz, t, 0.05 ); motor.b.frequency.setTargetAtTime( hz * 1.5, t, 0.05 ); motor.f.frequency.setTargetAtTime( 260 + 700 * v, t, 0.08 ); motor.g.gain.setTargetAtTime( 0.075 * k, t, 0.08 ); },
 	/** tyres sliding, 0 … 1; level: the spark's, higher each */
 	skid( k, level = 0 ) { if ( ! screech ) return; const t = ctx.currentTime; screech.g.gain.setTargetAtTime( k * 0.5, t, 0.06 ); screech.f.frequency.setTargetAtTime( 1300 + 350 * level, t, 0.05 ); },
 	spark( level ) { const f = [ 0, 660, 880, 1175 ][ level ]; tone( f, f * 1.5, 0.16, { type: 'square', gain: 0.07 } ); },
 	lap() { [ 784, 1047, 1319 ].forEach( ( f, i ) => tone( f, f, 0.2, { gain: 0.18, at: i * 0.08 } ) ); },
+	/** it changes: to a boat, a plane, a kart again */
+	change( mode ) { const f = [ [ 660, 440, 330 ], [ 330, 440, 587 ], [ 440, 660, 988 ] ][ mode ]; f.forEach( ( h, i ) => tone( h, h * 1.05, 0.13, { type: 'square', gain: 0.07, at: i * 0.06 } ) ); },
+	hoop() { [ 988, 1319, 1760 ].forEach( ( f, i ) => tone( f, f, 0.18, { gain: 0.16, at: i * 0.045 } ) ); },
+	/** out of someone's slipstream, thrown forward */
+	sling() { sound.pad(); },
 	splash() { tone( 500, 80, 0.5, { type: 'sine', gain: 0.3 } ); sound.boom( 0.1 ); },
 	rolling( speed, on ) { if ( ! roll ) return; const t = ctx.currentTime; roll.g.gain.setTargetAtTime( on ? Math.min( 0.5, speed * 0.035 ) : 0, t, 0.05 ); roll.f.frequency.setTargetAtTime( 120 + speed * 55, t, 0.08 ); },
 	/** in a fan's stream, 0 … 1 */
