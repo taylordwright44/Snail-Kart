@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createNoise3, fbm, ridged, mulberry32 } from './noise.js';
 import { KINDS } from './props.js';
 import { U, toon, mottled, sway } from './shade.js';
+import { createSights, spotsOf, LOG } from './sights.js';
 
 const CELL = 4, SHORE = 1.5, PIECES = 7, OUT = 90, FAR = 1100, WATER = - 0.9;
 const ease = ( a, b, v ) => { const t = Math.min( 1, Math.max( 0, ( v - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
@@ -27,7 +28,10 @@ export function landOf( T ) {
 	// (where there's nothing to stop anyone falling, or no road for so far: a drop, deeper toward its middle. Under a pit, out of its way)
 	const drop = ( s, len, most, w ) => { for ( let a = 0; a <= len; a ++ ) { const [ x, y, z ] = T.place( s + a, 0, 0 ); low( x, y - Math.min( most, 3 + 0.8 * Math.min( a, len - a ) ), z, w + 2, 1.5 ); } };
 	for ( const q of T.opens ) drop( q.s, q.len, 14, T.wall( q.s + q.len / 2 ) ); for ( const q of T.holes ) if ( q.w > 50 ) drop( q.s, q.len, 9, T.wall( q.s ) ); else for ( let a = 0; a <= q.len; a ++ ) { const [ x, y, z ] = T.place( q.s + a, q.u, 0 ); low( x, y - 3.4, z, q.w + 6, 1.5 ); }
-	for ( const q of T.S ) if ( q.off && ! q.brink && ! ( q.wet && q.wet < 1 ) ) low( ...[ q.p[ 0 ], q.p[ 1 ] - Math.abs( q.r[ 1 ] ) * ( q.wall + 0.5 ) - 0.8 - ( q.ride ? 1.6 * q.ride : q.aloft ? 1.8 : 3.4 ), q.p[ 2 ], q.wet ? q.wall + 3 : 9 ], 0.45 );
+	for ( const q of T.S ) if ( q.off && ! q.brink && ! ( q.wet && q.wet < 1 ) ) low( ...[ q.p[ 0 ], q.p[ 1 ] - Math.abs( q.r[ 1 ] ) * ( q.wall + 0.5 ) - 0.8 - ( q.ride ? 1.6 * q.ride : q.aloft ? 1.8 : 3.4 ), q.p[ 2 ], q.wet || q.aloft && q.p[ 1 ] < 8 ? q.wall + 3 : 9 ], 0.45 ); // (a flight that comes down on water: as wide)
+	// (a hollow log lies in a trench; a temple on level ground)
+	const spots = spotsOf( T ), flats = spots.filter( ( q ) => q.level !== undefined );
+	for ( const q of T.def.sights ?? [] ) if ( q.kind === 'log' ) for ( let a = - 8; a <= q.len + 8; a += 3 ) { const [ x, y, z ] = T.place( q.s + a, 0, 0 ); low( x, y - LOG - 1.2, z, LOG + 1, 1.2 ); }
 	const below = ( x, z ) => { const a = Math.floor( x / G ) + 500, b = Math.floor( z / G ) + 500, out = []; if ( lows.size ) for ( let i = a - 2; i <= a + 2; i ++ ) for ( let j = b - 2; j <= b + 2; j ++ ) out.push( ...( lows.get( key( i, j ) ) ?? [] ) ); return out; };
 	const L = T.def.lake, c = L && T.at( L.s ), lake = L ? ( x, z ) => { const X = x - c.x, Z = z - c.z, along = X * c.f[ 0 ] + Z * c.f[ 2 ], over = X * c.r[ 0 ] + Z * c.r[ 2 ]; return Math.hypot( along / ( L.rz + Math.max( 0, Math.abs( over ) - 14 ) * 0.7 ), over / L.rx ); } : () => 9;
 	const water = T.def.water; // (a sea's level, or none)
@@ -37,6 +41,7 @@ export function landOf( T ) {
 		let y = 2.5 + 2.4 * n( x * 0.022, 1, z * 0.022 ) + 6 * ( fbm( n, x * 0.008, 5, z * 0.008, { octaves: 3 } ) + 0.2 ) + ease( 35, 260, out ) * ( 38 + 34 * fbm( n, x * 0.006, 2, z * 0.006, { octaves: 3 } ) ) + ease( 260, 900, out ) * 230 * ridged( n, x * 0.0032, 7, z * 0.0032, { octaves: 4 } ) ** 2;
 		// (a sea: only islands stand out of it, and hills far off about it)
 		if ( water !== undefined && T.def.land !== 'hills' ) y = water - 6 + 2 * n( x * 0.03, 1, z * 0.03 ) + 60 * Math.max( 0, fbm( n, x * 0.009, 5, z * 0.009, { octaves: 3 } ) - 0.16 ) + ease( 150, 520, out ) * 190 * Math.max( 0, ridged( n, x * 0.0036, 7, z * 0.0036, { octaves: 4 } ) - 0.32 );
+		for ( const q of flats ) y = q.level + ( y - q.level ) * ease( q.r, q.r + 16, Math.hypot( x - q.x, z - q.z ) );
 		const r = near( x, z, true );
 		if ( r ) { // (up, or down, to the road; just under it. Leaning with it as far as the wall)
 
@@ -49,7 +54,7 @@ export function landOf( T ) {
 		return y;
 
 	};
-	return { heightAt, water, away: ( x, z ) => near( x, z )?.d ?? 72, clear: ( x, z ) => near( x, z )?.clear ?? 60, lake, box, n };
+	return { heightAt, water, away: ( x, z ) => near( x, z )?.d ?? 72, clear: ( x, z ) => near( x, z )?.clear ?? 60, lake, box, n, spots };
 
 }
 
@@ -84,7 +89,8 @@ export function createWorld( scene, T, theme ) {
 
 	// ---- what stands about: in squares, one mesh a kind in each, so only what's in view is drawn
 	const own = attribute( 'own', 'float' ), treeMat = toon( { rim: 0.25, colorNode: mix( attribute( 'color', 'vec3' ), attribute( 'tint', 'vec3' ), own ) } ), r = mulberry32( T.def.seed ?? 21 ), SQ = 110, squares = new Map();
-	const geos = {}, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s3 = new THREE.Vector3(), standing = [];
+	const sights = createSights( root, T, land );
+	const geos = {}, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s3 = new THREE.Vector3(), standing = land.spots.map( ( q ) => [ q.x, q.z, q.r ] );
 	const put = ( kind, x, z, k, tint, wide ) => { if ( clear( x, z ) < 1.2 + wide * k || Math.hypot( x - T.S[ 0 ].p[ 0 ], z - T.S[ 0 ].p[ 2 ] ) < 17 || lake( x, z ) < 1.35 || ( water !== undefined && heightAt( x, z ) < water + SHORE ) ) return false; for ( const o of standing ) { const X = o[ 0 ] - x, Z = o[ 1 ] - z, R = o[ 2 ] + wide * k; if ( X * X + Z * Z < R * R ) return false; } standing.push( [ x, z, wide * k ] ); const at = `${ Math.floor( x / SQ ) },${ Math.floor( z / SQ ) },${ kind }`; if ( ! squares.has( at ) ) squares.set( at, { kind, list: [] } ); squares.get( at ).list.push( { x, y: heightAt( x, z ) - 0.35 * k, z, k, a: r() * 6.283, tint } ); return true; };
 	const many = Math.round( theme.many * Math.min( 2.6, T.L / 1300 ) ), pick = ( a ) => a[ Math.floor( r() * a.length ) ], tintOf = ( k ) => pick( theme.tints[ k ] ?? theme.leaves );
 	for ( let i = 0, c = 0; i < ( water === undefined ? 24000 : 34000 ) && c < many; i ++ ) { // (near the road, mostly)
@@ -115,6 +121,6 @@ export function createWorld( scene, T, theme ) {
 
 	}
 	void max;
-	return { root, land, standing, update( p ) { for ( const m of tufts ) m.visible = m.boundingSphere.center.distanceTo( p ) < 120; } };
+	return { root, land, standing, update( p ) { sights?.update( p ); for ( const m of tufts ) m.visible = m.boundingSphere.center.distanceTo( p ) < 120; } };
 
 }

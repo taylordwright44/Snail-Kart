@@ -38,10 +38,11 @@ export const THEMES = {
 		tiles: { tileA: 0x7a5cff, tileB: 0xece6ff, moveA: 0xff5fa2, moveB: 0xffd9ea, side: 0x3b2f8f, rail: 0x59e0ff, wall: 0x2f7fe0, bumper: 0xff8a2b, road: 0x56628c, roadB: 0x606d99 }
 	},
 	jungle: {
-		sun: [ 0.35, 0.8, - 0.25 ], sunCol: 0xfff1b8, strength: 2.9, zenith: 0x2b8fc0, horizon: 0xd6f2c4, golden: 0.12, cover: 0.5, haze: 260, fill: [ 0xb9e6c0, 0x3f6a35, 1.4 ], river: - 2.6, water: [ 0x178f86, 0x37bfa8 ], sand: 0xb3a262, temple: true, // (a lost one: temple.js)
-		ground: 0x3f7d2c, rock: 0x6f7a5a, cap: 0x4d8c38, capAt: 60, grass: 0x4f9a2e, blocks: true, blades: 1, land: 'jungle', seed: 51,
-		trees: [ 'canopy', 'canopy', 'palm', 'fern', 'fern' ], near: [ 'fern', 'palm', 'blossom' ], thick: 0.55, flowers: [ 0xff5fa2, 0xffd23f, 0xff7a2f, 0xffffff ], bright: [ 0xff3f6e, 0xffa02e, 0xff5fc0, 0xb35cff ], leaves: [ 0x2f8a34, 0x4aa53a, 0x237a3c, 0x7bbf3a ], pines: [ 0x2c6a3c ],
-		tiles: { tileA: 0x2fa66a, tileB: 0xf3e7b0, moveA: 0xb5702c, moveB: 0xe6b56a, side: 0x6b4a2b, rail: 0x8fd14a, wall: 0x9aa184, bumper: 0xff5d3b, cap: 0xf0503c, stem: 0x8a6238, pad: 0x2f9e4a, padB: 0xc6ef6a }
+		sun: [ 0.35, 0.8, - 0.25 ], sunCol: 0xfff1b8, strength: 2.9, zenith: 0x2b8fc0, horizon: 0xd6f2c4, golden: 0.12, cover: 0.5, haze: 260, fill: [ 0xb9e6c0, 0x3f6a35, 1.4 ], sea: [ 0x6fd9b4, 0x2fae98, 0x178f86 ], shore: 0xb39c70, // (a lost temple in it: temple.js, sights.js)
+		ground: 0x3f7d2c, rock: 0x6f7a5a, cap: 0x4d8c38, capAt: 60, grass: 0x4f9a2e, many: 620,
+		sizes: { canopy: [ 3.6, 0.9, 1.7 ], palm: [ 2, 1, 1.8 ], fern: [ 1.6, 0.8, 1.7 ], blossom: [ 1.3, 1, 2 ], bush: [ 1.2, 0.9, 1.8 ], rock: [ 3.4, 0.5, 1 ] }, tints: { blossom: [ 0xff3f6e, 0xffa02e, 0xff5fc0, 0xb35cff ], rock: [ 0x7d8768, 0x8b9377 ] },
+		trees: [ 'canopy', 'canopy', 'canopy', 'palm', 'palm', 'fern', 'fern', 'blossom', 'blossom', 'bush', 'rock' ], leaves: [ 0x2f8a34, 0x4aa53a, 0x237a3c, 0x7bbf3a ], pines: [ 0x2c6a3c ],
+		tiles: { tileA: 0x2fa66a, tileB: 0xf3e7b0, moveA: 0xb5702c, moveB: 0xe6b56a, side: 0x6b4a2b, sideB: 0x7f5a35, rail: 0xffc53d, wall: 0xe0662e, road: 0x8d8272, roadB: 0x9a8e7b }
 	},
 	shrooms: { // (a hollow in an old wood by night: all the light there is, the moon's and the mushrooms' own)
 		sun: [ - 0.5, 0.62, - 0.3 ], sunCol: 0xbfe0ff, strength: 1.75, zenith: 0x061428, horizon: 0x17565e, golden: 0, cover: - 1, stars: 0.8, moon: 0.12, lume: 1, haze: 240, mottle: 0.5, fill: [ 0x7fb0d8, 0x3a6a70, 1.7 ], apart: true, hollow: true, river: - 2.6, water: [ 0x0a7f8c, 0x1fc4bc ], sand: 0x2b6a68,

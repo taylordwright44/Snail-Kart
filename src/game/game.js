@@ -127,7 +127,7 @@ export function createGame( { engine, models, input, me } ) {
 		const at = `${ title }:${ S.n }:${ net ? net.session.members.length && S.phase === 'lobby' && net.session.members.length : '' }`; if ( at !== key ) { key = at; line(); }
 		if ( S.phase !== phase ) { if ( S.phase === 'race' && phase === 'ready' ) { sound.go(); const s = rev.start(); start = s.name; give( k, s.boost ); k.spin = s.spin; if ( s.boost ) sound.boost(); for ( const b of bots ) if ( Math.random() < 0.65 * b.skill ) give( b.k, Math.random() < 0.3 * b.skill ? 2.3 : 1.4 ); } if ( S.phase === 'ready' ) beep = 3; phase = S.phase; }
 		if ( S.phase === 'ready' && ! title ) { const n = Math.ceil( READY - S.t ); if ( n <= 3 && n < beep + 1 && n > 0 ) { sound.tick(); beep = n - 1; } }
-		if ( S.phase === 'race' ) raced = M.clock(); const clock = title ? 0 : M.clock(), age = title || S.phase === 'lobby' ? now / 1000 : S.phase === 'final' ? raced + clock : clock, racing = ! title && ( S.phase === 'race' || S.phase === 'final' ), inp = input.read();
+		if ( S.phase === 'race' ) raced = M.clock(); const clock = title ? 0 : S.phase === 'final' ? raced + M.clock() : M.clock(), age = title || S.phase === 'lobby' ? now / 1000 : clock, /* (the results' own clock begins again at 0: whoever's still out is timed by the race's) */ racing = ! title && ( S.phase === 'race' || S.phase === 'final' ), inp = input.read();
 		tip.t = Math.max( 0, tip.t - dt ); slung = Math.max( 0, slung - dt );
 		if ( S.phase === 'ready' && ! title ) rev.update( dt, input.touch ? inp.drift : inp.gas > 0.3 ); // (by thumbs the gas is always on: they rev with the other button)
 
@@ -184,7 +184,7 @@ export function createGame( { engine, models, input, me } ) {
 		for ( const b of bots ) { const q = b.k, m = b.pd === undefined || Math.abs( q.d - b.pd ) > 3 ? poseOf( q ) : poseOf( q, mix( b.pd, q.d ), mix( b.pu, q.u ), mix( b.ph, q.h ), turn( b.pa, q.a ) ); dwell( b.view, m.d ); b.view.update( R, { ...m, rise: rising( q ) }, dt, b.done !== null ); }
 		if ( net ) {
 
-			net.frame( now, dt, clock, { ...poseOf( k ), n: S.n & 65535, t: clock }, R );
+			net.frame( now, dt, M.clock(), { ...poseOf( k ), n: S.n & 65535, t: M.clock() }, R );
 			for ( const [ id, v ] of views ) if ( ! net.others.has( id ) ) { v.dispose(); views.delete( id ); }
 			for ( const q of net.others.values() ) { let v = views.get( q.id ); if ( ! v ) views.set( q.id, v = createKartView( models, scene ) ); v.visible = !! q.shown; if ( ! q.shown ) continue; v.character = q.character; v.color = /^#[0-9a-f]{6}$/i.test( q.color ?? '' ) ? q.color : '#cccccc'; dwell( v, q.shown.d ); v.update( R, { ...q.st, ...q.shown }, dt, S.players[ q.id ]?.done != null ); }
 
@@ -272,11 +272,12 @@ async warm( say ) {
 			const them = Object.keys( CHARACTERS ).map( ( id ) => createKartView( models, scene, id ) );
 			for ( const w of worlds.values() ) {
 
-				for ( const v of them ) w.home.add( v.root );
+				say( `Painting ${ w.T.name }` ); for ( const v of them ) w.home.add( v.root );
 				w.fx.burst( 0, 3, 0, { life: 9 } ); frame( 0.016, performance.now() ); rush.update( 9, 99, true ); w.home.add( mine.root ); mine.at = w; gate.put( w.home, w.T );
 				const hid = []; w.home.traverse( ( q ) => { if ( ! q.visible || q.frustumCulled ) hid.push( [ q, q.visible, q.frustumCulled ] ); } ); for ( const [ q ] of hid ) { q.visible = true; q.frustumCulled = false; }
 				show( w ); gate.root.visible = false; engine.through( camera, { x: 0, y: 0, w: 8, h: 8 } ); gate.root.visible = true; engine.render();
-				for ( const [ q, v, c ] of hid ) { q.visible = v; q.frustumCulled = c; } w.fx.update( 99 ); await pause();
+				for ( const [ q, v, c ] of hid ) { q.visible = v; q.frustumCulled = c; } w.fx.update( 99 );
+				await engine.renderer.backend.device?.queue?.onSubmittedWorkDone(); await pause(); // (all of it drawn once, for certain: or the first seconds of the game would wait for it instead)
 
 			}
 			for ( const v of them ) v.dispose(); gate.put( null ); rush.update( 9, 0, false );

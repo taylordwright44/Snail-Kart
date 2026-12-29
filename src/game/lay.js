@@ -6,9 +6,10 @@
 //                at its end (+ to the right; 90: a wall, 180: a ceiling), free,
 //                loop: r, over: dx     (instead: once up and over, coming down beside itself)
 //                sea, field, ice: true (all of it), open: true (no walls: fall out), air: true | { u, w } (T.airs)
-//                coins, boxes, pads, ramps, holes, decks, mounds, springs, rocks, hazards, hoops, waves: [ { s, … } ]  (s: from its start) }
+//                coins, boxes, pads, ramps, holes, decks, mounds, springs, rocks, hazards, hoops, waves, sights: [ { s, … } ]  (s: from its start;
+//                sights: only to look at, sights.js) }
 const { sin, cos, PI, max, round } = Math, TURN = PI / 180, STEP = 18;
-export const LISTS = [ 'coins', 'boxes', 'pads', 'ramps', 'holes', 'decks', 'mounds', 'springs', 'rocks', 'hazards', 'hoops', 'waves' ];
+export const LISTS = [ 'coins', 'boxes', 'pads', 'ramps', 'holes', 'decks', 'mounds', 'springs', 'rocks', 'hazards', 'hoops', 'waves', 'sights' ];
 const ease = ( k ) => k * k * ( 3 - 2 * k );
 export function lay( list, { w = 8, y = 3 } = {} ) {
 

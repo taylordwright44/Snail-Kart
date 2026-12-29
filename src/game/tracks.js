@@ -134,6 +134,52 @@ export const TRACKS = [
 			{ go: 135, turn: 160, w: 9, y: 3, coins: [ { s: 30, n: 22, u: 5.5 } ] },
 			{ free: true, w: 9, y: 3 }
 		], { w: 9, y: 3 } )
+	},
+	{ // (the jungle: in among the great trees, up and over inside a snake, a gorge under swinging blades, through a hollow log to the
+		//  lost temple, round and round the great tree to its top, off it, down a river of crocodiles, and home by the hall of traps)
+		name: 'Temple Tumble', theme: 'jungle', seed: 51, tint: 0x8fe04a, water: - 0.6, land: 'hills', high: 12, about: 'A snake loop, crocodiles, a hall of traps',
+		...lay( [
+			{ go: 150, w: 9, boxes: [ { s: 62 } ], pads: [ { s: 100, len: 7 } ], sights: [ { kind: 'totems', s: 26 }, { kind: 'totems', s: 90 }, { kind: 'vines', s: 58 }, { kind: 'vines', s: 124 } ] },
+			{ go: 75, turn: 70, w: 9, coins: [ { s: 16, n: 12, u: 5 } ] },
+			// (the great trees: any way you like between them)
+			{ go: 60, w: 30, field: true, boxes: [ { s: 50, us: [ - 18, - 11, - 4, 4, 11, 18 ] } ] },
+			{ go: 280, turn: 20, w: 30, field: true, mounds: [ { s: 62, u: 1, r: 16, h: 3.4 }, { s: 150, u: - 17, r: 17, h: 4.2 }, { s: 214, u: 14, r: 17, h: 4 } ],
+				rocks: [ [ 14, - 9 ], [ 20, 12 ], [ 40, - 24 ], [ 44, 24 ], [ 86, - 14 ], [ 92, 13 ], [ 106, 1 ], [ 122, 25 ], [ 128, - 4 ], [ 140, 11 ], [ 172, - 1 ], [ 176, 21 ], [ 186, - 25 ], [ 198, - 9 ], [ 236, - 3 ], [ 240, - 20 ], [ 250, 9 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.5 } ) ),
+				springs: [ { s: 96, u: - 26, r: 2.6, up: 18 }, { s: 118, u: 13, r: 2.6, up: 18 }, { s: 204, u: - 18, r: 2.6, up: 18 } ],
+				hazards: [ { kind: 'cross', s: 32, u: 2, by: 13, every: 6, r: 1.5 }, { kind: 'cross', s: 112, u: - 12, by: 9, every: 5.4, r: 1.5 }, { kind: 'cross', s: 190, u: 6, by: 12, every: 6.4, r: 1.5, phase: 0.4 }, { kind: 'cross', s: 262, u: 0, by: 12, every: 6, r: 1.5 } ],
+				coins: [ { s: 48, n: 10, u: 1, arc: 3 }, { s: 98, n: 10, u: - 26, u2: - 20, arc: 7, gap: 3.6 }, { s: 120, n: 10, u: 13, u2: 15, arc: 7, gap: 3.6 }, { s: 138, n: 8, u: - 17, arc: 2 }, { s: 206, n: 9, u: - 18, u2: - 12, arc: 7, gap: 3.6 } ], sights: [ { kind: 'head', s: 76, u: 44 }, { kind: 'ruin', s: 160, u: - 46 }, { kind: 'head', s: 236, u: - 45 } ] },
+			{ go: 60, w: 9, field: true },
+			{ go: 90, w: 7, pads: [ { s: 64, len: 7 } ], sights: [ { kind: 'torches', s: 40 } ] },
+			{ loop: 27, over: - 26, w: 6.5, sights: [ { kind: 'snake', s: 0 } ] },
+			{ free: true, w: 9, sights: [ { kind: 'vines', s: 40 } ] },
+			{ go: 140, turn: 150, w: 9, y: 12, coins: [ { s: 32, n: 22, u: 5 } ] },
+			{ go: 40, w: 7, y: 13, boxes: [ { s: 22, us: [ - 3.5, 0, 3.5 ] } ] },
+			// (the gorge)
+			{ go: 190, w: 7, open: true, hazards: [ { kind: 'swing', s: 40, u: 0, r: 1.8, every: 3.6 }, { kind: 'swing', s: 92, u: 0, r: 1.8, every: 3.6, phase: 0.33 }, { kind: 'swing', s: 144, u: 0, r: 1.8, every: 3.6, phase: 0.66 } ], holes: [ { s: 64, len: 8, u: - 4, w: 2.6 }, { s: 116, len: 8, u: 4, w: 2.6 } ], coins: [ { s: 58, n: 6, u: 3 }, { s: 110, n: 6, u: - 3 }, { s: 156, n: 8, u: 0, sway: 3 } ] },
+			{ go: 105, turn: - 100, w: 8, y: 14.5, coins: [ { s: 24, n: 16, u: - 5 } ], sights: [ { kind: 'falls', s: 50, u: 44 } ] },
+			{ go: 60, w: 6.6, pads: [ { s: 48, len: 6 } ] },
+			{ go: 250, tip: 360, y: 14, w: 6.6, coins: [ { s: 30, n: 34, u: 0, sway: 3, gap: 5.6 } ], sights: [ { kind: 'log', s: 14, len: 224 } ] },
+			{ go: 40, w: 8, boxes: [ { s: 20, us: [ - 4, 0, 4 ] } ], sights: [ { kind: 'temple', s: 38, on: 124 } ] },
+			// (the temple ahead; and up, round and round the great tree)
+			{ go: 80, turn: 50, tip: 406, w: 7, y: 13 },
+			{ go: 420, turn: 380, tip: 414, y: 47, w: 7, coins: [ { s: 40, n: 18, u: 0, sway: 4, gap: 4 }, { s: 260, n: 18, u: 0, sway: - 4, gap: 4 } ], pads: [ { s: 180, len: 6, u: 3, w: 1.8 }, { s: 330, len: 6, u: - 3, w: 1.8 } ], sights: [ { kind: 'tree', s: 210, round: 398 }, { kind: 'vines', s: 70 }, { kind: 'torches', s: 120 }, { kind: 'vines', s: 165 }, { kind: 'torches', s: 215 }, { kind: 'vines', s: 262 }, { kind: 'torches', s: 312 }, { kind: 'vines', s: 372 } ] },
+			{ go: 90, turn: 40, tip: 360, y: 50, w: 9, boxes: [ { s: 74 } ] },
+			{ go: 90, w: 9, y: 50, pads: [ { s: - 40, len: 7 } ], ramps: [ { s: - 12, len: 12, rise: 3 } ], sights: [ { kind: 'torches', s: 40 } ] },
+			{ go: 400, turn: 40, y: - 0.6, w: 14, air: true, hoops: [ { s: 45, u: 0, h: 6 }, { s: 95, u: - 8, h: 8 }, { s: 150, u: 4, h: 4 }, { s: 205, u: 9, h: 8 }, { s: 260, u: - 3, h: 4 }, { s: 320, u: - 7, h: 6 } ], coins: [ { s: 105, n: 9, u: - 7, u2: 3, h: 5, gap: 4 }, { s: 215, n: 9, u: 8, u2: - 2, h: 5, gap: 4 } ], boxes: [ { s: 176, us: [ - 3, 3, 9 ], h: 5 } ] },
+			// (the river)
+			{ go: 60, w: 17, sea: true, boxes: [ { s: 50, us: [ - 11, - 5, 5, 11 ], h: 0.6 } ], sights: [ { kind: 'falls', s: 10, u: - 46 } ] },
+			{ go: 260, turn: 50, w: 17, sea: true, waves: [ { s: 0, len: 250, every: 64, high: 1.6, speed: 7 } ], hazards: [ { kind: 'cross', s: 60, u: 0, by: 11, every: 7, r: 1.9 }, { kind: 'cross', s: 130, u: 0, by: 12, every: 6.4, r: 1.9, phase: 0.5 }, { kind: 'cross', s: 206, u: 0, by: 12, every: 7, r: 1.9, phase: 0.2 } ], rocks: [ [ 36, - 9 ], [ 90, 7 ], [ 104, - 13 ], [ 166, - 2 ], [ 184, 12 ], [ 236, - 8 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.8 } ) ), coins: [ { s: 24, n: 8, u: 6 }, { s: 86, n: 8, u: - 5 }, { s: 150, n: 8, u: 8 }, { s: 214, n: 8, u: 0, arc: 3 } ] },
+			{ go: 210, turn: 20, w: 17, sea: true, hazards: [ { kind: 'geyser', s: 50, u: - 7, r: 2.6, up: 18, every: 4 }, { kind: 'geyser', s: 120, u: 7, r: 2.6, up: 18, every: 4, phase: 0.5 }, { kind: 'cross', s: 88, u: 0, by: 12, every: 6, r: 1.9 }, { kind: 'cross', s: 164, u: 0, by: 12, every: 6.6, r: 1.9, phase: 0.4 } ], rocks: [ [ 30, 6 ], [ 104, - 10 ], [ 146, - 3 ], [ 184, 11 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.8 } ) ), coins: [ { s: 56, n: 8, u: - 7, arc: 6, gap: 3.6 }, { s: 126, n: 8, u: 7, arc: 6, gap: 3.6 } ] },
+			{ go: 60, w: 9, sea: true, y: 1 },
+			{ go: 60, w: 9, y: 3, sights: [ { kind: 'totems', s: 40 } ] },
+			{ go: 165, turn: 180, w: 9, coins: [ { s: 36, n: 26, u: 5 } ] },
+			// (the hall of traps: in by the monkey's mouth)
+			{ free: true, w: 11, boxes: [ { s: 26, us: [ - 7, - 2.5, 2.5, 7 ] } ], sights: [ { kind: 'mouth', s: 50 }, { kind: 'hall', s: 58, len: 190 } ],
+				hazards: [ { kind: 'spikes', s: 74, u: - 5.5, r: 3, every: 3.2 }, { kind: 'spikes', s: 74, u: 5.5, r: 3, every: 3.2, phase: 0.5 }, { kind: 'swing', s: 104, u: 0, r: 1.8, every: 3.4 }, { kind: 'spikes', s: 130, u: 0, r: 3, every: 3 }, { kind: 'stomp', s: 156, u: - 5.5, r: 2.7, every: 3.2 }, { kind: 'stomp', s: 156, u: 5.5, r: 2.7, every: 3.2, phase: 0.5 }, { kind: 'swing', s: 184, u: 0, r: 1.8, every: 3.4, phase: 0.5 }, { kind: 'spikes', s: 212, u: - 5.5, r: 3, every: 3.2, phase: 0.5 }, { kind: 'spikes', s: 212, u: 5.5, r: 3, every: 3.2 }, { kind: 'chase', s: 60, len: 190, u: 0, by: 6, every: 9, r: 2.4 } ],
+				coins: [ { s: 68, n: 5, u: 0 }, { s: 122, n: 6, u: 7 }, { s: 122, n: 6, u: - 7 }, { s: 150, n: 5, u: 0 }, { s: 206, n: 5, u: 0 } ], pads: [ { s: 232, len: 7 } ] },
+			{ go: 165, turn: - 180, w: 9, coins: [ { s: 36, n: 26, u: - 5 } ] },
+			{ go: 170, w: 9, y: 3, ramps: [ { s: 60, len: 11, rise: 2.6, gap: 20 } ], coins: [ { s: 70, n: 8, arc: 2.4, h: 1.6 } ], sights: [ { kind: 'vines', s: 24 }, { kind: 'totems', s: 120 } ] }
+		], { w: 9, y: 3 } )
 	}
 ];
 const made = new Map();

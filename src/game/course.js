@@ -12,10 +12,13 @@
 //            [ { kind: 'roll', s, len, u, by, every, r } ]                  down the road at you, one every so often
 //            [ { kind: 'stomp', s, u, r, every, phase } ]                   down on you: don't be under it
 //            [ { kind: 'geyser', s, u, r, up, every, phase } ]              up with you: be on it
+//            [ { kind: 'chase', s, len, u, by, every, r } ]                 down the road the way you go: len / every m/s
+//            [ { kind: 'swing', s, u, r, every, phase } ]                   to and fro over the road from HANG up: low only in the middle of it
+//            [ { kind: 'spikes', s, u, r, every, phase } ]                  up out of the floor, and gone again; they peep out first
 //   createCourse( T, def )  → { surf( s, u, h, o ) → { h, kind } (kind: ROAD, SEA, FIELD, DECK; h null: none), … }
 const { max, min, abs, cos, sin, hypot, PI, floor, sign } = Math;
 export const clock = { t: 0 }, ROAD = 0, SEA = 1, FIELD = 2, DECK = 3, STEP_UP = 0.6;
-export const LONG_WAVE = 9, SIDES = 0.9; // m: a wave, from its crest to where it's flat; a kart, from its middle to its side
+export const LONG_WAVE = 9, SIDES = 0.9, HANG = 11, REACH = 1.05; // (HANG: m, what a swing hangs from; REACH: how far it swings, rad)  // m: a wave, from its crest to where it's flat; a kart, from its middle to its side
 const CUT = 32, ease = ( k ) => k * k * ( 3 - 2 * k ), mod = ( v, n ) => ( v % n + n ) % n;
 
 export function createCourse( T, def ) {
@@ -66,12 +69,15 @@ export function createCourse( T, def ) {
 			if ( q.kind === 'cross' ) { o.u += q.by * sin( a * PI * 2 ); o.v = cos( a * PI * 2 ); }
 			else if ( q.kind === 'roll' ) { o.s = q.s + q.len * ( 1 - k ); o.u += q.by * sin( k * PI * 2 + floor( a ) * 2.4 ); }
 			else if ( q.kind === 'stomp' ) { const up = 7; o.h = k < 0.55 ? up : k < 0.62 ? up * ( 1 - ( ( k - 0.55 ) / 0.07 ) ** 2 ) : k < 0.78 ? 0 : up * ease( ( k - 0.78 ) / 0.22 ); }
+			else if ( q.kind === 'chase' ) { o.s = q.s + q.len * k; o.u += q.by * sin( k * PI * 2 + floor( a ) * 2.4 ); }
+			else if ( q.kind === 'swing' ) { o.a = REACH * sin( a * PI * 2 ); o.u += HANG * sin( o.a ); o.h = HANG * ( 1 - cos( o.a ) ); }
+			else if ( q.kind === 'spikes' ) o.on = k > 0.6 && k < 0.92;
 			else if ( q.kind === 'geyser' ) { o.on = k > 0.5; o.h = o.on ? 1 : 0; }
 			return o;
 
 		},
 		/** the hazard they're in, or null */
-		danger( s, u, h ) { s = wrap( s ); for ( const q of near( s ).hazards ) { const o = C.where( q, clock.t, spot ); if ( o.on && hypot( gap( o.s, s ), o.u - u ) < q.r + SIDES * 0.7 && ( q.kind === 'geyser' ? h < 1.2 : h < o.h + q.r * 1.7 && h > o.h - 1.6 ) ) return q; } return null; },
+		danger( s, u, h ) { s = wrap( s ); for ( const q of near( s ).hazards ) { const o = C.where( q, clock.t, spot ); if ( o.on && hypot( gap( o.s, s ), o.u - u ) < q.r + SIDES * 0.7 && ( q.kind === 'geyser' || q.kind === 'spikes' ? h < 1.2 : h < o.h + q.r * 1.7 && h > o.h - 1.6 ) ) return q; } return null; },
 		/** the ways that part from it within far m ahead: { q (a bridge, or a stretch of air), ahead, u, w } */
 		lanes( s, far = 60 ) { s = wrap( s ); const l = []; for ( const q of tops ) if ( ! q.ramp && q.s >= s && q.s < s + far ) l.push( { q, ahead: q.s - s, u: q.pts[ 0 ][ 1 ], w: q.pts[ 0 ][ 3 ] } ); for ( const q of airs ) if ( q.w && q.s >= s && q.s < s + far ) l.push( { q, ahead: q.s - s, u: q.u ?? 0, w: q.w } ); return l; },
 		/** on, from s, to where it's safe to be put: { s, u } */

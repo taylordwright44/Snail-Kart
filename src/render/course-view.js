@@ -5,8 +5,8 @@
 import * as THREE from 'three/webgpu';
 import { attribute, color, float, fract, mix, mx_noise_float, positionGeometry, positionLocal, positionWorld, sin, smoothstep, step, texture, uv, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LONG_WAVE, clock } from '../game/course.js';
-import { KINDS } from './props.js';
+import { HANG, LONG_WAVE, clock } from '../game/course.js';
+import { BITS, KINDS } from './props.js';
 import { U, toon, mottled, pictureOf } from './shade.js';
 
 const SEEN = 330, X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(), at = {};
@@ -25,11 +25,18 @@ const SHAPES = {
 	snowball: () => [ ball( 1.6, 0, 1.6, 0, 0xf4f9ff ), ...[ [ 0.3, 0.5, 0.9 ], [ 2.4, - 0.4, 0.7 ], [ 4.2, 0.3, 0.8 ], [ 5.3, - 0.6, 0.6 ] ].map( ( [ a, y, r ] ) => ball( r, Math.sin( a ) * 1.12, 1.6 + y * 1.2, Math.cos( a ) * 1.12, 0xcfe2f5 ) ), box( 0.12, 0.12, 1.4, 1.2, 2.4, 0.4, 0x6b4529 ) ],
 	donut: () => [ paint( new THREE.TorusGeometry( 1.7, 0.85, 14, 26 ).rotateX( Math.PI / 2 ).translate( 0, 0.85, 0 ), 0xe0a060 ), paint( new THREE.TorusGeometry( 1.7, 0.88, 14, 26 ).rotateX( Math.PI / 2 ).scale( 1, 0.7, 1 ).translate( 0, 1.16, 0 ), 0xff6fb0 ), ...Array.from( { length: 12 }, ( _, i ) => box( 0.13, 0.13, 0.42, Math.sin( i * 0.52 ) * ( 1.5 + i % 3 * 0.3 ), 1.78, Math.cos( i * 0.52 ) * ( 1.5 + i % 3 * 0.3 ), [ 0xffd23f, 0x5fd6c4, 0xffffff ][ i % 3 ] ) ) ],
 	icicle: () => [ paint( new THREE.ConeGeometry( 1.7, 5, 7 ).rotateX( Math.PI ).translate( 0, 2.5, 0 ), 0x8fdcff ), paint( new THREE.ConeGeometry( 0.8, 3, 6 ).rotateX( Math.PI ).translate( 1.4, 3.4, 0.4 ), 0xc4efff ), paint( new THREE.ConeGeometry( 0.7, 2.6, 6 ).rotateX( Math.PI ).translate( - 1.3, 3.6, - 0.4 ), 0xc4efff ), ball( 2.1, 0, 5.1, 0, 0xf4f9ff, 1, 0.35, 1 ) ],
+	frog: () => [ ball( 1.15, 0, 0.95, - 0.1, 0x2f6ff0, 1.05, 0.75, 1.15 ), ball( 0.95, 0, 0.72, 0.25, 0xffd84a, 1, 0.6, 1 ), ...[ - 1, 1 ].flatMap( ( d ) => [ ball( 0.42, d * 0.55, 1.75, 0.55, 0x2f6ff0 ), ball( 0.31, d * 0.57, 1.82, 0.74, 0xfff2c0 ), ball( 0.16, d * 0.57, 1.84, 1.0, 0x140f18 ), ball( 0.55, d * 1.15, 0.6, - 0.75, 0x1f4fc4, 0.7, 1, 1.3 ), ball( 0.3, d * 1.3, 0.16, 0.1, 0xff8a2b, 1.1, 0.5, 1.9 ), ball( 0.26, d * 0.85, 0.16, 1.05, 0xff8a2b, 1.1, 0.5, 1.4 ), ball( 0.2, d * 0.5, 1.5, - 0.75, 0xffd23f, 1, 0.4, 1 ) ] ) ],
+	croc: () => [ ball( 1, 0, 0.25, - 0.6, 0x4f8f3a, 1.05, 0.62, 2 ), ball( 0.62, 0, 0.62, 1.3, 0x4f8f3a, 1.05, 0.7, 1 ), box( 0.95, 0.3, 1.9, 0, 0.62, 2.5, 0x5c9e44 ), box( 0.85, 0.2, 1.7, 0, 0.22, 2.4, 0x3f7a30 ), ball( 0.5, 0, 0.2, - 2.8, 0x4f8f3a, 0.8, 0.7, 2.2 ), ...[ - 1, 1 ].flatMap( ( d ) => [ ball( 0.27, d * 0.36, 1.12, 1.35, 0x5c9e44 ), ball( 0.18, d * 0.38, 1.18, 1.52, 0xffe14a ), ball( 0.09, d * 0.38, 1.18, 1.67, 0x14213d, 0.6, 1.4, 1 ), ball( 0.13, d * 0.26, 0.82, 3.3, 0x3f7a30 ), ...[ 1.9, 2.4, 2.9, 3.35 ].map( ( z ) => paint( new THREE.ConeGeometry( 0.09, 0.28, 5 ).rotateX( Math.PI ).translate( d * 0.46, 0.42, z ), 0xffffff ) ) ] ), ...[ 0.4, - 0.3, - 1, - 1.7, - 2.4, - 3.1 ].map( ( z, i ) => paint( new THREE.ConeGeometry( 0.24, 0.5, 4 ).translate( 0, 0.95 - i * 0.09, z ), 0x3f7a30 ) ) ],
+	boulder: () => [ paint( BITS.lump( 1.62, 5, 2 ).translate( 0, 1.6, 0 ), 0x8b8a72 ), ...[ [ 0.4, 0.7, 0.75 ], [ 2.3, - 0.7, 0.7 ], [ 4.3, 0.5, 0.8 ], [ 5.4, - 0.5, 0.6 ] ].map( ( [ a, y, r ] ) => ball( r, Math.sin( a ) * 1.05, 1.6 + y, Math.cos( a ) * 1.05, 0x6f9a48 ) ) ],
+	idol: () => [ box( 3.7, 4.2, 3.4, 0, 2.1, 0, 0x8b9377 ), box( 4.1, 0.6, 3.8, 0, 4.4, 0, 0xb9bd9c ), box( 4.1, 0.5, 3.8, 0, 0.25, 0, 0x6f785e ), ...[ 0, Math.PI ].flatMap( ( a ) => BITS.monkey( 0x9aa184, 0xd2d3b0 ).map( ( g ) => { g.deleteAttribute( 'own' ); return g.scale( 1.55, 1.55, 1 ).translate( 0, 2.4, 1.6 ).rotateY( a ); } ) ) ],
+	// (from what it hangs, down: 11 m)
+	blade: () => [ rod( 0.13, 0.13, HANG - 2.6, 0, - ( HANG - 2.6 ) / 2, 0, 0x6b4a2b, 8 ), ball( 0.45, 0, 0, 0, 0xffc53d ), box( 0.5, 1.5, 0.6, 0, - HANG + 2.9, 0, 0xffc53d ), paint( new THREE.CylinderGeometry( 2.3, 2.3, 0.22, 26, 1, false, - Math.PI / 2, Math.PI ).rotateX( Math.PI / 2 ).translate( 0, - HANG + 2.6, 0 ), 0xb9c4d6 ), paint( new THREE.TorusGeometry( 2.26, 0.13, 5, 26, Math.PI ).rotateZ( Math.PI ).translate( 0, - HANG + 2.6, 0 ), 0xf6fbff ) ],
+	spikes: () => [ [ 0, 0 ], ...[ 0, 1, 2, 3, 4, 5 ].map( ( i ) => [ i * 1.047, 0.42 ] ), ...Array.from( { length: 10 }, ( _, i ) => [ i * 0.628 + 0.3, 0.8 ] ) ].flatMap( ( [ a, r ] ) => [ paint( new THREE.ConeGeometry( 0.11, 0.62, 6 ).translate( Math.sin( a ) * r, 0.31, Math.cos( a ) * r ), 0xe8ecf4 ), paint( new THREE.ConeGeometry( 0.045, 0.24, 6 ).translate( Math.sin( a ) * r, 0.505, Math.cos( a ) * r ), 0xe8362f ) ] ),
 	coconut: () => [ ball( 1.9, 0, 1.75, 0, 0x7a4f2e, 1, 0.95, 1 ), ball( 1.93, 0, 1.8, 0, 0x8f6138, 0.9, 0.98, 0.9 ), ...[ [ - 0.4, 0.3 ], [ 0.4, 0.3 ], [ 0, - 0.35 ] ].map( ( [ x, y ] ) => ball( 0.28, x, 1.75 + y, 1.72, 0x2e1c10, 1, 1, 0.5 ) ) ]
 };
-const HAZARDS = { garden: { cross: 'ladybug', roll: 'ladybug', stomp: 'ladybug' }, candy: { cross: 'gumball', roll: 'gumball', stomp: 'donut' }, peaks: { cross: 'snowball', roll: 'snowball', stomp: 'icicle' }, bay: { cross: 'crab', roll: 'coconut', stomp: 'coconut', sea: 'fin' } }, ROUND = new Set( [ 'gumball', 'snowball' ] );
+const HAZARDS = { garden: { cross: 'ladybug', roll: 'ladybug', stomp: 'ladybug' }, candy: { cross: 'gumball', roll: 'gumball', stomp: 'donut' }, peaks: { cross: 'snowball', roll: 'snowball', stomp: 'icicle' }, bay: { cross: 'crab', roll: 'coconut', stomp: 'coconut', sea: 'fin' }, jungle: { cross: 'frog', roll: 'boulder', chase: 'boulder', stomp: 'idol', sea: 'croc', swing: 'blade', spikes: 'spikes' } }, ROUND = new Set( [ 'gumball', 'snowball', 'boulder' ] );
 // (what stands in the way: which of props.js's, and how big for one 1 m round)
-const BLOCKS = { garden: [ 'shroom', 0.85 ], candy: [ 'gumdrops', 0.8 ], peaks: [ 'crystals', 0.95 ], bay: [ 'conch', 0.72 ] }, SPRINGS = { garden: [ 0xe8362f, 0xfff4fb ], candy: [ 0x5fd6c4, 0xffffff ], peaks: [ 0x7a5cff, 0xeafaff ], bay: [ 0xffb52e, 0xffffff ] };
+const BLOCKS = { garden: [ 'shroom', 0.85 ], candy: [ 'gumdrops', 0.8 ], peaks: [ 'crystals', 0.95 ], bay: [ 'conch', 0.72 ], jungle: [ 'canopy', 0.8 ] }, SPRINGS = { garden: [ 0xe8362f, 0xfff4fb ], candy: [ 0x5fd6c4, 0xffffff ], peaks: [ 0x7a5cff, 0xeafaff ], bay: [ 0xffb52e, 0xffffff ], jungle: [ 0xff7a1f, 0xfff3c4 ] };
 
 export function createCourseView( scene, T, theme ) {
 
@@ -111,12 +118,24 @@ export function createCourseView( scene, T, theme ) {
 
 	}
 	// ---- what comes at you
-	const made = new Map(), shape = ( id ) => { if ( ! made.has( id ) ) made.set( id, mergeGeometries( SHAPES[ id ]() ) ); return made.get( id ); }, looks = HAZARDS[ name ] ?? HAZARDS.garden;
+	const made = new Map(), shape = ( id ) => { if ( ! made.has( id ) ) made.set( id, mergeGeometries( SHAPES[ id ]().map( ( g ) => { g.deleteAttribute( 'uv' ); return g; } ) ) ); return made.get( id ); }, looks = HAZARDS[ name ] ?? HAZARDS.garden;
 	const under = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false } ); under.colorNode = vec3( 0.05, 0.05, 0.12 ); under.opacityNode = float( 0.45 );
 	const foam = toon( { rim: 0.3, colorNode: mix( color( 0xffffff ), color( ( theme.sea ?? [ 0x58dcd2 ] )[ 0 ] ), step( 0.55, fract( uv().y.mul( 3 ).sub( U.time.mul( 2.2 ) ).add( uv().x.mul( 6 ).sin().mul( 0.15 ) ) ) ) ) } );
 	for ( const q of T.hazards ) {
 
 		if ( q.kind === 'geyser' ) { const m = add( new THREE.CylinderGeometry( 0.8, 1, 1, 18, 1 ).translate( 0, 0.5, 0 ), foam ), r = add( new THREE.TorusGeometry( 1, 0.12, 8, 30 ).rotateX( Math.PI / 2 ), kerbMat, false ); stand( T, m, q.s, q.u, - 0.2 ); stand( T, r, q.s, q.u, 0.15 ); r.scale.setScalar( q.r ); moving.push( { q, m, r } ); continue; }
+		if ( q.kind === 'spikes' ) { // (a plate with a painted rim, and they come up through it)
+
+			const m = add( shape( 'spikes' ), painted() ), p = add( new THREE.CircleGeometry( 1, 30 ).rotateX( - Math.PI / 2 ), toon( { rim: 0, colorNode: mix( color( 0x5b604f ), color( 0x777d68 ), step( 0.5, fract( uv().sub( 0.5 ).length().mul( 7 ) ) ) ) } ), false ), r = add( new THREE.TorusGeometry( 1, 0.06, 6, 34 ).rotateX( Math.PI / 2 ), kerbMat, false );
+			for ( const o of [ p, r ] ) { stand( T, o, q.s, q.u, 0.05 ); o.scale.setScalar( q.r ); } m.scale.set( q.r, q.r * 1.1, q.r ); moving.push( { q, m, id: 'spikes' } ); continue;
+
+		}
+		if ( q.kind === 'swing' ) { // (two posts, a beam across, and from that it hangs)
+
+			const w = T.wall( q.s ) + 1.6, deep = T.inside( T.opens, T.wrap( q.s ) ) ? 26 : 5, m = add( shape( 'blade' ), painted() ), f = add( mergeGeometries( [ ...[ - 1, 1 ].flatMap( ( d ) => [ rod( 0.75, 0.95, HANG + deep, d * w, ( HANG - deep ) / 2, 0, 0x7a4a2b, 10 ), rod( 1.02, 1.02, 0.5, d * w, HANG * 0.45, 0, 0x21b8a6 ), rod( 1.02, 1.02, 0.5, d * w, HANG * 0.8, 0, 0xe8362f ), ball( 1.05, d * w, HANG + 0.5, 0, 0xffc53d ) ] ), box( w * 2 + 3, 0.9, 1.1, 0, HANG + 0.5, 0, 0x8a5a33 ) ] ), painted() );
+			stand( T, f, q.s, 0, 0 ); moving.push( { q, m, id: 'blade' } ); continue;
+
+		}
 		const id = T.inside( T.seas, T.wrap( q.s ) ) ? looks.sea ?? looks.cross : looks[ q.kind ], m = add( shape( id ), painted() ); m.scale.setScalar( q.r / 1.6 * ( id === 'ladybug' || id === 'crab' ? 1.15 : 1 ) );
 		const shade = q.kind === 'stomp' ? add( new THREE.CircleGeometry( q.r, 26 ).rotateX( - Math.PI / 2 ), under, false ) : null; if ( shade ) { shade.receiveShadow = false; stand( T, shade, q.s, q.u, 0.06 ); }
 		moving.push( { q, m, id, shade, roll: 0, was: null } );
@@ -146,8 +165,10 @@ export function createCourseView( scene, T, theme ) {
 			for ( const h of moving ) {
 
 				const o = T.where( h.q, t, spot ); if ( h.r ) { h.m.visible = near( h.r, eye ); if ( h.m.visible ) { const k = o.k > 0.5 ? Math.min( 1, ( o.k - 0.5 ) * 12, ( 1 - o.k ) * 12 ) : 0.03 + 0.05 * Math.max( 0, Math.sin( o.k * 60 ) * o.k ); h.m.scale.set( h.q.r * 0.9, 7.5 * k + 0.1, h.q.r * 0.9 ); } continue; }
+				if ( h.id === 'blade' ) { stand( T, h.m, h.q.s, h.q.u, HANG + 0.2 ); h.m.quaternion.multiply( Q.setFromAxisAngle( Z.set( 0, 0, 1 ), - o.a ) ); h.m.visible = near( h.m, eye ); continue; }
+				if ( h.id === 'spikes' ) { const k = o.k, up = k < 0.42 ? 0 : k < 0.5 ? 0.22 * ( k - 0.42 ) / 0.08 : k < 0.6 ? 0.22 : k < 0.63 ? 0.22 + 0.78 * ( k - 0.6 ) / 0.03 : k < 0.92 ? 1 : ( 1 - k ) / 0.08; stand( T, h.m, h.q.s, h.q.u, ( up - 1 ) * 0.7 * h.q.r ); h.m.visible = up > 0 && near( h.m, eye ); continue; }
 				const f = h.q.kind === 'stomp' ? 0 : T.floor( o.s, o.u, 1 ) ?? - 30, across = h.q.kind === 'cross'; stand( T, h.m, o.s, o.u, o.h + f, across && ! ROUND.has( h.id ) ? ( o.v < 0 ) === ( h.id !== 'crab' ) || h.id === 'crab' ? ( h.id === 'crab' ? Math.PI : Math.PI / 2 ) : - Math.PI / 2 : h.q.kind === 'roll' ? Math.PI : 0 ); h.m.visible = near( h.m, eye ) && f > - 20;
-				if ( h.id === 'crab' ) h.m.position.y += Math.abs( Math.sin( t * 9 ) ) * 0.18; if ( h.id === 'ladybug' ) h.m.position.y += Math.abs( Math.sin( t * 11 ) ) * 0.1;
+				if ( h.id === 'crab' ) h.m.position.y += Math.abs( Math.sin( t * 9 ) ) * 0.18; if ( h.id === 'frog' ) h.m.position.y += Math.abs( Math.sin( t * 5 ) ) * 0.9; if ( h.id === 'ladybug' ) h.m.position.y += Math.abs( Math.sin( t * 11 ) ) * 0.1;
 				if ( ROUND.has( h.id ) ) { // (rolled about its middle)
 
 					const r = h.q.r; h.roll = ( across ? - ( o.u - h.q.u ) : h.q.s - o.s ) / r; h.m.position.addScaledVector( Y.fromArray( at.n ), r ); h.m.quaternion.multiply( Q.setFromAxisAngle( across ? Z.set( 0, 0, 1 ) : X.set( 1, 0, 0 ), h.roll ) ); V3.set( 0, - r, 0 ).applyQuaternion( h.m.quaternion ); h.m.position.add( V3 );

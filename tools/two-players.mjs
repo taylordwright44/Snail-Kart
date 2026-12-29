@@ -25,8 +25,10 @@ try {
 
 	await sleep( 14000 ); ok( await a.ev( '__sk.G.kart.d' ) > 200, 'under way' ); await a.shot( `${ out }/two-a.png` ); await b.shot( `${ out }/two-b.png` );
 	// (near the end of the lap: Bo ahead, and Ann throws something at them)
+	// (what they've picked up and left about by themselves is cleared first: a guard shell, or a mine in the way, and it would tell of nothing)
+	for ( const t of [ a, b ] ) await t.ev( `window.__bare=setInterval(()=>{__sk.G.kart.items.length=0},5);0` ); await sleep( 300 ); for ( const t of [ a, b ] ) await t.ev( `(()=>{const G=__sk.G;for(const q of [...G.things])G.hear({k:'gone',id:q.id,by:null});Object.assign(G.kart,{dizzy:0,slime:0,out:0})})()` );
 	for ( const [ t, back ] of [ [ a, 420 ], [ b, 395 ] ] ) await t.ev( `Object.assign(__sk.G.kart,{d:__sk.G.route.laps[0].L-${ back },u:0,a:0,v:28,h:0,bubble:0,star:0,ghost:0});__sk.G.cam.snap=true;0` ); await sleep( 500 );
-	await a.ev( `__sk.G.kart.items=[{id:'seeker',wait:0,uses:1}];window.__notes=new Set();setInterval(()=>__notes.add(__sk.G.hud.note),50);0` ); await b.ev( `window.__hit=0;setInterval(()=>{__sk.G.kart.items.length=0;__hit||=+(__sk.G.kart.dizzy>0)},10);0` ); for ( const type of [ 'keydown', 'keyup' ] ) { await a.ev( `dispatchEvent(new KeyboardEvent('${ type }',{code:'KeyE'}));0` ); await sleep( 80 ); }
+	await a.ev( `clearInterval(__bare);__sk.G.kart.items=[{id:'seeker',wait:0,uses:1}];window.__notes=new Set();setInterval(()=>__notes.add(__sk.G.hud.note),50);0` ); await b.ev( `window.__hit=0;setInterval(()=>{__sk.G.kart.items.length=0;__hit||=+(__sk.G.kart.dizzy>0)},10);0` ); for ( const type of [ 'keydown', 'keyup' ] ) { await a.ev( `dispatchEvent(new KeyboardEvent('${ type }',{code:'KeyE'}));0` ); await sleep( 80 ); }
 	await sleep( 2600 ); await b.shot( `${ out }/two-hit.png` ); ok( await b.ev( '__hit' ), 'a homing shell from Ann: Bo spins' ); ok( await a.ev( `__notes.has('Got Bo!')` ), 'and Ann hears of it' );
 	for ( const t of [ a, b ] ) await t.until( `__sk.G.M.state.phase==='final'`, 40000 ); await sleep( 400 ); await b.shot( `${ out }/two-final.png` );
 	}

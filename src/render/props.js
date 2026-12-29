@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createNoise3 } from './noise.js';
+import { templeKinds } from './temple.js';
 
 const painted = ( g, c ) => { const n = g.attributes.position.count, a = new Float32Array( n * 3 ), k = new THREE.Color( c ); for ( let i = 0; i < n; i ++ ) k.toArray( a, i * 3 ); g.setAttribute( 'color', new THREE.BufferAttribute( a, 3 ) ); g.deleteAttribute( 'uv' ); return g.index ? g.toNonIndexed() : g; };
 // (white takes the instance's own colour; the trunk and the snow keep theirs: 'own' 1 / 0)
@@ -14,6 +15,8 @@ const striped = ( g, n ) => { const p = g.toNonIndexed(), P = p.attributes.posit
 const faceted = ( g ) => { const f = g.index ? g.toNonIndexed() : g; f.computeVertexNormals(); return f; };
 // (a light in it: brighter than any sun would have it)
 const lit = ( g ) => { const p = part( g, 0xffc24a, 0 ), c = p.attributes.color.array; for ( let i = 0; i < c.length; i ++ ) c[ i ] *= 3.2; return p; };
+/** what sights.js makes its own of */
+export const BITS = { part, lump };
 export const KINDS = {
 	tent: () => [ striped( cone( 4.6, 4.6, 3.6, 16, 1.8 ), 16 ), striped( cone( 0.15, 5.4, 3.6, 16, 5.4 ), 16 ), part( new THREE.CylinderGeometry( 0.06, 0.06, 1.6, 5 ).translate( 0, 7.8, 0 ), 0xf3e3cf, 0 ), part( new THREE.ConeGeometry( 0.35, 1.1, 4 ).rotateZ( - Math.PI / 2 ).translate( 0.6, 8.2, 0 ), 0xffffff, 1 ) ],
 	stall: () => [ part( new THREE.BoxGeometry( 3.4, 1.2, 2 ).translate( 0, 0.6, 0 ), 0x9a5b34, 0 ), ...[ - 1.55, 1.55 ].flatMap( ( x ) => [ - 0.85, 0.85 ].map( ( z ) => part( new THREE.BoxGeometry( 0.14, 2.8, 0.14 ).translate( x, 1.4, z ), 0xf3e3cf, 0 ) ) ), ...[ 0, 1, 2, 3, 4, 5 ].map( ( i ) => part( new THREE.BoxGeometry( 0.66, 0.14, 2.9 ).rotateX( 0.22 ).translate( - 1.65 + i * 0.66, 2.95, 0 ), 0xffffff, i % 2 ) ) ],
@@ -73,3 +76,4 @@ export const KINDS = {
 	conch: () => Array.from( { length: 9 }, ( _, i ) => { const k = i / 8, r = 1.75 * ( 1 - k ) ** 1.15 + 0.16, a = i * 0.85; return part( new THREE.SphereGeometry( r, 16, 10 ).scale( 1, 0.62, 1 ).translate( Math.cos( a ) * 0.3 * ( 1 - k ), 0.8 + 3.9 * k ** 0.8, Math.sin( a ) * 0.3 * ( 1 - k ) ), i % 2 ? 0xfff1df : 0xffffff, i % 2 ? 0 : 1 ); } ),
 	rock: () => [ part( lump( 2.4, 12, 1 ).scale( 1, 1.5, 0.9 ).translate( 0, 1.6, 0 ), 0xffffff, 1 ), part( lump( 1.5, 7, 1 ).translate( 2.2, 0.6, 0.8 ), 0xffffff, 1 ) ]
 };
+{ const { hung, vine, monkey, ...more } = templeKinds( { part, lump, lit } ), crown = KINDS.canopy; Object.assign( KINDS, more, { canopy: () => hung( crown() ) } ); Object.assign( BITS, { vine, monkey } ); } // (the jungle's trees: hung with vines)

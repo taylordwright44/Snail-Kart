@@ -53,3 +53,11 @@ test( 'six karts racing in a bunch: bumps never fling anyone', () => {
 		for ( const { k } of A ) assert.ok( k.d > 1000, `${ T.name }: ${ k.d }` ); }
 
 } );
+test( 'traps: a blade hits only low in its swing, spikes only while they are up (and can be hopped), a boulder rolls the way you go', () => {
+
+	const J = getTrack( TRACKS.findIndex( ( q ) => q.name === 'Temple Tumble' ) ), one = ( kind ) => J.hazards.find( ( q ) => q.kind === kind ), when = ( q, k ) => ( k - q.phase + 1 ) * q.every;
+	const b = one( 'swing' ); clock.t = when( b, 0 ); assert.equal( J.danger( b.s, b.u, 0 )?.kind, 'swing' ); clock.t = when( b, 0.25 ); assert.equal( J.danger( b.s, b.u, 0 ), null ); const far = J.where( b, clock.t, {} ); assert.equal( J.danger( b.s, far.u, 0 ), null, 'under it, swung out: over their heads' );
+	const p = one( 'spikes' ); clock.t = when( p, 0.75 ); assert.equal( J.danger( p.s, p.u, 0 )?.kind, 'spikes' ); assert.equal( J.danger( p.s, p.u, 1.5 ), null ); clock.t = when( p, 0.3 ); assert.equal( J.danger( p.s, p.u, 0 ), null );
+	const c = one( 'chase' ), at = ( k ) => J.where( c, when( c, k ), {} ).s; assert.ok( at( 0.6 ) - at( 0.4 ) > c.len * 0.19 ); clock.t = 0;
+
+} );
