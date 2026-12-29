@@ -1,0 +1,79 @@
+// Starts the page: the picture, the title, then a race alone, hosted, or joined with a code.
+// URL: ?join=CODE (fills it in); for tests ?solo=1 or ?host=1 (straight in), name=, t=loop (tabs of one browser, no internet), lag= (ms), webgl
+import { createFullscreen } from './ui/fullscreen.js';
+import { song } from './render/themes.js';
+import { createEngine } from './render/engine.js';
+import { loadModels } from './render/kart-view.js';
+import { createGame } from './game/game.js';
+import { COLORS, ownColor } from './game/colors.js';
+import { createInput } from './game/input.js';
+import { createAwake } from './ui/awake.js';
+import { outerPage } from './ui/outer.js';
+import { createUI } from './ui/ui.js';
+import { Session } from './net/session.js';
+import { NetlibTransport, LoopbackTransport } from './net/transport.js';
+import { link } from './net/link.js';
+import { createVoice } from './net/voice.js';
+import { GAME_NAME, saved, save } from './game/name.js';
+import { unlock, setVolume } from './game/audio.js';
+import { createMusic, MUSIC } from './game/music.js';
+import { U } from './render/shade.js';
+
+const q = new URLSearchParams( location.search ), load = document.querySelector( '#load' ), calm = matchMedia( '(prefers-reduced-motion: reduce)' ).matches; document.title = GAME_NAME;
+const me = { name: q.get( 'name' ) ?? saved( 'name', '' ), color: saved( 'color' ) }; if ( ! COLORS.includes( me.color ) ) me.color = COLORS[ Math.floor( Math.random() * COLORS.length ) ];
+const look = () => ( { color: me.color } ), myName = () => ( me.name || 'Snail' ).slice( 0, 18 ), say = ( t ) => { load.querySelector( 'p' ).textContent = t; };
+// (what a ban goes by: made up here, says nothing about anyone)
+let tag = saved( 'tag' ); if ( typeof tag !== 'string' ) save( 'tag', tag = [ ...crypto.getRandomValues( new Uint8Array( 12 ) ) ].map( ( v ) => v.toString( 16 ).padStart( 2, '0' ) ).join( '' ) );
+
+try {
+
+	say( 'Starting' ); const engine = await createEngine( { scale: saved( 'scale', matchMedia( '(hover: none) and (pointer: coarse)' ).matches ? 0.75 : 1 ) } );
+	say( 'Fetching Snailcat' ); const models = await loadModels( engine.renderer ), input = createInput( engine.renderer.domElement ), G = createGame( { engine, models, input, me } ); await G.warm( say );
+	setVolume( saved( 'volume', 0.6 ) ); engine.speedFx.enabled = saved( 'rush', ! calm ); const music = createMusic(); music.volume = saved( 'music', MUSIC );
+	for ( const e of [ 'pointerdown', 'pointerup', 'keydown' ] ) addEventListener( e, () => music.start( unlock() ) );
+	const full = G.full = createFullscreen( { isTouch: () => input.touch, saved, save } ), awake = createAwake(), state = () => G.M.state;
+	let online = null, voice = null; const transport = () => ( q.get( 't' ) === 'loop' ? new LoopbackTransport( { lag: + ( q.get( 'lag' ) ?? 0 ) } ) : new NetlibTransport() );
+	const enter = ( s ) => {
+
+		online = s; s.fit = ownColor; ui.chatOf( s.code );
+		// (someone had my colour: the host gave me another, for this game; the one I like stays saved)
+		const mine = s.member( s.me )?.look?.color, other = COLORS.includes( mine ) && mine !== me.color; if ( other ) { me.color = mine; ui.redraw(); }
+		voice = createVoice( { transport: s.t, session: s } ); voice.volume = saved( 'voices', 1 ); voice.input = saved( 'mic', 'ptt' );
+		s.on( 'chat', ( id, text ) => { const o = G.net?.others.get( id ); ui.say( o?.name ?? '?', text, o?.color ); } ); s.on( 'request', ( id, r ) => ui.ask( r.name, () => s.accept( id ), () => s.deny( id ) ) );
+		s.on( 'owner', ( id ) => { ui.clearAsks(); ui.say( '', id === s.me ? 'You\'re the host now' : `${ s.member( id )?.name ?? 'Someone else' } is the host now` ); } );
+		s.on( 'ended', ( why ) => { online = null; voice?.close(); voice = null; G.stopped(); ui.over( why[ 0 ].toUpperCase() + why.slice( 1 ) + '.' ); } );
+		let known = new Map( s.members.map( ( m ) => [ m.id, m.name ] ) );
+		s.on( 'roster', ( list ) => { const now = new Map( list.map( ( m ) => [ m.id, m.name ] ) ); for ( const [ id, n ] of now ) if ( ! known.has( id ) && id !== s.me ) ui.say( '', `${ n } joined` ); for ( const [ id, n ] of known ) if ( ! now.has( id ) && id !== s.me ) ui.say( '', `${ n } left` ); known = now; } );
+		G.play( link( s, G.M ) ); s.setReady(); ui.status( '' ); ui.busy( false ); if ( other ) ui.say( '', 'Someone already has your color, so you got a new one' );
+
+	};
+	const failed = ( e ) => { ui.status( e?.message ? e.message[ 0 ].toUpperCase() + e.message.slice( 1 ) + '.' : 'Something went wrong.' ); ui.busy( false ); };
+	const opts = ( o ) => G.act( { type: 'opts', opts: o } );
+	const ui = createUI( { me, on: {
+		online: () => !! online, voice: () => voice, solo() { G.play( null ); },
+		async host() { ui.busy( true ); ui.status( 'Making a game…' ); try { enter( await Session.host( { transport: transport(), name: myName(), look: look(), tag, seed: 0, config: { voice: saved( 'voice', true ) } } ) ); } catch ( e ) { failed( e ); } },
+		async join( code ) {
+
+			if ( ! code.trim() ) { ui.status( 'Type the code your friend gave you.' ); return; } ui.busy( true ); ui.status( 'Joining…' );
+			try { const s = await Session.join( { transport: transport(), code, name: myName(), look: look(), tag } ); ui.status( 'Waiting to be let in…' ); s.on( 'denied', ( why ) => failed( new Error( why ) ) ); s.on( 'ended', ( why ) => { if ( ! online ) failed( new Error( why ) ); } ); s.on( 'welcome', ( w ) => { G.M.stop(); G.M.apply( w.snap, true ); enter( s ); } ); } catch ( e ) { failed( e ); }
+
+		},
+		color( c ) { me.color = c; save( 'color', c ); online?.setLook( look() ); ui.redraw(); },
+		async copy( _, b ) { const url = `${ location.origin }${ location.pathname }?join=${ online.code }`; try { await navigator.clipboard.writeText( url ); b.textContent = 'Copied'; } catch { prompt( 'Invite link:', url ); } },
+		kick( id ) { online?.kick( id ); }, ban( id ) { online?.kick( id, true ); }, pass( id ) { online?.passHost( id ); }, mute( id ) { voice?.mute( id ); }, talk( v ) { voice?.talk( v ); },
+		voiceOn() { const v = online.config.voice === false; online.setConfig( { voice: v } ); save( 'voice', v ); }, auto() { online.autoAccept = ! online.autoAccept; online.setConfig( { ask: ! online.autoAccept } ); },
+		mic( v ) { if ( voice ) voice.input = v; save( 'mic', v ); }, voices( v ) { if ( voice ) voice.volume = v; save( 'voices', v ); },
+		track( i ) { opts( { track: + i } ); }, laps( n ) { opts( { laps: + n } ); }, collide() { opts( { collide: ! state().opts.collide } ); }, start() { G.act( { type: 'start' } ); }, reset() { G.reset(); },
+		again() { G.act( { type: 'lobby' } ); G.act( { type: 'start' } ); ui.menu( false ); }, lobby() { G.act( { type: 'lobby' } ); ui.menu( false ); }, resume() { ui.menu( false ); },
+		leave() { ui.menu( false ); if ( online ) online.leave(); else { G.act( { type: 'lobby' } ); G.stopped(); } }, title() { location.assign( location.pathname + ( outerPage() ? '?in=1' : '' ) ); },
+		chat( text ) { const t = online?.chat( text ); if ( t ) ui.say( myName(), t, me.color ); },
+		rush( v ) { engine.speedFx.enabled = v; save( 'rush', v ); }, music( v ) { music.volume = v; save( 'music', v ); }, volume( v ) { setVolume( v ); save( 'volume', v ); }, full( v ) { full.wanted = v; }, scale( v ) { engine.scale = v; engine.resize(); save( 'scale', v ); }
+	} } );
+	// (the page closed or reloaded: the host's part goes to someone else at once)
+	addEventListener( 'pagehide', () => online?.leave( true ) );
+	let last = performance.now();
+	engine.renderer.setAnimationLoop( () => { const now = performance.now(), dt = Math.min( 0.1, ( now - last ) / 1000 ); last = now; U.time.value = now / 1000; G.frame( dt, now ); voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : song( G.track.theme ) ); ui.update( G ); awake.on = input.touch && ! G.title; engine.render(); } );
+	window.__sk = { G, engine, music, get session() { return online; } }; load.remove();
+	if ( q.get( 'join' ) ) ui.code = q.get( 'join' ); if ( q.has( 'solo' ) ) G.play( null ); if ( q.has( 'host' ) ) document.querySelector( '[data-a=host]' ).click();
+
+} catch ( e ) { console.error( e ); say( `This didn't start: ${ e.message }` ); load.classList.add( 'bad' ); }

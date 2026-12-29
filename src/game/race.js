@@ -1,0 +1,70 @@
+// The race everyone shares: which track, the clock, who's in and how fast. One machine runs it (session.js picks which, and hands
+// it on when that player tabs out); the others copy it. No three.js.
+//
+//   const M = createRace( { roster: () => [ { id, active } ], tracks: n } )
+//   M.update( dt )     every frame          M.state            { phase, t, n, opts, players: { id: { done, best } }, … }
+//   M.act( from, a, { ownerId } )           something a player asks for or did:
+//        { type: 'opts', opts } { type: 'start' } { type: 'end' } { type: 'lobby' }      (the host's)
+//        { type: 'lap', n, t } { type: 'done', n, t }                                    (anyone's own; n: which race; t: a lap's time; the clock)
+//   M.clock()          s since the start; below 0 while counting down
+//
+// Phases: lobby → ready (READY s) → race → final → lobby
+export const READY = 4, HURRY = 40, LAPS = [ 1, 3, 5 ]; // s (HURRY: what's left for the others once someone's in)
+const LONG = 900;
+
+export function createRace( { roster, tracks = 1 } ) {
+
+	let S = { tick: 0, phase: 'lobby', t: 0, n: 0, end: LONG, opts: { track: 0, laps: 3, collide: true }, players: {} }, acc = 0;
+	const fresh = () => ( { done: null, best: null } );
+	const M = { running: false, changed: false };
+	const go = ( phase ) => { S.phase = phase; S.t = 0; M.changed = true; };
+	const sync = () => {
+
+		const here = roster(), ids = new Set( here.map( ( p ) => p.id ) );
+		for ( const p of here ) if ( ! Object.hasOwn( S.players, p.id ) ) { S.players[ p.id ] = fresh(); M.changed = true; }
+		for ( const id of Object.keys( S.players ) ) if ( ! ids.has( id ) ) { delete S.players[ id ]; M.changed = true; }
+		return here;
+
+	};
+	const step = ( dt ) => {
+
+		S.tick ++; S.t += dt; const here = sync();
+		if ( S.phase === 'ready' && S.t >= READY ) go( 'race' );
+		else if ( S.phase === 'race' ) { if ( here.length && here.every( ( p ) => ! p.active || S.players[ p.id ].done !== null ) && here.some( ( p ) => S.players[ p.id ].done !== null ) ) S.end = Math.min( S.end, S.t + 2.5 ); if ( S.t >= S.end ) go( 'final' ); }
+
+	};
+	Object.assign( M, {
+		update( dt, paused = false ) { if ( ! M.running ) { if ( ! paused ) S.t += dt; return; } acc = Math.min( acc + dt, 0.25 ); while ( acc >= 1 / 60 ) { acc -= 1 / 60; step( 1 / 60 ); } },
+		clock: () => ( S.phase === 'ready' ? S.t - READY : S.t ),
+		act( from, a, { ownerId } = {} ) {
+
+			if ( ! M.running || ! a ) return false;
+			sync();
+			const me = Object.hasOwn( S.players, from ) ? S.players[ from ] : null, host = from === ownerId, racing = me && S.phase === 'race' && a.n === S.n && me.done === null && Number.isFinite( a.t ) && a.t > 0;
+			switch ( a.type ) {
+
+				case 'opts': { if ( ! host || S.phase !== 'lobby' ) return false; const o = { ...S.opts, ...a.opts }; S.opts = { track: Number.isInteger( o.track ) && o.track >= 0 && o.track < tracks ? o.track : 0, laps: LAPS.includes( o.laps ) ? o.laps : 3, collide: o.collide !== false }; break; }
+				case 'start': if ( ! host || ( S.phase !== 'lobby' && S.phase !== 'final' ) ) return false; S.n ++; S.end = LONG; for ( const id of Object.keys( S.players ) ) S.players[ id ] = fresh(); go( 'ready' ); break;
+				case 'end': if ( ! host || S.phase !== 'race' ) return false; go( 'final' ); break;
+				case 'lobby': if ( ! host || S.phase === 'lobby' ) return false; S.n ++; go( 'lobby' ); break;
+				case 'lap': if ( ! racing ) return false; me.best = Math.min( me.best ?? Infinity, a.t ); break;
+				case 'done': if ( ! racing ) return false; me.done = Math.min( a.t, S.t + 0.5 ); S.end = Math.min( S.end, S.t + HURRY ); break;
+				default: return false;
+
+			}
+			M.changed = true; return true;
+
+		},
+		full: () => JSON.parse( JSON.stringify( { ...S, t: Math.round( S.t * 1000 ) / 1000 } ) ),
+		start( snap ) { if ( snap ) M.apply( snap, true ); M.running = true; acc = 0; M.changed = true; },
+		stop() { M.running = false; },
+		/** a copy of the state from whoever runs it: the clock drawn on smoothly (late news is never ahead) */
+		apply( snap, force = false ) { if ( ! snap || ( M.running && ! force ) ) return; const was = S, late = was.t - snap.t; S = JSON.parse( JSON.stringify( snap ) ); if ( was.phase === S.phase && was.n === S.n && late > 0 && late < 0.4 ) S.t = was.t - late * 0.03; }
+	} );
+	// (S is replaced by each copy: looked up each time)
+	Object.defineProperties( M, { state: { get: () => S }, tick: { get: () => S.tick } } );
+	return M;
+
+}
+/** who's where: those in by their time, the rest by how far they've come.  list: [ { id, d, done } ] */
+export const ranked = ( list ) => [ ...list ].sort( ( a, b ) => ( a.done === null ) - ( b.done === null ) || ( a.done !== null ? a.done - b.done : b.d - a.d ) );

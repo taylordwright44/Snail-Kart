@@ -1,0 +1,32 @@
+// What the player asks of the kart: keys, a gamepad, or thumbs (the left half of the screen steers; buttons drift and brake).
+//   input.read()  → { steer (−1 … 1, + right), gas, brake, drift }      input.touch  played with thumbs?
+//   input.hold( 'drift' | 'brake', on )    from a button on the screen    input.active = false  while a menu's open: nothing's pressed
+const REACH = 62;
+export function createInput( el ) {
+
+	const keys = new Set(), held = {}, phone = matchMedia( '(hover: none) and (pointer: coarse)' ), stick = document.createElement( 'div' ), thumb = { id: null, x0: 0, x: 0 };
+	let touched = false, using = 'keys';
+	stick.className = 'stick left'; stick.innerHTML = '<i></i>'; stick.hidden = true; document.body.append( stick );
+	addEventListener( 'keydown', ( e ) => { if ( e.target?.closest?.( 'input, textarea, select' ) || e.ctrlKey || e.metaKey || e.altKey ) return; using = 'keys'; if ( /^(Arrow|Space|Tab)/.test( e.code ) && ! e.target?.closest?.( 'button' ) ) e.preventDefault(); keys.add( e.code ); } );
+	addEventListener( 'keyup', ( e ) => keys.delete( e.code ) ); addEventListener( 'blur', () => { keys.clear(); for ( const k in held ) held[ k ] = false; letGo(); } );
+	const letGo = () => { thumb.id = null; thumb.x = 0; stick.classList.remove( 'on' ); stick.style.left = stick.style.top = stick.firstChild.style.transform = ''; };
+	el.addEventListener( 'pointerdown', ( e ) => { if ( e.pointerType === 'mouse' ) { touched = false; return; } touched = true; using = 'touch'; if ( thumb.id !== null || e.clientX > innerWidth * 0.55 ) return; Object.assign( thumb, { id: e.pointerId, x0: Math.max( REACH, e.clientX ), x: 0 } ); stick.classList.add( 'on' ); stick.style.left = thumb.x0 + 'px'; stick.style.top = Math.min( innerHeight - REACH, e.clientY ) + 'px'; } );
+	addEventListener( 'pointermove', ( e ) => { if ( e.pointerId !== thumb.id ) return; thumb.x = Math.max( - 1, Math.min( 1, ( e.clientX - thumb.x0 ) / REACH ) ); stick.firstChild.style.transform = `translate(${ thumb.x * REACH * 0.7 }px, 0)`; } );
+	for ( const t of [ 'pointerup', 'pointercancel' ] ) addEventListener( t, ( e ) => { if ( e.pointerId === thumb.id ) letGo(); } );
+	el.addEventListener( 'contextmenu', ( e ) => e.preventDefault() );
+	const api = {
+		keys, active: true, hold( k, on ) { held[ k ] = on; }, get touch() { return phone.matches || touched; }, get using() { return using; }, set sticks( v ) { stick.hidden = ! ( v && api.touch ); if ( stick.hidden && thumb.id !== null ) letGo(); },
+		read() {
+
+			if ( ! api.active ) return { steer: 0, gas: 0, brake: false, drift: false };
+			const k = ( ...c ) => c.some( ( q ) => keys.has( q ) ); let steer = k( 'KeyD', 'ArrowRight' ) - k( 'KeyA', 'ArrowLeft' ), gas = + k( 'KeyW', 'ArrowUp' ), brake = k( 'KeyS', 'ArrowDown' ), drift = k( 'Space', 'ShiftLeft', 'ShiftRight' );
+			for ( const p of navigator.getGamepads?.() ?? [] ) if ( p?.connected && p.axes.length > 1 ) { const b = ( i ) => p.buttons[ i ]?.value ?? 0, x = p.axes[ 0 ]; if ( p.buttons.some( ( q ) => q.pressed ) || Math.abs( x ) > 0.35 ) using = 'pad'; if ( Math.abs( x ) > 0.12 ) steer += Math.sign( x ) * ( Math.abs( x ) - 0.12 ) / 0.88; steer += ( b( 15 ) > 0.5 ) - ( b( 14 ) > 0.5 ); gas = Math.max( gas, b( 7 ), b( 0 ) ); brake ||= b( 6 ) > 0.3 || b( 1 ) > 0.5; drift ||= b( 5 ) > 0.5 || b( 4 ) > 0.5 || b( 2 ) > 0.5; }
+			// (thumbs: it goes by itself)
+			if ( api.touch ) { steer += Math.sign( thumb.x ) * Math.abs( thumb.x ) ** 1.3; brake ||= !! held.brake; gas = Math.max( gas, brake ? 0 : 1 ); drift ||= !! held.drift; }
+			return { steer: Math.max( - 1, Math.min( 1, steer ) ), gas, brake, drift };
+
+		}
+	};
+	return api;
+
+}

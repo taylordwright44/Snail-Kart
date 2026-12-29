@@ -1,0 +1,45 @@
+// Between the session (who's here, who runs the race) and the race itself: snapshots, and the others' karts.
+//
+//   const net = link( session, M )          net.others: Map id → { id, name, color, order, st (their latest), shown }
+//   net.frame( now, dt, clock, pose, T )    sends and receives; the others' karts moved to where they'd be by now, along the road:
+//                                           what's guessed goes round the bends with it, and between the walls
+//   net.act( a )                            a request to whoever runs the race
+const SNAP_MS = 500, POSE_MS = 33;
+export function link( session, M ) {
+
+	const others = new Map();
+	session.provider = () => M.full(); session.currentTick = () => M.tick;
+	session.on( 'start', ( snap ) => M.start( snap ) ); session.on( 'stop', () => M.stop() ); session.on( 'snapshot', ( snap ) => M.apply( snap ) );
+	session.on( 'action', ( from, a ) => M.act( from, a, { ownerId: session.ownerId } ) );
+	const roster = ( members ) => {
+
+		for ( const m of members ) if ( m.id !== session.me ) { const o = others.get( m.id ) ?? { id: m.id, st: null, shown: null }; Object.assign( o, { name: String( m.name ).slice( 0, 24 ), color: m.look?.color, order: m.order } ); others.set( m.id, o ); }
+		for ( const id of [ ...others.keys() ] ) if ( ! members.some( ( m ) => m.id === id ) ) others.delete( id );
+
+	};
+	session.on( 'roster', roster ); roster( session.members );
+	session.on( 'look', ( id, look ) => { const o = others.get( id ); if ( o ) o.color = look?.color; } );
+	session.on( 'pose', ( id, p ) => { const o = others.get( id ); if ( ! o || o.st && p.n === o.st.n && p.t < o.st.t ) return; o.st = p; o.at = performance.now(); o.fresh = true; } );
+	let lastSnap = - Infinity, lastPose = - Infinity;
+	return {
+		others, session, act: ( a ) => session.sendAction( a ),
+		frame( now, dt, clock, pose, T ) {
+
+			if ( M.running && ( M.changed || now - lastSnap > SNAP_MS ) ) { session.sendSnapshot( M.full(), true, M.changed ); M.changed = false; lastSnap = now; }
+			if ( pose && now - lastPose > POSE_MS ) { session.sendPose( pose ); lastPose = now; }
+			for ( const o of others.values() ) {
+
+				o.away = ! session.status.get( o.id )?.active; if ( ! o.st ) continue;
+				const p = o.st, age = Math.min( 0.3, Math.max( 0, p.n === pose?.n && clock > 0 ? clock - p.t : 0, ( now - o.at ) / 1000 ) );
+				const d = p.d + p.vd * age, wall = T.wall( d ) - 0.95, u = Math.max( - wall, Math.min( wall, p.u + p.vu * age * Math.exp( - 2 * age ) ) ), h = p.g ? p.h : Math.max( 0, p.h );
+				const s = o.shown ??= { d, u, h, a: p.a, ed: 0, eu: 0, eh: 0, ea: 0 };
+				if ( o.fresh ) { o.fresh = false; s.ed = s.d + ( s.vd ?? 0 ) * dt - d; s.eu = s.u + ( s.vu ?? 0 ) * dt - u; /* (it's from a picture ago: moved on by that much, or it would always lag) */ s.eh = s.h - h; s.ea = Math.atan2( Math.sin( s.a - p.a ), Math.cos( s.a - p.a ) ); if ( Math.abs( s.ed ) > 12 ) s.ed = s.eu = s.eh = s.ea = 0; }
+				const k = Math.exp( - 10 * dt ); s.ed *= k; s.eu *= k; s.eh *= k; s.ea *= k;
+				Object.assign( s, { d: d + s.ed, u: u + s.eu, h: h + s.eh, a: p.a + s.ea, vd: p.vd, vu: p.vu } );
+
+			}
+
+		}
+	};
+
+}

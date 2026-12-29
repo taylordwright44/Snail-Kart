@@ -1,0 +1,158 @@
+// The game: my kart, everyone else's, the camera, the laps. The race (race.js) says what time it is; my kart is only ever moved
+// here, so it answers at once. Alone, five others are driven here too.
+import * as THREE from 'three/webgpu';
+import { createTrackView } from '../render/track-view.js';
+import { createWorld } from '../render/world.js';
+import { createKartView } from '../render/kart-view.js';
+import { createFx } from '../render/fx.js';
+import { TRACKS, getTrack } from './tracks.js';
+import { newKart, stepKart, createDriver, bump, lapOf, speedAlong, speedOver, DT, TOP } from './kart.js';
+import { createRace, ranked, READY } from './race.js';
+import { COLORS } from './colors.js';
+import { sound } from './audio.js';
+
+const RIVALS = [ [ 'Slimothy', 1, 0.985 ], [ 'Shelldon', 0.95, 0.965 ], [ 'Escarglow', 0.9, 0.95 ], [ 'Dewdrop', 0.7, 0.93 ], [ 'Mossy', 0.45, 0.91 ] ]; // (how good, how fast)
+const SPARKS = [ [ 0xffffff ], [ 0x4fc3ff, 0xffffff ], [ 0xff9a2e, 0xffe27a ], [ 0xff5fd0, 0xffffff ] ];
+const { damp } = THREE.MathUtils;
+
+export function createGame( { engine, models, input, me } ) {
+
+	const { scene, camera } = engine, fx = createFx( scene, 420 ), rush = engine.speedFx, mine = createKartView( models, scene ), views = new Map();
+	let net = null, title = true, T = null, world = null, view = null, laid = - 1;
+	const members = () => ( net ? net.session.members.map( ( m ) => ( { id: m.id, active: m.id === net.session.me || !! net.session.status.get( m.id )?.active } ) ) : [ { id: 'me', active: true } ] );
+	const myId = () => net?.session.me ?? 'me', M = createRace( { roster: members, tracks: TRACKS.length } ), act = ( a ) => ( net ? net.act( a ) : M.act( 'me', a, { ownerId: 'me' } ) );
+
+	let k = newKart(), prev = { d: 0, u: 0, h: 0, a: 0 }, bots = [], acc = 0, key = '', phase = '', beep = 9, lap = 1, lapT = 0, laps = [], done = null, gasT = 0, wrong = 0, puff = 0, jolt = 0, was = 0, order = [], auto = null;
+	const cam = { on: new THREE.Vector3( 0, 0, 1 ), up: new THREE.Vector3( 0, 1, 0 ), snap: true, back: 0, orbit: 0 };
+	const lay = ( i ) => { if ( laid === i ) return; for ( const o of [ view?.root, world?.root ] ) if ( o ) { scene.remove( o ); o.traverse( ( q ) => q.geometry?.dispose() ); } laid = i; T = getTrack( i ); const theme = engine.theme( T.theme ); view = createTrackView( scene, T ); world = createWorld( scene, T, theme ); };
+	const line = () => { // (everyone to the start, all of them the same way round)
+
+		const ids = net ? [ ...net.session.members ].sort( ( a, b ) => a.order - b.order ).map( ( m ) => m.id ) : [ 'me' ], spot = net ? Math.max( 0, ids.indexOf( myId() ) ) : RIVALS.length, g = T.grid( spot );
+		k = newKart( g.d, g.u ); Object.assign( prev, { d: k.d, u: k.u, h: 0, a: 0 } ); lap = 1; lapT = 0; laps = []; done = null; gasT = 0; wrong = 0; cam.snap = true; auto = null; rush.update( 9, 0, false );
+		for ( const b of bots ) b.view.dispose(); bots = [];
+		if ( ! net && ! title && M.state.phase !== 'lobby' ) { const free = COLORS.filter( ( c ) => c !== me.color ); bots = RIVALS.map( ( [ name, skill, pace ], i ) => { const s = T.grid( i ), v = createKartView( models, scene ), color = free[ i * 2 % free.length ]; v.color = color; return { id: `bot${ i }`, name, color, k: newKart( s.d, s.u ), pace, drive: createDriver( { skill, lane: ( i - 2 ) * 1.3 } ), view: v, done: null, best: null, lapT: 0, lap: 1 }; } ); }
+
+	};
+	const hud = { phase: 'title', place: 1, of: 1, lap: 1, laps: 3, time: 0, speed: 0, level: 0, charge: 0, wrong: false, order: [] };
+	const poseOf = ( q, d = q.d, u = q.u, h = q.h, a = q.a ) => ( { d, u, h, a, vd: speedAlong( q ), vu: speedOver( q ), w: q.w, st: q.steer, s: q.slide, l: q.level, g: q.ground ? 1 : 0, b: q.boost ? 1 : 0, o: q.out ? 1 : 0 } );
+	const v3 = new THREE.Vector3(), eye = new THREE.Vector3(), go = new THREE.Vector3(), o = {}, side = new THREE.Vector3();
+
+	function step( inp, others, free ) {
+
+		Object.assign( prev, { d: k.d, u: k.u, h: k.h, a: k.a } );
+		if ( ! free ) return;
+		const level = k.level, dry = ! k.out; stepKart( T, k, auto ? auto( T, k ) : inp );
+		if ( dry && k.out ) { sound.splash(); fx.burst( ...T.place( k.d, k.u, - 1.2 ), { n: 70, speed: 6, up: 8, size: 0.2, life: 1.2, g: 16, colors: [ 0xffffff, 0x9fe4ff, 0x35b6e6 ] } ); }
+		if ( k.level > level ) sound.spark( k.level );
+		if ( k.gave ) { sound.boost(); }
+		if ( k.padded && ! was ) sound.pad(); was = k.padded;
+		if ( k.hit > 3 ) { sound.knock( Math.min( 9, k.hit ) ); jolt = Math.max( jolt, Math.min( 1, k.hit / 16 ) ); const p = T.place( k.d, k.u + Math.sign( k.u ) * 0.8, k.h + 0.5 ); fx.burst( ...p, { n: 8, speed: 5 } ); if ( k.hit > 7 ) mine.hit(); }
+		if ( k.landed > 5 ) { sound.knock( 3 ); fx.burst( ...T.place( k.d, k.u, k.h + 0.1 ), { n: 8, speed: 4, up: 1, colors: [ 0xf0e6c8, 0xffffff ] } ); }
+		for ( const q of others ) { const h = bump( T, k, q ); if ( h > 2 ) { sound.knock( h + 2 ); jolt = Math.max( jolt, 0.3 ); } }
+
+	}
+
+	function frame( dt, now ) {
+
+		const S = M.state, paused = net ? net.session.authority === null : false; if ( ! title ) M.update( dt, paused );
+		lay( S.opts.track );
+		const at = `${ title }:${ S.n }:${ net ? net.session.members.length && S.phase === 'lobby' && net.session.members.length : '' }`; if ( at !== key ) { key = at; line(); }
+		if ( S.phase !== phase ) { if ( S.phase === 'race' && phase === 'ready' ) { sound.go(); if ( gasT > 0.12 && gasT < 1 ) { k.boost = 1.1; sound.boost(); } else if ( gasT > 1.9 ) k.spin = 0.7; } if ( S.phase === 'ready' ) beep = 3; phase = S.phase; }
+		if ( S.phase === 'ready' && ! title ) { const n = Math.ceil( READY - S.t ); if ( n <= 3 && n < beep + 1 && n > 0 ) { sound.tick(); beep = n - 1; } }
+		const clock = title ? 0 : M.clock(), racing = ! title && ( S.phase === 'race' || S.phase === 'final' ), inp = input.read();
+		if ( S.phase === 'ready' ) gasT = inp.gas ? gasT + dt : 0;
+
+		// ---- everyone moved, 120 steps a second
+		const solid = []; if ( net && S.opts.collide && racing ) for ( const q of net.others.values() ) if ( q.shown && q.st.n === ( S.n & 65535 ) && ! q.away && ! q.st.o ) solid.push( { ...q.shown } );
+		acc = Math.min( acc + dt, 0.1 );
+		for ( ; acc >= DT; acc -= DT ) {
+
+			const mineAs = { d: k.d, u: k.u, h: k.h, vd: speedAlong( k ), vu: speedOver( k ) };
+			step( inp, net ? solid : S.opts.collide ? bots.map( ( b ) => ( { d: b.k.d, u: b.k.u, h: b.k.h, vd: speedAlong( b.k ), vu: speedOver( b.k ) } ) ) : [], racing && ! paused );
+			for ( const q of solid ) q.d += q.vd * DT;
+			if ( racing ) for ( const b of bots ) {
+
+				Object.assign( b, { pd: b.k.d, pu: b.k.u, ph: b.k.h, pa: b.k.a } );
+				b.k.pace = b.pace + ( b.done === null ? Math.max( - 0.05, Math.min( 0.035, ( k.d - b.k.d ) / 1200 ) ) : - 0.2 ); stepKart( T, b.k, b.drive( T, b.k ) );
+				if ( S.opts.collide ) { bump( T, b.k, mineAs ); for ( const c of bots ) if ( c !== b ) bump( T, b.k, { d: c.k.d, u: c.k.u, h: c.k.h, vd: speedAlong( c.k ), vu: speedOver( c.k ) } ); }
+
+			}
+
+		}
+		const f = racing && ! paused ? acc / DT : 1, mix = ( a, b ) => a + ( b - a ) * f, turn = ( a, b ) => a + Math.atan2( Math.sin( b - a ), Math.cos( b - a ) ) * f, jump = Math.abs( k.d - prev.d ) > 3;
+		const my = jump ? poseOf( k ) : poseOf( k, mix( prev.d, k.d ), mix( prev.u, k.u ), mix( prev.h, k.h ), turn( prev.a, k.a ) ), speed = Math.hypot( my.vd, my.vu );
+
+		// ---- laps, and who's where
+		if ( racing ) {
+
+			while ( done === null && lapOf( T, k ) > lap ) { const t = clock - lapT; laps.push( t ); lapT = clock; act( { type: 'lap', n: S.n, t } ); if ( lap >= S.opts.laps ) { done = clock; act( { type: 'done', n: S.n, t: clock } ); auto = createDriver( { skill: 0.6 } ); k.pace = 0.8; sound.goal(); fx.burst( ...T.place( k.d, k.u, 2 ), { n: 90, speed: 9, up: 7, size: 0.16, life: 1.8, colors: COLORS } ); } else { lap ++; sound.lap(); } }
+			for ( const b of bots ) while ( b.done === null && lapOf( T, b.k ) > b.lap ) { const t = clock - b.lapT; b.best = Math.min( b.best ?? Infinity, t ); b.lapT = clock; if ( b.lap >= S.opts.laps ) b.done = clock; else b.lap ++; }
+
+		}
+		const people = [ { id: myId(), d: k.d, done: S.players[ myId() ]?.done ?? done, best: S.players[ myId() ]?.best ?? null }, ...bots.map( ( b ) => ( { id: b.id, d: b.k.d, done: b.done, best: b.best } ) ) ]; if ( net ) for ( const q of net.others.values() ) people.push( { id: q.id, d: q.st?.n === ( S.n & 65535 ) ? q.shown?.d ?? - 99 : - 99, done: S.players[ q.id ]?.done ?? null, best: S.players[ q.id ]?.best ?? null } );
+		order = ranked( people );
+		wrong = racing && done === null && my.vd < - 2 ? wrong + dt : 0;
+
+		// ---- everyone drawn
+		const rise = k.ground && T.floor( k.s ) > 0 ? - 0.2 : 0; mine.color = me.color; mine.visible = ! k.ghost || Math.floor( now / 90 ) % 2 === 0; mine.update( T, { ...my, rise }, dt, title ? Math.sin( now / 2600 ) > 0.5 : done !== null );
+		for ( const b of bots ) { const q = b.k, m = b.pd === undefined || Math.abs( q.d - b.pd ) > 3 ? poseOf( q ) : poseOf( q, mix( b.pd, q.d ), mix( b.pu, q.u ), mix( b.ph, q.h ), turn( b.pa, q.a ) ); b.view.update( T, { ...m, rise: q.ground && T.floor( q.s ) > 0 ? - 0.2 : 0 }, dt, b.done !== null ); }
+		if ( net ) {
+
+			net.frame( now, dt, clock, { ...poseOf( k ), n: S.n & 65535, t: clock }, T );
+			for ( const [ id, v ] of views ) if ( ! net.others.has( id ) ) { v.dispose(); views.delete( id ); }
+			for ( const q of net.others.values() ) { let v = views.get( q.id ); if ( ! v ) views.set( q.id, v = createKartView( models, scene ) ); v.visible = !! q.shown; if ( ! q.shown ) continue; v.color = /^#[0-9a-f]{6}$/i.test( q.color ?? '' ) ? q.color : '#cccccc'; v.update( T, { ...q.st, ...q.shown }, dt, S.players[ q.id ]?.done != null ); }
+
+		}
+		// ---- sparks, flames, dust
+		puff -= dt; if ( puff < 0 && ! title ) {
+
+			puff = 0.035; const all = [ my, ...bots.map( ( b ) => poseOf( b.k ) ), ...( net ? [ ...net.others.values() ].filter( ( q ) => q.shown ).map( ( q ) => ( { ...q.st, ...q.shown } ) ) : [] ) ];
+			for ( const p of all ) {
+
+				if ( Math.abs( p.d - my.d ) > 90 ) continue; T.at( p.d, o ); const back = ( x, z, h ) => { const c = Math.cos( p.a - p.s * 0 ), s = Math.sin( p.a ); return T.place( p.d + z * c - x * s, p.u + z * s + x * c, p.h + h ); };
+				if ( p.s && p.g ) for ( const x of [ - 0.85, 0.85 ] ) fx.burst( ...back( x, - 1, 0.12 ), p.l ? { n: 2, speed: 3.2, up: 1.8, life: 0.35, size: 0.075 + 0.02 * p.l, colors: SPARKS[ p.l ] } : { n: 1, speed: 1.2, up: 0.8, life: 0.4, size: 0.1, g: 1, colors: [ 0xd8dcea ] } );
+				if ( p.b ) for ( const x of [ - 0.3, 0.3 ] ) fx.burst( ...back( x, - 1.6, 0.6 ), { n: 2, speed: 1.6, up: 0.3, life: 0.28, size: 0.15, g: 0, colors: [ 0xff7a1f, 0xffe27a, 0xffffff ] } );
+				if ( p.g && Math.abs( p.u ) > o.w + 0.3 && p.vd > 6 ) fx.burst( ...back( 0, - 1.1, 0.1 ), { n: 2, speed: 2.4, up: 2, life: 0.5, colors: [ 0x5cc040, 0x8f6a3a ] } );
+
+			}
+
+		}
+		fx.update( dt );
+		sound.engine( title ? 0 : speed / TOP, title || paused ? 0 : 1 ); sound.skid( k.slide && k.ground && racing ? 0.5 : Math.min( 0.5, Math.max( 0, Math.abs( k.w ) - 5 ) * 0.1 ) * ( k.ground && racing ? 1 : 0 ), k.level ); sound.wind( racing ? Math.max( 0, speed / TOP - 0.95 ) * 1.2 : 0 );
+
+		// ---- the camera: behind the way it's going, over the road
+		const pos = mine.pos; T.at( my.d, o ); const way = my.vd > 3 ? Math.atan2( my.vu, my.vd ) * 0.65 + my.a * 0.35 : my.a, c = Math.cos( way ), s = Math.sin( way ); go.set( ...[ 0, 1, 2 ].map( ( i ) => o.f[ i ] * c + o.r[ i ] * s ) );
+		if ( title || S.phase === 'lobby' || ( S.phase === 'final' || done !== null ) ) {
+
+			cam.orbit += dt * 0.35; const a = title ? 2.5 + Math.sin( now / 6000 ) * 0.4 : cam.orbit, r = title ? 5 : 6.5, h = title ? 1.6 : 2.6; T.at( my.d, o ); side.crossVectors( cam.up, go ); eye.copy( pos ).addScaledVector( go, Math.cos( title ? a - 2 : a ) * r ).addScaledVector( side, Math.sin( title ? a - 2 : a ) * r ); eye.y += h;
+			// (between the walls, and off the ground)
+			eye.y = Math.max( eye.y, world.land.heightAt( eye.x, eye.z ) + 1.2 ); camera.position.lerp( eye, cam.snap ? 1 : 1 - Math.exp( - 4 * dt ) ); camera.up.set( 0, 1, 0 ); camera.lookAt( v3.copy( pos ).addScaledVector( camera.up, 0.9 ) ); cam.on.copy( go );
+
+		} else {
+
+			const sweep = S.phase === 'ready' ? ( 1 - Math.min( 1, S.t / ( READY - 1.4 ) ) ) ** 3 : 0; if ( cam.snap ) { cam.on.copy( go ); cam.up.fromArray( o.n ); }
+			cam.on.lerp( go, 1 - Math.exp( - ( k.slide ? 5 : 7 ) * dt ) ).normalize(); cam.up.lerp( v3.fromArray( o.n ).lerp( THREE.Object3D.DEFAULT_UP, 0.4 ), 1 - Math.exp( - 5 * dt ) ).normalize();
+			cam.back = damp( cam.back, k.boost ? 0.9 : 0, 4, dt ); const far = 5.4 + cam.back + sweep * 16, high = 2.5 + sweep * 9; side.crossVectors( cam.up, cam.on );
+			eye.copy( pos ).addScaledVector( cam.on, - far * Math.cos( sweep * 1.6 ) ).addScaledVector( side, far * Math.sin( sweep * 1.6 ) ).addScaledVector( cam.up, high ); if ( k.out ) eye.set( o.x, o.y + 6.5, o.z ).addScaledVector( cam.on, - 5 ); // (fallen in: over the ramp, down on the water)
+			if ( ! sweep ) eye.y = Math.max( eye.y, T.place( my.d - far * 0.9, Math.max( - 8, Math.min( 8, my.u ) ), 1.3 )[ 1 ] );
+			camera.position.copy( eye ); camera.up.copy( cam.up ); camera.lookAt( v3.copy( pos ).addScaledVector( cam.on, 3.5 ).addScaledVector( cam.up, 1.05 ) );
+
+		}
+		cam.snap = false; jolt *= Math.exp( - 6 * dt );
+		rush.update( dt, title || done !== null || ! racing ? 0 : speed, racing && done === null && k.boost > 0 ); rush.shake( camera ); if ( jolt > 0.02 ) { const j = jolt * jolt * 0.04; camera.rotation.x += Math.sin( now * 0.071 ) * j; camera.rotation.z += Math.sin( now * 0.053 + 1 ) * j; }
+		if ( title ) camera.setViewOffset( innerWidth, innerHeight, innerWidth > 800 ? - innerWidth * 0.17 : 0, innerWidth > 800 ? 0 : innerHeight * 0.24, innerWidth, innerHeight ); else if ( camera.view?.enabled ) camera.clearViewOffset();
+		world.update( camera.position ); v3.copy( pos ).addScaledVector( cam.on, title ? 0 : 12 ); engine.light( v3.x, v3.y, v3.z );
+		Object.assign( hud, { phase: title ? 'title' : S.phase, t: S.t, clock, time: done ?? Math.max( 0, clock ), lapTime: clock - lapT, last: laps.at( - 1 ) ?? null, lap, laps: S.opts.laps, place: order.findIndex( ( q ) => q.id === myId() ) + 1, of: order.length, order, speed, level: k.level, charge: k.charge, slide: k.slide, wrong: wrong > 0.8, out: !! k.out, done, paused, left: S.end - S.t, boost: k.boost } );
+
+	}
+	return {
+		M, act, frame, hud, camera, cam, input, views, mine, get kart() { return k; }, get bots() { return bots; }, get track() { return T; }, get world() { return world; }, get net() { return net; }, get title() { return title; }, get myId() { return myId(); }, set auto( d ) { auto = d; },
+		/** back on the road, facing the right way, stood still */
+		reset() { if ( M.state.phase !== 'race' || done !== null || k.out ) return; const d = T.floor( k.d ) === null ? k.safe : k.d; k = Object.assign( newKart( d, 0 ), { ghost: 1.6 } ); Object.assign( prev, { d, u: 0, h: 0, a: 0 } ); cam.snap = true; },
+		play( link = null ) { net = link; title = false; key = ''; phase = ''; if ( ! net ) M.start( null ); },
+		stopped() { M.stop(); title = true; key = ''; for ( const v of views.values() ) v.dispose(); views.clear(); net = null; },
+		/** all of it drawn once, behind the loading screen */
+		async warm( say ) { say( 'Growing the garden' ); lay( 0 ); line(); for ( let i = 0; i < 2; i ++ ) { fx.burst( 0, 3, 0, { life: 9 } ); frame( 0.016, performance.now() ); rush.update( 9, 99, true ); const hid = []; scene.traverse( ( q ) => { if ( ! q.visible || q.frustumCulled ) hid.push( [ q, q.visible, q.frustumCulled ] ); } ); for ( const [ q ] of hid ) { q.visible = true; q.frustumCulled = false; } engine.render(); for ( const [ q, v, c ] of hid ) { q.visible = v; q.frustumCulled = c; } await new Promise( ( r ) => setTimeout( r ) ); } fx.update( 99 ); rush.update( 9, 0, false ); }
+	};
+
+}

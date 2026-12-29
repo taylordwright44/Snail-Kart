@@ -1,0 +1,97 @@
+// The track drawn: road, kerbs, verge, walls, pads, the ramp, the gate at the line. In pieces along it, so what's out of view isn't drawn.
+import * as THREE from 'three/webgpu';
+import { attribute, uv, vec2, vec3, vec4, float, abs, fract, floor, mix, smoothstep, step, fwidth, mx_noise_float, positionWorld, texture, mrt, normalView } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { U, toon, mottled } from './shade.js';
+
+const PIECE = 60, WALL = 0.95, THICK = 0.45, DEEP = 3.2; // samples a piece; m: the wall, and the bank under it
+const KIND = { road: 0, verge: 1, wall: 2, bank: 3 };
+
+const soft = ( edge, v ) => { const f = fwidth( v ).max( 1e-4 ); return smoothstep( float( edge ).sub( f ), float( edge ).add( f ), v ); };
+const roadMaterial = ( L ) => {
+
+	const k = attribute( 'kind', 'float' ), is = ( n ) => step( n - 0.5, k ).mul( step( k, n + 0.5 ) ), u = uv().x, s = uv().y, edge = attribute( 'edge', 'float' ), sharp = attribute( 'sharp', 'float' );
+	const patch = mx_noise_float( vec3( positionWorld.xz.mul( 0.35 ), 2 ) ), base = mix( vec3( 0.235, 0.25, 0.34 ), vec3( 0.29, 0.31, 0.41 ), smoothstep( - 0.05, 0.05, patch ) );
+	const dash = float( 1 ).sub( soft( 0.13, abs( u ) ) ).mul( soft( 0.5, fract( s.div( 6 ) ) ) ), line = float( 1 ).sub( soft( 0.1, abs( edge.sub( 0.95 ) ) ) );
+	const kerb = float( 1 ).sub( soft( 0.62, edge ) ), kerbs = mix( vec3( 0.93, 0.2, 0.2 ), vec3( 1, 0.97, 0.92 ), step( 0.5, fract( s.div( 3 ) ) ) );
+	const at = s.sub( 1.5 ), checks = step( abs( at ), 1.5 ), sq = floor( s.div( 0.75 ) ).add( floor( u.div( 0.75 ) ) ).mul( 0.5 ), check = mix( vec3( 0.06, 0.07, 0.12 ), vec3( 1 ), step( 0.25, fract( sq ) ) );
+	const road = mix( mix( mix( base, vec3( 0.93, 0.93, 0.88 ), dash.max( line ).mul( 0.9 ) ), kerbs, kerb ), check, checks );
+	// (the wall: stripes; round the sharp bends arrows the way it goes)
+	const v = attribute( 'up', 'float' ), way = step( 0, sharp ).mul( 2 ).sub( 1 ), arrow = step( 0.5, fract( s.add( abs( v.sub( 0.5 ) ).mul( 1.6 ) ).div( 2.4 ) ) ), stripes = step( 0.5, fract( s.div( 4 ) ) );
+	const wall = mix( mix( U.wall, vec3( 1, 0.97, 0.92 ), stripes ), mix( vec3( 1, 0.76, 0.1 ), vec3( 0.13, 0.13, 0.22 ), arrow ), step( 0.02, abs( sharp ) ) );
+	void way; void L;
+	const m = toon( { rim: 0.1, colorNode: road.mul( is( 0 ) ).add( mottled( U.grass ).mul( 1.12 ).mul( is( 1 ) ) ).add( wall.mul( is( 2 ) ) ).add( mix( U.side, U.sideB, step( 0.5, fract( s.div( 6 ) ) ) ).mul( is( 3 ) ) ), side: THREE.DoubleSide } );
+	return m;
+
+};
+
+export function createTrackView( scene, T ) {
+
+	const root = new THREE.Group(), mat = roadMaterial( T.L ); scene.add( root );
+	const holes = T.ramps.map( ( g ) => [ g.s + g.len, g.s + g.len + g.gap ] ), pieces = Math.ceil( T.N / PIECE );
+	for ( let q = 0; q < pieces; q ++ ) {
+
+		const P = [], Nn = [], K = [], Uv = [], E = [], H = [], Up = [], I = [], a = q * PIECE, b = Math.min( T.N, a + PIECE );
+		// (stations: each sample, and the very ends of a gap)
+		const at = []; for ( let i = a; i <= b; i ++ ) at.push( i * T.STEP ); for ( const h of holes ) for ( const e of h ) if ( e > at[ 0 ] && e < at.at( - 1 ) ) at.push( e ); at.sort( ( x, y ) => x - y );
+		const rows = at.map( ( s ) => ( { s, o: T.at( s === T.L ? 0 : s ) } ) );
+		// a strip: from ( u, h ) to ( u, h ) across, all along; its normal across the road's own frame
+		const strip = ( kind, p, r, n, open ) => {
+
+			let last = - 1;
+			for ( const { s, o } of rows ) {
+
+				const A = p( o ), B = r( o ), first = P.length / 3, nn = n( o );
+				for ( const [ [ u, h ], up ] of [ [ A, 0 ], [ B, 1 ] ] ) { for ( let c = 0; c < 3; c ++ ) P.push( [ o.x, o.y, o.z ][ c ] + o.r[ c ] * u + o.n[ c ] * h ); Nn.push( ...[ 0, 1, 2 ].map( ( c ) => o.r[ c ] * nn[ 0 ] + o.n[ c ] * nn[ 1 ] ) ); K.push( kind ); Uv.push( u, s ); E.push( o.w - Math.abs( u ) ); H.push( Math.abs( o.kr ) > 1 / 48 ? o.kr : 0 ); Up.push( up ); }
+				if ( last >= 0 && ! ( open && holes.some( ( [ x, y ] ) => { const m = ( s + was ) / 2; return m > x && m < y; } ) ) ) I.push( last, last + 1, first, first, last + 1, first + 1 );
+				last = first; was = s;
+
+			}
+
+		};
+		let was = 0;
+		const flat = () => [ 0, 1 ];
+		strip( KIND.road, ( o ) => [ - o.w, 0 ], () => [ 0, 0 ], flat, true ); strip( KIND.road, () => [ 0, 0 ], ( o ) => [ o.w, 0 ], flat, true );
+		for ( const d of [ - 1, 1 ] ) {
+
+			strip( KIND.verge, ( o ) => [ d * o.w, 0 ], ( o ) => [ d * o.wall, 0 ], flat, true );
+			strip( KIND.wall, ( o ) => [ d * o.wall, 0 ], ( o ) => [ d * o.wall, WALL ], () => [ - d, 0 ], false );
+			strip( KIND.wall, ( o ) => [ d * o.wall, WALL ], ( o ) => [ d * ( o.wall + THICK ), WALL ], flat, false );
+			strip( KIND.wall, ( o ) => [ d * ( o.wall + THICK ), WALL ], ( o ) => [ d * ( o.wall + THICK ), 0 ], () => [ d, 0 ], false );
+			strip( KIND.bank, ( o ) => [ d * ( o.wall + THICK ), 0 ], ( o ) => [ d * ( o.wall + THICK + 0.6 ), - DEEP ], () => [ d, 0.2 ], true );
+
+		}
+		const g = new THREE.BufferGeometry(); g.setAttribute( 'position', new THREE.Float32BufferAttribute( P, 3 ) ); g.setAttribute( 'normal', new THREE.Float32BufferAttribute( Nn, 3 ) ); g.setAttribute( 'uv', new THREE.Float32BufferAttribute( Uv, 2 ) );
+		for ( const [ n, v ] of Object.entries( { kind: K, edge: E, sharp: H, up: Up } ) ) g.setAttribute( n, new THREE.Float32BufferAttribute( v, 1 ) );
+		g.setIndex( I ); const m = new THREE.Mesh( g, mat ); m.receiveShadow = m.castShadow = true; root.add( m );
+
+	}
+
+	// ---- a quad laid on the road, from s to s + len, u − w … u + w (as many rows as it's long)
+	const laid = ( s, len, u, w, h ) => { const n = Math.ceil( len ), P = [], Nn = [], Uv = [], I = []; for ( let i = 0; i <= n; i ++ ) { const q = s + len * i / n, o = T.at( q ); for ( const x of [ - 1, 1 ] ) { P.push( ...T.place( q, u + x * w, h( i / n ) ) ); Nn.push( ...o.n ); Uv.push( x * w, len * i / n ); } if ( i ) { const k = i * 2; I.push( k - 2, k - 1, k, k, k - 1, k + 1 ); } } const g = new THREE.BufferGeometry(); g.setAttribute( 'position', new THREE.Float32BufferAttribute( P, 3 ) ); g.setAttribute( 'normal', new THREE.Float32BufferAttribute( Nn, 3 ) ); g.setAttribute( 'uv', new THREE.Float32BufferAttribute( Uv, 2 ) ); g.setIndex( I ); return g; };
+	const run = abs( fract( uv().y.add( abs( abs( uv().x ).mod( 3.2 ).sub( 1.6 ) ).mul( 0.9 ) ).div( 2 ).sub( U.time.mul( 1.8 ) ) ).sub( 0.5 ) ).mul( 2 ), padMat = toon( { rim: 0, side: THREE.DoubleSide, colorNode: mix( U.boost, U.boostB, smoothstep( 0.46, 0.54, run ) ) } );
+	padMat.emissiveNode = padMat.emissiveNode.add( mix( U.boost, U.boostB, smoothstep( 0.46, 0.54, run ) ).mul( 0.35 ) );
+	for ( const p of T.pads ) { const m = new THREE.Mesh( laid( p.s, p.len, p.u ?? 0, p.u === undefined ? T.at( p.s ).w - 0.7 : p.w ?? 1.6, () => 0.05 ), padMat ); m.receiveShadow = true; root.add( m ); }
+	// ---- ramps: planks up to the edge, the wedge's sides
+	const plank = fract( uv().y.div( 1.1 ) ), rampMat = toon( { side: THREE.DoubleSide, colorNode: mix( mix( vec3( 0.95, 0.55, 0.16 ), vec3( 1, 0.8, 0.34 ), step( 0.5, fract( uv().y.div( 2.2 ) ) ) ), vec3( 0.42, 0.2, 0.07 ), step( 0.93, plank ) ) } );
+	for ( const g of T.ramps ) {
+
+		const w = T.at( g.s ).wall - 0.02, geos = [ laid( g.s, g.len, 0, w, ( k ) => 0.03 + k * g.rise ) ], e = g.s + g.len, o = T.at( e ), face = new THREE.BufferGeometry();
+		face.setAttribute( 'position', new THREE.Float32BufferAttribute( [ T.place( e, - w, g.rise ), T.place( e, w, g.rise ), T.place( e, - w, - DEEP ), T.place( e, w, - DEEP ) ].flat(), 3 ) ); face.setAttribute( 'normal', new THREE.Float32BufferAttribute( Array( 4 ).fill( o.f ).flat(), 3 ) ); face.setAttribute( 'uv', new THREE.Float32BufferAttribute( [ - w, 0, w, 0, - w, 3, w, 3 ], 2 ) ); face.setIndex( [ 0, 2, 1, 1, 2, 3 ] );
+		// (and the far side, where the road goes on)
+		const f = e + g.gap, back = face.clone(); back.attributes.position.array.set( [ T.place( f, - w, 0 ), T.place( f, w, 0 ), T.place( f, - w, - DEEP ), T.place( f, w, - DEEP ) ].flat() );
+		const m = new THREE.Mesh( mergeGeometries( [ ...geos, face, back ] ), rampMat ); m.castShadow = m.receiveShadow = true; root.add( m );
+
+	}
+
+	// ---- the gate over the line
+	const gate = new THREE.Group(), o = T.at( 1.5 ), half = o.wall + 0.2, post = toon( { color: 0xffc21f } ), pic = document.createElement( 'canvas' ); pic.width = 1024; pic.height = 128;
+	{ const c = pic.getContext( '2d' ); c.fillStyle = '#14213d'; c.fillRect( 0, 0, 1024, 128 ); for ( let x = 0; x < 10; x ++ ) for ( let y = 0; y < 4; y ++ ) for ( const e of [ 0, 704 ] ) { c.fillStyle = ( x + y ) % 2 ? '#fff' : '#14213d'; c.fillRect( e + x * 32, y * 32, 32, 32 ); } c.fillStyle = '#ffc21f'; c.font = '900 84px "Arial Rounded MT Bold", Nunito, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText( 'SnailKart', 512, 70, 370 ); }
+	const tex = new THREE.CanvasTexture( pic ); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+	for ( const d of [ - 1, 1 ] ) { const p = new THREE.Mesh( new THREE.CylinderGeometry( 0.35, 0.45, 7.4, 12 ).translate( 0, 3.4, 0 ), post ); p.position.x = d * half; p.castShadow = true; gate.add( p ); const ball = new THREE.Mesh( new THREE.SphereGeometry( 0.7, 14, 10 ), toon( { color: 0xf25c54 } ) ); ball.position.set( d * half, 7.4, 0 ); gate.add( ball ); }
+	const sign = new THREE.Mesh( new THREE.BoxGeometry( half * 2, half * 0.25, 0.3 ), [ 0, 0, 1, 1, 2, 2 ].map( ( i ) => ( i === 2 ? toon( { colorNode: texture( tex, uv() ).rgb, rim: 0 } ) : toon( { color: 0x14213d } ) ) ) ); sign.position.y = 6; sign.castShadow = true; gate.add( sign );
+	gate.position.set( o.x, o.y, o.z ); gate.rotation.y = Math.atan2( o.f[ 0 ], o.f[ 2 ] ); root.add( gate );
+	void vec2; void vec4; void mrt; void normalView;
+	return { root };
+
+}

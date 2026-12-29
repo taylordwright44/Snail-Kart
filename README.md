@@ -1,0 +1,37 @@
+# SnailKart
+
+Snailcats in karts: a cel-shaded racer for one player, or up to twelve over the internet, with no server of our own. In three.js
+(WebGPU, or WebGL 2 where there is none). Begun from Monkey Roll's session, look and sounds.
+
+    npm install
+    npm run dev        # http://localhost:5183
+    npm test           # the driving, the walls, every track raced by a driver, the race's rules, the session
+    npm run build      # dist/: a static site, for any host
+
+With the dev server running, in a real Chrome: `node tools/keys.mjs [folder]` plays by key presses and thumbs, `tools/two-players.mjs`
+races two windows against each other (`--netlib`: over the real network), `tools/look.mjs` takes pictures of a lap.
+
+## Playing
+
+W or ↑ to go, A and D or the arrows to steer, S or ↓ to brake. Hold Space (or Shift) round a bend to drift; the sparks go blue, orange,
+pink, and letting go gives a longer boost for each. Go held just before "Go!" is a flying start; held too long, the wheels spin. R puts
+you back on the road. A gamepad works too. On a phone the kart goes by itself: the left thumb steers, buttons drift and brake.
+
+## How it works
+
+- **Nobody can leave the track** (`game/track.js`, `game/kart.js`). A kart has no x, y, z of its own: only how far along the track it is, how far
+  across and how high over it. Across is kept between the walls and high under a ceiling, so there's nowhere else to be, whatever happens. `npm test` throws karts
+  about at random to check.
+- **Tracks** (`game/tracks.js`) are points the road goes through; its bends lean by themselves. Pads and ramps are put on by how far
+  along. `npm test` says whether a new one can be raced: not too tight, not through itself, no ground through the road.
+- **Nobody's kart lags for them.** Each player's machine moves its own and sends where it is 30 times a second (`net/pack.js`); the others
+  are drawn where they'd be by now, along the road and round its bends (`net/link.js`).
+- **The race is shared** (`game/race.js`): one machine runs the clock and the results, and hands it over when that player tabs out (`net/session.js`).
+- **It trusts the players:** a machine says for itself when it's through the line. Fine among friends.
+- **Five drivers** race against someone playing alone (`createDriver` in `game/kart.js`).
+- **Drawn in pieces**: the road, the plants and the grass are cut up along the track, so only what's in view is drawn.
+
+## Whose it is
+
+Snailcat was made with AI by a friend, for this game's owner. The songs, by their file names: the title's is "Monkey Game" by danyvin, the garden's
+"Aurec House" (by whom isn't given); their terms aren't recorded here yet.
