@@ -9,12 +9,12 @@ const { abs, min, max, sign, atan2, sqrt } = Math;
 export function createDriver( { skill = 1, lane = 0, rand = Math.random } = {} ) {
 
 	const o = {}, sf = {}, bl = {}, i = { steer: 0, gas: 1, brake: false, drift: false, lift: 0, lost: false };
-	let think = 0, to = 0, way = null, seen = null, slow = 0, bold = true, late = 0;
+	let think = 0, to = 0, way = null, seen = null, slow = 0, bold = true, late = 0, roam = 0, stay = 0;
 	const line = ( T, d, ahead, w ) => max( - 1, min( 1, ahead * 26 ) ) * min( w, 9 ) * 0.55 * skill + lane * ( 1 - min( 1, abs( ahead ) * 26 ) );
 	/** how bad it is to steer for u, seen from here */
 	const cost = ( T, k, u, home, v, wants ) => {
 
-		let c = 0.02 * ( u - home ) ** 2 + 0.012 * ( u - k.u ) ** 2;
+		let c = ( T.round( k.d ) ? 0.012 : 0.02 ) * ( u - home ) ** 2 + 0.012 * ( u - k.u ) ** 2;
 		for ( const a of [ 5, 10, 16, 24, 34 ] ) {
 
 			const d = k.d + a, x = k.u + ( u - k.u ) * min( 1, a / ( 6 + v * 0.45 ) ), s = T.surf( d, x, k.h + 0.4, sf ), near = 34 / ( a + 6 );
@@ -34,8 +34,8 @@ export function createDriver( { skill = 1, lane = 0, rand = Math.random } = {} )
 	return ( T, k, wants = null, dt = 1 / 120 ) => {
 
 		const v = max( 4, k.v ), look = 7 + v * 0.5; i.lost = false;
-		let ahead = 0, sharp = 0; for ( let q = 0; q < 5; q ++ ) { const c = T.at( k.d + v * ( 0.15 + q * 0.22 ), o ).kr; ahead += c / 5; if ( abs( c ) > abs( sharp ) ) sharp = c; }
-		T.at( k.d + v * 0.1, o ); const kr = o.kr, w = o.w;
+		let ahead = 0, sharp = 0; for ( let q = 0; q < 5; q ++ ) { const c = T.frame( k.d + v * ( 0.15 + q * 0.22 ), k.u, o ).kr; ahead += c / 5; if ( abs( c ) > abs( sharp ) ) sharp = c; }
+		T.frame( k.d + v * 0.1, k.u, o ); const kr = o.kr, w = o.w;
 		const fly = k.mode === 2, sea = k.mode === 1, on = k.ground || fly, hoop = fly && skill > 0.5 ? T.hoop( k.d ) : null; // (flying: for the next hoop, if it's any good)
 		i.lift = fly ? max( - 1, min( 1, ( ( hoop?.h ?? 3 ) - k.h ) * 0.7 - k.vh * 0.08 ) ) : 0;
 		think -= dt;
@@ -48,17 +48,19 @@ export function createDriver( { skill = 1, lane = 0, rand = Math.random } = {} )
 			if ( deck ) { const e = deck.at( min( deck.s + deck.len, T.wrap( k.d ) + look ) ); home = e.u + max( - 1, min( 1, lane ) ); half = max( 0.5, e.w - 1.3 ); }
 			else if ( way && ways.some( ( q ) => q.q === way.q ) ) { home = way.u; half = way.w - 1; }
 			else { way = null; home = line( T, k.d, ahead, w ); half = 0; }
+			// (in a cave: anywhere round it, for a while; down to the floor again before it opens)
+			const tube = T.round( k.d ); if ( tube ) { if ( ( stay -= 0.1 ) <= 0 ) { stay = 3 + 3 * rand(); roam = ( rand() * 2 - 1 ) * Math.PI * tube * min( 1, 0.4 + skill ); } home = k.u + T.across( k.d, ( T.round( k.d + 50 ) ? roam : 0 ) - k.u ); }
 			if ( fly ) to = hoop ? hoop.u : home; else {
 
-				let best = Infinity; const kept = to, pits = [ 0, 26 ].some( ( a ) => T.near( T.wrap( k.d + a ) ).holes.some( ( q ) => ! q.over ) ), all = half ? [ home, home - half * 0.7, home + half * 0.7, home - half * 0.35, home + half * 0.35 ] : [ home, k.u ]; if ( ! half ) for ( let q = - 6; q <= 6; q ++ ) all.push( q / 6 * ( w - 1.4 ) );
-				if ( pits ) all.push( kept ); for ( const u of all ) { const c = cost( T, k, u, home, v, wants ) - ( pits && abs( u - kept ) < 0.8 ? 14 : 0 ); /* (a side once chosen is kept to, unless another's much better) */ if ( c < best ) { best = c; to = u; } }
+				let best = Infinity; const kept = to, pits = [ 0, 26 ].some( ( a ) => T.near( T.wrap( k.d + a ) ).holes.some( ( q ) => ! q.over ) ), all = half ? [ home, home - half * 0.7, home + half * 0.7, home - half * 0.35, home + half * 0.35 ] : [ home, k.u ]; if ( tube ) for ( let q = - 14; q <= 14; q += 2.8 ) all.push( k.u + q ); else if ( ! half ) for ( let q = - 6; q <= 6; q ++ ) all.push( q / 6 * ( w - 1.4 ) );
+				if ( pits ) all.push( kept ); for ( const u of all ) { const c = cost( T, k, u, home, v, wants ) - ( pits && abs( u - kept ) < 0.8 ? ( tube ? 2 : 14 ) : 0 ); /* (a side once chosen is kept to, unless another's much better) */ if ( c < best ) { best = c; to = u; } }
 
 			}
 			bold = rand() < 0.5 + 0.5 * skill; late = 0.35 + 0.5 * rand();
 
 		}
 		slow = k.v < 5 && ! k.dizzy && ! k.out && ! k.spin && k.air < 1 ? slow + dt : 0; if ( slow > 2.2 ) { slow = 0; i.lost = true; }
-		const want = atan2( to - k.u, look ), going = atan2( speedOver( k ), max( 1, speedAlong( k ) ) );
+		const want = atan2( T.across( k.d, to - k.u ), look ), going = atan2( speedOver( k ), max( 1, speedAlong( k ) ) );
 		const rate = kr * v + ( want - going ) * 3.2, tight = abs( sharp ) * v;
 		if ( sea ) { // (crouched, and up as a wave comes under it)
 

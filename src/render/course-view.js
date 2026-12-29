@@ -14,7 +14,7 @@ const paint = ( g, c ) => { const p = g.index ? g.toNonIndexed() : g, n = p.attr
 const ball = ( r, x, y, z, c, sx = 1, sy = 1, sz = 1 ) => paint( new THREE.SphereGeometry( r, 18, 12 ).scale( sx, sy, sz ).translate( x, y, z ), c ), rod = ( r0, r1, h, x, y, z, c, n = 14 ) => paint( new THREE.CylinderGeometry( r0, r1, h, n ).translate( x, y, z ), c ), box = ( w, h, d, x, y, z, c ) => paint( new THREE.BoxGeometry( w, h, d ).translate( x, y, z ), c );
 let mark = null, mats = null; const painted = () => ( mats ??= toon( { rim: 0.35, colorNode: attribute( 'color', 'vec3' ) } ) );
 /** how something stands at ( s, u, h ): x across, y up, z ahead */
-const stand = ( T, o, s, u, h, turn = 0 ) => { T.at( s, at ); M.makeBasis( X.fromArray( at.r ).negate(), Y.fromArray( at.n ), Z.fromArray( at.f ) ); o.quaternion.setFromRotationMatrix( M ); if ( turn ) o.quaternion.multiply( Q.setFromAxisAngle( Y.set( 0, 1, 0 ), turn ) ); o.position.set( at.x + at.r[ 0 ] * u + at.n[ 0 ] * h, at.y + at.r[ 1 ] * u + at.n[ 1 ] * h, at.z + at.r[ 2 ] * u + at.n[ 2 ] * h ); };
+const stand = ( T, o, s, u, h, turn = 0 ) => { T.frame( s, u, at ); M.makeBasis( X.fromArray( at.r ).negate(), Y.fromArray( at.n ), Z.fromArray( at.f ) ); o.quaternion.setFromRotationMatrix( M ); if ( turn ) o.quaternion.multiply( Q.setFromAxisAngle( Y.set( 0, 1, 0 ), turn ) ); o.position.set( ...T.place( s, u, h ) ); };
 
 // ---- the hazards, each made once: about its own middle, on the ground, facing + z
 const SHAPES = {
@@ -32,11 +32,14 @@ const SHAPES = {
 	// (from what it hangs, down: 11 m)
 	blade: () => [ rod( 0.13, 0.13, HANG - 2.6, 0, - ( HANG - 2.6 ) / 2, 0, 0x6b4a2b, 8 ), ball( 0.45, 0, 0, 0, 0xffc53d ), box( 0.5, 1.5, 0.6, 0, - HANG + 2.9, 0, 0xffc53d ), paint( new THREE.CylinderGeometry( 2.3, 2.3, 0.22, 26, 1, false, - Math.PI / 2, Math.PI ).rotateX( Math.PI / 2 ).translate( 0, - HANG + 2.6, 0 ), 0xb9c4d6 ), paint( new THREE.TorusGeometry( 2.26, 0.13, 5, 26, Math.PI ).rotateZ( Math.PI ).translate( 0, - HANG + 2.6, 0 ), 0xf6fbff ) ],
 	spikes: () => [ [ 0, 0 ], ...[ 0, 1, 2, 3, 4, 5 ].map( ( i ) => [ i * 1.047, 0.42 ] ), ...Array.from( { length: 10 }, ( _, i ) => [ i * 0.628 + 0.3, 0.8 ] ) ].flatMap( ( [ a, r ] ) => [ paint( new THREE.ConeGeometry( 0.11, 0.62, 6 ).translate( Math.sin( a ) * r, 0.31, Math.cos( a ) * r ), 0xe8ecf4 ), paint( new THREE.ConeGeometry( 0.045, 0.24, 6 ).translate( Math.sin( a ) * r, 0.505, Math.cos( a ) * r ), 0xe8362f ) ] ),
+	// (its shell is its lamp)
+	glowsnail: () => [ ball( 0.55, 0, 0.36, 0.5, 0xe6d6ac, 1, 0.65, 2.7 ), ball( 0.48, 0, 0.85, 1.75, 0xf3e6c2 ), ...[ - 1, 1 ].flatMap( ( d ) => [ paint( new THREE.CylinderGeometry( 0.05, 0.07, 0.8, 6 ).rotateZ( - d * 0.35 ).translate( d * 0.28, 1.45, 1.85 ), 0xe6d6ac ), ball( 0.15, d * 0.44, 1.85, 1.85, 0xffffff ), ball( 0.08, d * 0.44, 1.87, 1.98, 0x1a1420 ) ] ), ...[ [ 1.25, 0, 1.35, 0x1fe0cc ], [ 0.95, 0.42, 1.4, 0x7dfff0 ], [ 0.6, 0.78, 1.42, 0x1fe0cc ], [ 0.3, 1, 1.44, 0xeafffb ], [ 0.95, - 0.42, 1.4, 0x7dfff0 ], [ 0.6, - 0.78, 1.42, 0x1fe0cc ] ].map( ( [ r, x, y, c ] ) => ball( r, x, y, - 0.35, c, 0.55 ) ) ],
+	puffball: () => [ ball( 1.6, 0, 1.6, 0, 0xffb03a ), ...Array.from( { length: 14 }, ( _, i ) => { const y = 1 - 2 * ( i + 0.5 ) / 14, a = i * 2.4, r = Math.sqrt( 1 - y * y ); return ball( 0.3 + 0.1 * ( i % 3 ), Math.cos( a ) * r * 1.5, 1.6 + y * 1.5, Math.sin( a ) * r * 1.5, 0xfff0d0 ); } ) ],
 	coconut: () => [ ball( 1.9, 0, 1.75, 0, 0x7a4f2e, 1, 0.95, 1 ), ball( 1.93, 0, 1.8, 0, 0x8f6138, 0.9, 0.98, 0.9 ), ...[ [ - 0.4, 0.3 ], [ 0.4, 0.3 ], [ 0, - 0.35 ] ].map( ( [ x, y ] ) => ball( 0.28, x, 1.75 + y, 1.72, 0x2e1c10, 1, 1, 0.5 ) ) ]
 };
-const HAZARDS = { garden: { cross: 'ladybug', roll: 'ladybug', stomp: 'ladybug' }, candy: { cross: 'gumball', roll: 'gumball', stomp: 'donut' }, peaks: { cross: 'snowball', roll: 'snowball', stomp: 'icicle' }, bay: { cross: 'crab', roll: 'coconut', stomp: 'coconut', sea: 'fin' }, jungle: { cross: 'frog', roll: 'boulder', chase: 'boulder', stomp: 'idol', sea: 'croc', swing: 'blade', spikes: 'spikes' } }, ROUND = new Set( [ 'gumball', 'snowball', 'boulder' ] );
+const HAZARDS = { garden: { cross: 'ladybug', roll: 'ladybug', stomp: 'ladybug' }, candy: { cross: 'gumball', roll: 'gumball', stomp: 'donut' }, peaks: { cross: 'snowball', roll: 'snowball', stomp: 'icicle' }, bay: { cross: 'crab', roll: 'coconut', stomp: 'coconut', sea: 'fin' }, jungle: { cross: 'frog', roll: 'boulder', chase: 'boulder', stomp: 'idol', sea: 'croc', swing: 'blade', spikes: 'spikes' }, shrooms: { cross: 'glowsnail', roll: 'puffball', stomp: 'puffball' } }, ROUND = new Set( [ 'puffball', 'gumball', 'snowball', 'boulder' ] );
 // (what stands in the way: which of props.js's, and how big for one 1 m round)
-const BLOCKS = { garden: [ 'shroom', 0.85 ], candy: [ 'gumdrops', 0.8 ], peaks: [ 'crystals', 0.95 ], bay: [ 'conch', 0.72 ], jungle: [ 'canopy', 0.8 ] }, SPRINGS = { garden: [ 0xe8362f, 0xfff4fb ], candy: [ 0x5fd6c4, 0xffffff ], peaks: [ 0x7a5cff, 0xeafaff ], bay: [ 0xffb52e, 0xffffff ], jungle: [ 0xff7a1f, 0xfff3c4 ] };
+const BLOCKS = { garden: [ 'shroom', 0.85 ], candy: [ 'gumdrops', 0.8 ], peaks: [ 'crystals', 0.95 ], bay: [ 'conch', 0.72 ], jungle: [ 'canopy', 0.8 ], shrooms: [ 'puffs', 0.95 ] }, SPRINGS = { garden: [ 0xe8362f, 0xfff4fb ], candy: [ 0x5fd6c4, 0xffffff ], peaks: [ 0x7a5cff, 0xeafaff ], bay: [ 0xffb52e, 0xffffff ], jungle: [ 0xff7a1f, 0xfff3c4 ], shrooms: [ 0xff3f8e, 0xfff2fb ] };
 
 export function createCourseView( scene, T, theme ) {
 
@@ -80,12 +83,12 @@ export function createCourseView( scene, T, theme ) {
 		for ( const h of holes ) {
 
 			const n = Math.ceil( h.len / 2 ), a = h.u - h.w, b = h.u + h.w; let was = null;
-			for ( let i = 0; i <= n; i ++ ) { const s = h.s + h.len * i / n, o = T.at( s ), now = { s, a: T.place( s, a, 0 ), b: T.place( s, b, 0 ), A: T.place( s, a, - D ), B: T.place( s, b, - D ), ra: T.place( s, a - 0.45, 0.05 ), rb: T.place( s, b + 0.45, 0.05 ), ia: T.place( s, a, 0.05 ), ib: T.place( s, b, 0.05 ) }; if ( was ) { const v = [ 0, 0, D, 0, 0, 0, D, 0 ]; pit.quad( was.a, was.A, now.a, now.A, o.r, v ); pit.quad( was.b, was.B, now.b, now.B, o.r.map( ( c ) => - c ), v ); pit.quad( was.A, was.B, now.A, now.B, o.n, [ D, 0, D, 0, D, 0, D, 0 ] ); const e = [ 0, was.s, 1, was.s, 0, s, 1, s ]; rim.quad( was.ra, was.ia, now.ra, now.ia, o.n, e ); rim.quad( was.ib, was.rb, now.ib, now.rb, o.n, e ); } was = now; }
-			for ( const [ s, d ] of [ [ h.s, 1 ], [ h.s + h.len, - 1 ] ] ) { const o = T.at( s ); pit.quad( T.place( s, a, 0 ), T.place( s, a, - D ), T.place( s, b, 0 ), T.place( s, b, - D ), o.f.map( ( c ) => d * c ), [ 0, 0, D, 0, 0, 0, D, 0 ] ); rim.quad( T.place( s - ( d > 0 ? 0.45 : 0 ), a - 0.45, 0.05 ), T.place( s - ( d > 0 ? 0.45 : 0 ), b + 0.45, 0.05 ), T.place( s + ( d > 0 ? 0 : 0.45 ), a - 0.45, 0.05 ), T.place( s + ( d > 0 ? 0 : 0.45 ), b + 0.45, 0.05 ), o.n, [ 0, 0, 0, h.w * 2, 0, 0, 0, h.w * 2 ] ); }
+			for ( let i = 0; i <= n; i ++ ) { const s = h.s + h.len * i / n, o = T.frame( s, h.u ), now = { s, a: T.place( s, a, 0 ), b: T.place( s, b, 0 ), A: T.place( s, a, - D ), B: T.place( s, b, - D ), ra: T.place( s, a - 0.45, 0.05 ), rb: T.place( s, b + 0.45, 0.05 ), ia: T.place( s, a, 0.05 ), ib: T.place( s, b, 0.05 ) }; if ( was ) { const v = [ 0, 0, D, 0, 0, 0, D, 0 ]; pit.quad( was.a, was.A, now.a, now.A, o.r, v ); pit.quad( was.b, was.B, now.b, now.B, o.r.map( ( c ) => - c ), v ); pit.quad( was.A, was.B, now.A, now.B, o.n, [ D, 0, D, 0, D, 0, D, 0 ] ); const e = [ 0, was.s, 1, was.s, 0, s, 1, s ]; rim.quad( was.ra, was.ia, now.ra, now.ia, o.n, e ); rim.quad( was.ib, was.rb, now.ib, now.rb, o.n, e ); } was = now; }
+			for ( const [ s, d ] of [ [ h.s, 1 ], [ h.s + h.len, - 1 ] ] ) { const o = T.frame( s, h.u ); pit.quad( T.place( s, a, 0 ), T.place( s, a, - D ), T.place( s, b, 0 ), T.place( s, b, - D ), o.f.map( ( c ) => d * c ), [ 0, 0, D, 0, 0, 0, D, 0 ] ); rim.quad( T.place( s - ( d > 0 ? 0.45 : 0 ), a - 0.45, 0.05 ), T.place( s - ( d > 0 ? 0.45 : 0 ), b + 0.45, 0.05 ), T.place( s + ( d > 0 ? 0 : 0.45 ), a - 0.45, 0.05 ), T.place( s + ( d > 0 ? 0 : 0.45 ), b + 0.45, 0.05 ), o.n, [ 0, 0, 0, h.w * 2, 0, 0, 0, h.w * 2 ] ); }
 
 		}
 		const dark = toon( { side: THREE.DoubleSide, rim: 0, colorNode: mix( U.side, vec3( 0.02, 0.015, 0.05 ), smoothstep( 0.15, 1.9, uv().x ) ) } ); add( pit.make(), dark, false );
-		add( rim.make(), toon( { side: THREE.DoubleSide, rim: 0, colorNode: mix( vec3( 1, 0.76, 0.1 ), vec3( 0.13, 0.13, 0.22 ), step( 0.5, fract( uv().y.div( 1.8 ) ) ) ) } ), false );
+		const edge = toon( { side: THREE.DoubleSide, rim: 0, colorNode: mix( vec3( 1, 0.76, 0.1 ), vec3( 0.13, 0.13, 0.22 ), step( 0.5, fract( uv().y.div( 1.8 ) ) ) ) } ); if ( theme.lume ) edge.emissiveNode = edge.emissiveNode.add( edge.colorNode.mul( 0.55 ) ); add( rim.make(), edge, false );
 
 	}
 	// ---- hills: the ground's own colours, paler up
@@ -104,7 +107,7 @@ export function createCourseView( scene, T, theme ) {
 
 	}
 	// ---- what's in the way
-	if ( T.rocks.length ) { const [ kind, k ] = BLOCKS[ name ] ?? BLOCKS.garden, own = attribute( 'own', 'float' ), g = mergeGeometries( KINDS[ kind ]() ), sea = mergeGeometries( KINDS.rock() ), tints = theme.tints?.[ kind ] ?? theme.leaves, mat = ( c ) => toon( { rim: 0.25, colorNode: mix( attribute( 'color', 'vec3' ), color( c ), own.min( 1 ) ) } ), ms = tints.slice( 0, 4 ).map( mat ), grey = mat( name === 'candy' ? 0xffd9ec : 0xa39a8c ); T.rocks.forEach( ( q, i ) => { const wet = T.inside( T.seas, T.wrap( q.s ) ), m = add( wet ? sea : g, wet ? grey : ms[ i % ms.length ] ); stand( T, m, q.s, q.u, wet ? - 0.6 : - 0.1, i * 1.7 ); m.scale.setScalar( q.r * ( wet ? 0.42 : k ) ); } ); }
+	if ( T.rocks.length ) { const [ kind, k ] = BLOCKS[ name ] ?? BLOCKS.garden, own = attribute( 'own', 'float' ), g = mergeGeometries( KINDS[ kind ]() ), sea = mergeGeometries( KINDS.rock() ), tints = theme.tints?.[ kind ] ?? theme.leaves, mat = ( c ) => toon( { rim: 0.25, colorNode: mix( attribute( 'color', 'vec3' ), color( c ), own.min( 1 ) ) } ), ms = tints.slice( 0, 4 ).map( mat ), grey = mat( name === 'candy' ? 0xffd9ec : theme.lume ? 0x7d78b8 : 0xa39a8c ); if ( theme.lume ) grey.emissiveNode = grey.emissiveNode.add( grey.colorNode.mul( 0.3 ) ); if ( theme.lume ) for ( const m of ms ) m.emissiveNode = m.emissiveNode.add( m.colorNode.mul( own ).mul( 0.6 ) ); T.rocks.forEach( ( q, i ) => { const wet = q.look || T.inside( T.seas, T.wrap( q.s ) ), m = add( wet ? sea : g, wet ? grey : ms[ i % ms.length ] ); stand( T, m, q.s, q.u, wet ? - 0.6 : - 0.1, i * 1.7 ); m.scale.setScalar( q.r * ( wet ? 0.42 : k ) ); } ); }
 
 	// ---- the gate to the air
 	for ( const q of T.airs ) if ( q.w ) { const m = add( new THREE.TorusGeometry( q.w + 0.6, 0.42, 10, 44 ), toon( { rim: 0.5, colorNode: mix( color( 0x35b6ff ), vec3( 1 ), step( 0.5, fract( uv().x.mul( 12 ).add( U.time.mul( 0.8 ) ) ) ) ) } ) ), r = T.tops.find( ( g ) => g.ramp && Math.abs( g.s + g.len - q.s ) < 90 && g.w ); m.material.emissiveNode = m.material.emissiveNode.add( m.material.colorNode.mul( 0.3 ) ); stand( T, m, r ? r.s + r.len : q.s, q.u ?? 0, ( r?.rise ?? 0 ) + 1.4 ); }
@@ -121,6 +124,7 @@ export function createCourseView( scene, T, theme ) {
 	const made = new Map(), shape = ( id ) => { if ( ! made.has( id ) ) made.set( id, mergeGeometries( SHAPES[ id ]().map( ( g ) => { g.deleteAttribute( 'uv' ); return g; } ) ) ); return made.get( id ); }, looks = HAZARDS[ name ] ?? HAZARDS.garden;
 	const under = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false } ); under.colorNode = vec3( 0.05, 0.05, 0.12 ); under.opacityNode = float( 0.45 );
 	const foam = toon( { rim: 0.3, colorNode: mix( color( 0xffffff ), color( ( theme.sea ?? [ 0x58dcd2 ] )[ 0 ] ), step( 0.55, fract( uv().y.mul( 3 ).sub( U.time.mul( 2.2 ) ).add( uv().x.mul( 6 ).sin().mul( 0.15 ) ) ) ) ) } );
+	const lamp = theme.lume ? toon( { rim: 0.35, colorNode: attribute( 'color', 'vec3' ) } ) : null; if ( lamp ) lamp.emissiveNode = lamp.emissiveNode.add( lamp.colorNode.mul( 0.5 ) );
 	for ( const q of T.hazards ) {
 
 		if ( q.kind === 'geyser' ) { const m = add( new THREE.CylinderGeometry( 0.8, 1, 1, 18, 1 ).translate( 0, 0.5, 0 ), foam ), r = add( new THREE.TorusGeometry( 1, 0.12, 8, 30 ).rotateX( Math.PI / 2 ), kerbMat, false ); stand( T, m, q.s, q.u, - 0.2 ); stand( T, r, q.s, q.u, 0.15 ); r.scale.setScalar( q.r ); moving.push( { q, m, r } ); continue; }
@@ -136,7 +140,7 @@ export function createCourseView( scene, T, theme ) {
 			stand( T, f, q.s, 0, 0 ); moving.push( { q, m, id: 'blade' } ); continue;
 
 		}
-		const id = T.inside( T.seas, T.wrap( q.s ) ) ? looks.sea ?? looks.cross : looks[ q.kind ], m = add( shape( id ), painted() ); m.scale.setScalar( q.r / 1.6 * ( id === 'ladybug' || id === 'crab' ? 1.15 : 1 ) );
+		const id = T.inside( T.seas, T.wrap( q.s ) ) ? looks.sea ?? looks.cross : looks[ q.kind ], m = add( shape( id ), theme.lume ? lamp : painted() ); m.scale.setScalar( q.r / 1.6 * ( id === 'ladybug' || id === 'crab' ? 1.15 : 1 ) );
 		const shade = q.kind === 'stomp' ? add( new THREE.CircleGeometry( q.r, 26 ).rotateX( - Math.PI / 2 ), under, false ) : null; if ( shade ) { shade.receiveShadow = false; stand( T, shade, q.s, q.u, 0.06 ); }
 		moving.push( { q, m, id, shade, roll: 0, was: null } );
 

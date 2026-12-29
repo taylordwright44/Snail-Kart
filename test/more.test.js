@@ -61,3 +61,33 @@ test( 'traps: a blade hits only low in its swing, spikes only while they are up 
 	const c = one( 'chase' ), at = ( k ) => J.where( c, when( c, k ), {} ).s; assert.ok( at( 0.6 ) - at( 0.4 ) > c.len * 0.19 ); clock.t = 0;
 
 } );
+const H = getTrack( TRACKS.findIndex( ( q ) => q.name === 'Glowcap Hollow' ) ), cave = H.tubes[ 0 ], about = Math.PI * 2 * cave.r;
+test( 'the cave: the ground meets itself overhead, smoothly in and out, and nothing hangs in the way', () => {
+
+	const s = cave.s + cave.len / 2, far = ( a, b ) => Math.hypot( ...a.map( ( v, i ) => v - b[ i ] ) ), c = H.place( s, 0, cave.r ); assert.equal( H.round( s ), cave.r ); assert.equal( H.round( cave.s - 5 ), 0 );
+	for ( let u = - about / 2; u <= about / 2; u += 3 ) assert.ok( Math.abs( far( H.place( s, u, 0 ), c ) - cave.r ) < 1e-6 ); assert.ok( far( H.place( s, - about / 2, 0 ), H.place( s, about / 2, 0 ) ) < 1e-6 ); assert.ok( H.frame( s, about / 2 ).n[ 1 ] < - 0.9, 'upside down up there' );
+	for ( let q = cave.s - 4; q < cave.s + cave.len + 4; q ++ ) for ( let u = - about / 2 + 1; u < about / 2; u += 8 ) { assert.ok( far( H.place( q, u, 0 ), H.place( q + 1, u, 0 ) ) < 2.6, `${ q } ${ u }` ); const f = H.frame( q, u ), a = H.place( q, u, 0 ), b = H.place( q, u, 1 ); assert.ok( Math.abs( b.reduce( ( t, v, i ) => t + ( v - a[ i ] ) * f.n[ i ], 0 ) - 1 ) < 1e-6 ); }
+
+} );
+test( 'round the cave: up a wall, over the ceiling and down the other side, held to it all the way', () => {
+
+	const k = newKart( cave.s + 100, 0 ); k.v = 30; let turned = 0, was = 0, loose = 0; for ( let t = 0; t < 7; t += DT ) { k.d = cave.s + 100 + ( k.d - cave.s ) % 1; k.a = 1.1; k.v = 30; stepKart( H, k, { steer: 0, gas: 1 } ); turned += H.across( k.d, k.u - was ); was = k.u; if ( ! k.ground ) loose ++; assert.ok( Math.abs( k.u ) <= about / 2 + 1e-6 ); if ( k.out ) break; }
+	assert.ok( Math.abs( turned ) > about, `${ turned }` ); assert.equal( loose, 0 );
+	// (two either side of where it meets are beside one another, for all that's told by how far)
+	const a = newKart( cave.s + 200, about / 2 - 0.5 ), hit = bump( H, a, { d: a.d, u: - about / 2 + 0.5, h: 0, vd: 0, vu: 0 } ); assert.ok( hit > 0 || a.u < about / 2 - 0.5 );
+
+} );
+test( 'the caps: whoever goes on is thrown on from one to the next, right across', () => {
+
+	const q = H.bouncy[ 0 ], n = { up: 0, out: 0 }; assert.ok( H.caps.length > 60 );
+	for ( const seed of [ 1, 2, 3, 4, 5, 6 ] ) { const k = newKart( q.s - 20, 0 ), go = createDriver( { skill: 0.4 + seed * 0.1, rand: mulberry32( seed ) } ); k.v = 32; for ( let t = 0; t < 25 && k.d < q.s + q.len + 10; t += DT ) { const o = k.out; clock.t += DT; stepKart( H, k, go( H, k ) ); if ( k.sprung ) n.up ++; if ( k.out && ! o ) n.out ++; } assert.ok( k.d > q.s + q.len ); }
+	assert.ok( n.up >= 6 * 6, `${ n.up }` ); assert.ok( n.out <= 3, `${ n.out }` );
+
+} );
+test( 'a boost pad: with a wheel on it, or hopping over it, whichever way up the road is; not from beside it, nor high over it', () => {
+
+	const C = getTrack( TRACKS.findIndex( ( q ) => q.name === 'Candy Coil' ) ), over = ( p, u, more = {} ) => { const k = newKart( p.s - 2, u ); Object.assign( k, { v: 30 }, more ); let on = false; for ( let t = 0; t < 0.25; t += DT ) { stepKart( C, k, { steer: 0, gas: 1 } ); on ||= k.padded; } return on; };
+	const ways = C.pads.map( ( p ) => C.at( p.s ).n[ 1 ] ); assert.ok( Math.min( ...ways ) < - 0.95, 'one on the ceiling' ); assert.ok( ways.some( ( n ) => Math.abs( n ) < 0.3 ), 'and on the wall' );
+	for ( const p of C.pads ) { const u = p.u ?? 0; assert.ok( over( p, u ) ); assert.ok( over( p, u, { h: 0.3, vh: 1.5, ground: false } ), 'hopping' ); assert.ok( ! over( p, u, { h: 6, vh: 3, ground: false } ), 'high over it' ); if ( p.w ) { const d = - Math.sign( u ); assert.ok( over( p, u + d * ( p.w + 0.6 ) ) ); assert.ok( ! over( p, u + d * ( p.w + 1.8 ) ) ); } }
+
+} );

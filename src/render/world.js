@@ -32,6 +32,8 @@ export function landOf( T ) {
 	// (a hollow log lies in a trench; a temple on level ground)
 	const spots = spotsOf( T ), flats = spots.filter( ( q ) => q.level !== undefined );
 	for ( const q of T.def.sights ?? [] ) if ( q.kind === 'log' ) for ( let a = - 8; a <= q.len + 8; a += 3 ) { const [ x, y, z ] = T.place( q.s + a, 0, 0 ); low( x, y - LOG - 1.2, z, LOG + 1, 1.2 ); }
+	// (a cave: the ground is dug away under all of it that hangs over it, and it lies in what's left)
+	for ( const q of T.tubes ) for ( let a = 0; a <= q.len; a += 3 ) { const W = T.wall( q.s + a ), b = T.at( q.s + a ).bend; for ( let u = - W; u <= W; u += 4 ) if ( Math.abs( u * b ) < 1.7 ) { const [ x, y, z ] = T.place( q.s + a, u, - 3.2 - 34 * b ); low( x, y, z, 3, 1.1 ); } }
 	const below = ( x, z ) => { const a = Math.floor( x / G ) + 500, b = Math.floor( z / G ) + 500, out = []; if ( lows.size ) for ( let i = a - 2; i <= a + 2; i ++ ) for ( let j = b - 2; j <= b + 2; j ++ ) out.push( ...( lows.get( key( i, j ) ) ?? [] ) ); return out; };
 	const L = T.def.lake, c = L && T.at( L.s ), lake = L ? ( x, z ) => { const X = x - c.x, Z = z - c.z, along = X * c.f[ 0 ] + Z * c.f[ 2 ], over = X * c.r[ 0 ] + Z * c.r[ 2 ]; return Math.hypot( along / ( L.rz + Math.max( 0, Math.abs( over ) - 14 ) * 0.7 ), over / L.rx ); } : () => 9;
 	const water = T.def.water; // (a sea's level, or none)
@@ -72,7 +74,8 @@ export function createWorld( scene, T, theme ) {
 	// (in pieces, all of the same points: what's out of view isn't drawn)
 	const pieces = ( g, I, mat ) => { const P = g.attributes.position.array, W = Math.ceil( X.length / PIECES ), D = Math.ceil( Z.length / PIECES ), parts = new Map(); for ( let t = 0; t < I.length; t += 3 ) { const k = Math.floor( Math.floor( I[ t ] / Z.length ) / W ) * PIECES + Math.floor( I[ t ] % Z.length / D ); if ( ! parts.has( k ) ) parts.set( k, [] ); parts.get( k ).push( I[ t ], I[ t + 1 ], I[ t + 2 ] ); }
 		for ( const l of parts.values() ) { const q = new THREE.BufferGeometry(), b = new THREE.Box3(), v = new THREE.Vector3(); for ( const [ n, a ] of Object.entries( g.attributes ) ) q.setAttribute( n, a ); q.setIndex( l ); for ( const i of l ) b.expandByPoint( v.fromArray( P, i * 3 ) ); q.boundingBox = b; q.boundingSphere = b.getBoundingSphere( new THREE.Sphere() ); const m = new THREE.Mesh( q, mat ); m.receiveShadow = true; root.add( m ); } };
-	const earthy = toon( { rim: 0.1 } ); earthy.colorNode = mottled( attribute( 'color', 'vec3' ) ); pieces( geo, idx, earthy );
+	const earthy = toon( { rim: 0.1 } ); earthy.colorNode = mottled( attribute( 'color', 'vec3' ) ); if ( theme.lume ) { geo.setAttribute( 'glow', new THREE.BufferAttribute( new Float32Array( nr.count * 3 ), 3 ) ); earthy.emissiveNode = earthy.emissiveNode.add( attribute( 'glow', 'vec3' ).mul( attribute( 'color', 'vec3' ).mul( 1.6 ).add( 0.12 ) ) ); }
+	pieces( geo, idx, earthy );
 	// ---- the lake
 	if ( T.def.lake ) { const o = T.at( T.def.lake.s ), wave = mx_noise_float( vec3( positionWorld.xz.mul( 0.12 ), U.time.mul( 0.45 ) ) ).add( mx_noise_float( vec3( positionWorld.xz.mul( 0.4 ), U.time.mul( 0.8 ) ) ).mul( 0.4 ) ), wet = new THREE.Mesh( new THREE.PlaneGeometry( 140, 140 ).rotateX( - Math.PI / 2 ), toon( { rim: 0, colorNode: mix( mix( color( 0x1687c9 ), color( 0x35b6e6 ), smoothstep( - 0.1, - 0.04, wave ) ), color( 0xe2f8ff ), smoothstep( 0.4, 0.44, wave ) ) } ) ); wet.position.set( o.x, WATER, o.z ); root.add( wet ); }
 
@@ -89,14 +92,22 @@ export function createWorld( scene, T, theme ) {
 
 	// ---- what stands about: in squares, one mesh a kind in each, so only what's in view is drawn
 	const own = attribute( 'own', 'float' ), treeMat = toon( { rim: 0.25, colorNode: mix( attribute( 'color', 'vec3' ), attribute( 'tint', 'vec3' ), own ) } ), r = mulberry32( T.def.seed ?? 21 ), SQ = 110, squares = new Map();
+	if ( theme.lume ) treeMat.emissiveNode = treeMat.emissiveNode.add( attribute( 'tint', 'vec3' ).mul( own ).mul( 0.55 ) ).add( max( attribute( 'color', 'vec3' ).sub( 1 ), 0 ).mul( 0.5 ) );
 	const sights = createSights( root, T, land );
 	const geos = {}, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s3 = new THREE.Vector3(), standing = land.spots.map( ( q ) => [ q.x, q.z, q.r ] );
-	const put = ( kind, x, z, k, tint, wide ) => { if ( clear( x, z ) < 1.2 + wide * k || Math.hypot( x - T.S[ 0 ].p[ 0 ], z - T.S[ 0 ].p[ 2 ] ) < 17 || lake( x, z ) < 1.35 || ( water !== undefined && heightAt( x, z ) < water + SHORE ) ) return false; for ( const o of standing ) { const X = o[ 0 ] - x, Z = o[ 1 ] - z, R = o[ 2 ] + wide * k; if ( X * X + Z * Z < R * R ) return false; } standing.push( [ x, z, wide * k ] ); const at = `${ Math.floor( x / SQ ) },${ Math.floor( z / SQ ) },${ kind }`; if ( ! squares.has( at ) ) squares.set( at, { kind, list: [] } ); squares.get( at ).list.push( { x, y: heightAt( x, z ) - 0.35 * k, z, k, a: r() * 6.283, tint } ); return true; };
+	const put = ( kind, x, z, k, tint, wide ) => { if ( kind === 'trunk' && land.spots.some( ( o ) => o.kind === 'great' && Math.hypot( o.x - x, o.z - z ) < 95 ) ) return false; /* (it would come out of the cap) */ if ( clear( x, z ) < 1.2 + wide * k || Math.hypot( x - T.S[ 0 ].p[ 0 ], z - T.S[ 0 ].p[ 2 ] ) < 17 || lake( x, z ) < 1.35 || ( water !== undefined && heightAt( x, z ) < water + SHORE ) ) return false; for ( const o of standing ) { const X = o[ 0 ] - x, Z = o[ 1 ] - z, R = o[ 2 ] + wide * k; if ( X * X + Z * Z < R * R ) return false; } standing.push( [ x, z, wide * k ] ); const at = `${ Math.floor( x / SQ ) },${ Math.floor( z / SQ ) },${ kind }`; if ( ! squares.has( at ) ) squares.set( at, { kind, list: [] } ); squares.get( at ).list.push( { x, y: heightAt( x, z ) - 0.35 * k, z, k, a: r() * 6.283, tint } ); return true; };
 	const many = Math.round( theme.many * Math.min( 2.6, T.L / 1300 ) ), pick = ( a ) => a[ Math.floor( r() * a.length ) ], tintOf = ( k ) => pick( theme.tints[ k ] ?? theme.leaves );
 	for ( let i = 0, c = 0; i < ( water === undefined ? 24000 : 34000 ) && c < many; i ++ ) { // (near the road, mostly)
 
 		const near = r() < 0.7; let x, z; if ( near ) { const p = T.S[ Math.floor( r() * T.N ) ], u = ( r() < 0.5 ? - 1 : 1 ) * ( p.wall + 1.8 + 34 * r() ** 1.6 ); x = p.p[ 0 ] + p.r[ 0 ] * u; z = p.p[ 2 ] + p.r[ 2 ] * u; } else { x = box.x0 - 110 + r() * ( box.x1 - box.x0 + 220 ); z = box.z0 - 110 + r() * ( box.z1 - box.z0 + 220 ); }
 		const kind = pick( theme.trees ), [ wide, a, b ] = theme.sizes[ kind ]; if ( put( kind, x, z, a + ( b - a ) * r() ** 2, tintOf( kind ), wide ) ) c ++;
+
+	}
+	// (what glows lights the ground about it)
+	if ( theme.lume ) {
+
+		const g = geo.attributes.glow.array, near = ( A, v ) => { let i = 0; while ( i < A.length - 1 && A[ i ] < v ) i ++; return i; };
+		for ( const { kind, list } of squares.values() ) { const l = theme.shines?.[ kind ]; if ( ! l ) continue; for ( const o of list ) { const R = l[ 0 ] * o.k; cc.set( l[ 2 ] ?? o.tint ); for ( let i = near( X, o.x - R ); i < X.length && X[ i ] < o.x + R; i ++ ) for ( let j = near( Z, o.z - R ); j < Z.length && Z[ j ] < o.z + R; j ++ ) { const f = l[ 1 ] * Math.max( 0, 1 - Math.hypot( X[ i ] - o.x, Z[ j ] - o.z ) / R ) ** 1.5, k = ( i * Z.length + j ) * 3; g[ k ] += cc.r * f; g[ k + 1 ] += cc.g * f; g[ k + 2 ] += cc.b * f; } } }
 
 	}
 	for ( const { kind, list } of squares.values() ) {

@@ -5,11 +5,13 @@
 //     stretch: { go: m, turn: ° (+ right), y: how high at its end, w: half as wide as the road is at its end, tip: ° it's leaned over by
 //                at its end (+ to the right; 90: a wall, 180: a ceiling), free,
 //                loop: r, over: dx     (instead: once up and over, coming down beside itself)
-//                sea, field, ice: true (all of it), open: true (no walls: fall out), air: true | { u, w } (T.airs)
+//                sea, field, ice: true (all of it), open: true (no walls: fall out), air: true | { u, w } (T.airs), tube: { r } and bouncy: true (course.js)
 //                coins, boxes, pads, ramps, holes, decks, mounds, springs, rocks, hazards, hoops, waves, sights: [ { s, … } ]  (s: from its start;
 //                sights: only to look at, sights.js) }
 const { sin, cos, PI, max, round } = Math, TURN = PI / 180, STEP = 18;
 export const LISTS = [ 'coins', 'boxes', 'pads', 'ramps', 'holes', 'decks', 'mounds', 'springs', 'rocks', 'hazards', 'hoops', 'waves', 'sights' ];
+/** what a whole stretch is */
+export const SPANS = [ 'sea', 'field', 'ice', 'open', 'air', 'tube', 'bouncy' ];
 const ease = ( k ) => k * k * ( 3 - 2 * k );
 export function lay( list, { w = 8, y = 3 } = {} ) {
 
@@ -56,14 +58,14 @@ export function lay( list, { w = 8, y = 3 } = {} ) {
 	for ( const n of LISTS ) out[ n ] = legs.flatMap( ( q ) => ( q[ n ] ?? [] ).map( ( v ) => ( { ...v, s: q.from + ( v.s < 0 ? q.go + v.s : v.s ), ...( v.len === undefined && n === 'waves' ? { len: q.go - v.s } : {} ) } ) ) );
 	const pond = legs.find( ( q ) => q.lake ); if ( pond ) out.lake = { ...pond.lake, s: pond.from + pond.lake.s };
 	// (stretch after stretch of the same is one)
-	for ( const n of [ 'sea', 'field', 'ice', 'open', 'air' ] ) { const l = out[ n ] = []; for ( const q of legs ) if ( q[ n ] ) { const p = l.at( - 1 ), v = typeof q[ n ] === 'object' ? q[ n ] : {}; if ( p && Math.abs( p.s + p.len - q.from ) < 1e-6 && ! v.w ) p.len += q.go; else l.push( { s: q.from, len: q.go, ...v } ); } }
+	for ( const n of SPANS ) { const l = out[ n ] = []; for ( const q of legs ) if ( q[ n ] ) { const p = l.at( - 1 ), v = typeof q[ n ] === 'object' ? q[ n ] : {}; if ( p && Math.abs( p.s + p.len - q.from ) < 1e-6 && ! v.w ) p.len += q.go; else l.push( { s: q.from, len: q.go, ...v } ); } }
 	return out;
 
 }
 /** everything said by s, moved by k: the road, once it's drawn smooth, is a little shorter than its stretches were */
 export function scaled( def, k ) {
 
-	const o = { ...def }; for ( const n of [ ...LISTS, 'sea', 'field', 'ice', 'open', 'air' ] ) if ( def[ n ] ) o[ n ] = def[ n ].map( ( v ) => ( { ...v, s: v.s * k, ...( [ 'sea', 'field', 'ice', 'open', 'air' ].includes( n ) ? { len: v.len * k } : {} ) } ) );
+	const o = { ...def }; for ( const n of [ ...LISTS, ...SPANS ] ) if ( def[ n ] ) o[ n ] = def[ n ].map( ( v ) => ( { ...v, s: v.s * k, ...( SPANS.includes( n ) ? { len: v.len * k } : {} ) } ) );
 	if ( def.lake ) o.lake = { ...def.lake, s: def.lake.s * k };
 	return o;
 

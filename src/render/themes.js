@@ -45,10 +45,13 @@ export const THEMES = {
 		tiles: { tileA: 0x2fa66a, tileB: 0xf3e7b0, moveA: 0xb5702c, moveB: 0xe6b56a, side: 0x6b4a2b, sideB: 0x7f5a35, rail: 0xffc53d, wall: 0xe0662e, road: 0x8d8272, roadB: 0x9a8e7b }
 	},
 	shrooms: { // (a hollow in an old wood by night: all the light there is, the moon's and the mushrooms' own)
-		sun: [ - 0.5, 0.62, - 0.3 ], sunCol: 0xbfe0ff, strength: 1.75, zenith: 0x061428, horizon: 0x17565e, golden: 0, cover: - 1, stars: 0.8, moon: 0.12, lume: 1, haze: 240, mottle: 0.5, fill: [ 0x7fb0d8, 0x3a6a70, 1.7 ], apart: true, hollow: true, river: - 2.6, water: [ 0x0a7f8c, 0x1fc4bc ], sand: 0x2b6a68,
-		ground: 0x1c4a3e, rock: 0x33415c, cap: 0x3a6a70, capAt: 70, grass: 0x23614a, blades: 0.9, land: 'hills', seed: 67,
-		trees: [ 'shroom', 'shroom', 'puffs' ], near: [ 'puffs', 'puffs', 'shroom' ], thick: 0.12, leaves: [ 0x14d8c4, 0xff4fae, 0xffa02e, 0x8f5bff ], pines: [ 0xffffff ],
-		tiles: { tileA: 0x8a48e0, tileB: 0xffe2f6, moveA: 0x22b8a6, moveB: 0xc6fff2, side: 0x4a2f8a, rail: 0xffb52e, wall: 0xe04fa8, bumper: 0x21c0e8, cap: 0xff3f8e, stem: 0xffeedd }
+		sun: [ - 0.5, 0.62, - 0.3 ], sunCol: 0xbfe0ff, strength: 1.75, zenith: 0x061428, horizon: 0x17565e, golden: 0, cover: - 1, stars: 0.8, moon: 0.12, lume: 1, haze: 260, mottle: 0.5, fill: [ 0x7fb0d8, 0x3a6a70, 1.7 ],
+		ground: 0x1c4a3e, rock: 0x33415c, cap: 0x3a6a70, capAt: 70, grass: 0x2a7355,
+		many: 430, // (shines: how far each kind lights the ground, m; how brightly; in what light, if not its own)
+		trees: [ 'shroom', 'shroom', 'shroom', 'shroom', 'puffs', 'puffs', 'puffs', 'giant', 'giant', 'trunk', 'house', 'lantern', 'snail', 'frog', 'stone' ], leaves: [ 0x14d8c4, 0xff4fae, 0xffa02e, 0x8f5bff ],
+		sizes: { shroom: [ 3, 0.7, 2.2 ], puffs: [ 1.6, 0.9, 1.8 ], giant: [ 9, 0.7, 1.5 ], trunk: [ 6, 0.8, 1.2 ], house: [ 3.8, 1, 1.4 ], lantern: [ 1, 1, 1.3 ], snail: [ 1.4, 1, 2 ], frog: [ 1, 1.1, 1.9 ], stone: [ 1.4, 0.8, 2 ] }, tints: {},
+		shines: { shroom: [ 10, 0.75 ], puffs: [ 6, 0.6 ], giant: [ 28, 0.95 ], house: [ 11, 0.8, 0xffb04a ], lantern: [ 9, 0.95, 0xffb04a ], snail: [ 5, 0.7 ] },
+		tiles: { tileA: 0x8a48e0, tileB: 0xffe2f6, moveA: 0x22b8a6, moveB: 0xc6fff2, side: 0x4a2f8a, rail: 0xffb52e, wall: 0xe04fa8, bumper: 0x21c0e8, cap: 0xff3f8e, stem: 0xffeedd, road: 0x5a5486, roadB: 0x665f96 }
 	},
 	breezy: { // (sunny green hills over checkered earth)
 		sun: [ 0.4, 0.75, - 0.4 ], sunCol: 0xfff6d8, strength: 3.1, zenith: 0x1f6fe5, horizon: 0xbfe9ff, golden: 0, cover: 0.5, haze: 460, fill: [ 0xaedcff, 0x5d7a3a, 1.4 ],

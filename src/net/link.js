@@ -35,9 +35,9 @@ export function link( session, M ) {
 
 				o.away = ! session.status.get( o.id )?.active; if ( ! o.st ) continue;
 				const p = o.st, age = Math.min( 0.3, Math.max( 0, p.n === pose?.n && clock > 0 ? clock - p.t : 0, ( now - o.at ) / 1000 ) );
-				const d = p.d + p.vd * age, wall = T.wall( d ) - 0.95, u = Math.max( - wall, Math.min( wall, p.u + p.vu * age * Math.exp( - 2 * age ) ) ), fly = p.e & 1, floor = T.floor( d, u, p.h + 1 ), h = p.g ? floor !== null && Math.abs( floor - p.h ) < 2.5 ? floor : p.h : Math.max( fly ? 0 : floor ?? - 9, Math.min( fly ? T.top( d ) : 24, p.h + p.vh * age - ( fly || p.o ? 0 : 13 * age * age ) ) );
+				const d = p.d + p.vd * age, wall = T.wall( d ) - 0.95, past = p.u + p.vu * age * Math.exp( - 2 * age ), u = T.round( d ) ? T.across( d, past ) : Math.max( - wall, Math.min( wall, past ) ), fly = p.e & 1, floor = T.floor( d, u, p.h + 1 ), h = p.g ? floor !== null && Math.abs( floor - p.h ) < 2.5 ? floor : p.h : Math.max( fly ? 0 : floor ?? - 9, Math.min( fly ? T.top( d ) : 24, p.h + p.vh * age - ( fly || p.o ? 0 : 13 * age * age ) ) );
 				const s = o.shown ??= { d, u, h, a: p.a, ed: 0, eu: 0, eh: 0, ea: 0 };
-				if ( o.fresh ) { o.fresh = false; s.ed = s.d + ( s.vd ?? 0 ) * dt - d; s.eu = s.u + ( s.vu ?? 0 ) * dt - u; /* (it's from a picture ago: moved on by that much, or it would always lag) */ s.eh = s.h - h; s.ea = Math.atan2( Math.sin( s.a - p.a ), Math.cos( s.a - p.a ) ); if ( Math.abs( s.ed ) > 12 ) s.ed = s.eu = s.eh = s.ea = 0; }
+				if ( o.fresh ) { o.fresh = false; s.ed = s.d + ( s.vd ?? 0 ) * dt - d; s.eu = T.across( d, s.u + ( s.vu ?? 0 ) * dt - u ); /* (it's from a picture ago: moved on by that much, or it would always lag) */ s.eh = s.h - h; s.ea = Math.atan2( Math.sin( s.a - p.a ), Math.cos( s.a - p.a ) ); if ( Math.abs( s.ed ) > 12 ) s.ed = s.eu = s.eh = s.ea = 0; }
 				const k = Math.exp( - 10 * dt ); s.ed *= k; s.eu *= k; s.eh *= k; s.ea *= k;
 				Object.assign( s, { d: d + s.ed, u: u + s.eu, h: h + s.eh, a: p.a + s.ea, vd: p.vd, vu: p.vu, mode: fly ? 2 : T.mode( d, u, h ) === 1 ? 1 : 0 } );
 

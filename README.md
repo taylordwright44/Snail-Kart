@@ -58,7 +58,10 @@ picked at random as the race starts.
 - **Tracks** (`game/tracks.js`) are laid out in stretches: so far, turning so much, so wide, with this and that on it (`game/lay.js`); two of
   them are made as long as they have to be to close the loop. Bends lean by themselves. Holes, bridges, hills, springs, open fields, ways
   that part (all within one wide road, so places and walls are none the wiser): `game/course.js`, drawn by `render/course-view.js`. `npm test` says whether a new one can be raced: not too tight, not through itself, no ground through the road.
-- **Big scenery** (`sights` in `game/tracks.js`, `render/sights.js`): a snake round a loop, a hollow log, a temple, a great tree. Only to look at; what can hit you is a `hazard`.
+- **A cave to drive anywhere in** (`tube` in `game/tracks.js`, `track.js`, `render/cave.js`): open ground that curls up till its edges meet overhead. `u` goes right round it, so
+  whatever compares two of them has to ask `T.across( s, du )`, which is the short way; `T.frame( s, u )` is which way is up there.
+- **Bouncy caps** (`bouncy`): no road, only mushrooms' caps side by side, some missing; each throws whoever lands on it on to the next.
+- **Big scenery** (`sights` in `game/tracks.js`, `render/sights.js`): a snake round a loop, a hollow log, a temple, a great tree, a greater mushroom. Only to look at; what can hit you is a `hazard`.
 - **Nobody's kart lags for them.** Each player's machine moves its own and sends where it is 30 times a second (`net/pack.js`); the others
   are drawn where they'd be by now, along the road and round its bends (`net/link.js`).
 - **The race is shared** (`game/race.js`): one machine runs the clock and the results, and hands it over when that player tabs out (`net/session.js`).
@@ -74,4 +77,4 @@ picked at random as the race starts.
 ## Whose it is
 
 Snailcat was made with AI by a friend, for this game's owner. The monkey is Monkey Roll's; who made it, and on what terms, isn't recorded there. The songs, by their file names: the title's is "Monkey Game" by danyvin, the garden's
-"Aurec House" (by whom isn't given); Candy Coil's is the one Monkey Roll has for its candy land; Shell Summit's is "The Maximum Value" by yoshiyuki_tatsuya; Seashell Bay's its "Dangerous Love (Eurobeat)" by ztmusic; Temple Tumble's its "Drum and Bass Jungle" by echoes_of_lumen; their terms aren't recorded here yet.
+"Aurec House" (by whom isn't given); Candy Coil's is the one Monkey Roll has for its candy land; Shell Summit's is "The Maximum Value" by yoshiyuki_tatsuya; Seashell Bay's its "Dangerous Love (Eurobeat)" by ztmusic; Temple Tumble's its "Drum and Bass Jungle" by echoes_of_lumen; Glowcap Hollow's is "Enchanted Waveform" by psychronic; their terms aren't recorded here yet.

@@ -12,15 +12,21 @@
 //       ( with { u, w }: only for who comes in within w of u; the rest stay down )
 //     hoops: [ { s, u, h } ]                      in the air, to go through for a boost
 //     field: [ { s, len } ]                       open ground, no road; and all the rest that's on it, over it or in the way: course.js
+//     tube: [ { s, len, r } ]                     a cave to drive anywhere in: open ground that curls up over CURL m till its edges meet
+//       overhead, r m round, and at the end uncurls. u goes on right round it: up a wall, over the ceiling, down the other
+//     bouncy: [ { s, len } ]                      no road but the caps of great mushrooms (course.js): each throws whoever lands on it on
 //     (a big one is laid out by stretches: lay.js)
 //   T.at( s, o )      → { x, y, z, f, r, n, kr, kv, w, wall }    f ahead, r right, n up; kr, kv: how it bends to the right, and up, 1/m
+//   T.frame( s, u )   → as at, but for whoever is over there at u: in a cave that's another way up; far: how long a metre along is there
+//   T.round( s )      how big round a cave is, where it's closed (else 0)     T.across( s, du ): from one u to another, the short way round
+//   T.lid( s )        how high anyone gets over the ground
 //   T.place( s, u, h )  → [ x, y, z ]       T.surf, T.floor, …: what's there to drive on, or in the way (course.js)
 //   T.leg( s )        → { T, from, i }: a race's laps can be on different tracks (route.js); a track alone is all one
 //   T.wall( s )       how far across anyone can go: a verge beyond the road's edge
 import { createCourse } from './course.js';
 import { scaled } from './lay.js';
 const { hypot, max, min, abs, floor, sqrt } = Math;
-export const VERGE = 3.2, EDGE = 0.8, CEIL = 24, SKY = 11, BRINK = 9, HOOP = 2.5; // m (SKY: how high over its way they can fly; HOOP: a hoop's middle to its rim): grass between the road and the wall (EDGE: where it holds you); nobody gets higher than this
+export const VERGE = 3.2, EDGE = 0.8, CEIL = 24, SKY = 11, BRINK = 9, HOOP = 2.5, CURL = 80; // m (SKY: how high over its way they can fly; HOOP: a hoop's middle to its rim): grass between the road and the wall (EDGE: where it holds you); nobody gets higher than this
 const cross = ( a, b ) => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ], dot = ( a, b ) => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ];
 const unit = ( a ) => { const l = hypot( ...a ) || 1; return [ a[ 0 ] / l, a[ 1 ] / l, a[ 2 ] / l ]; };
 
@@ -58,7 +64,7 @@ export function createTrack( def ) {
 	if ( said.raw ) def = scaled( said, L / said.raw );
 	const near = ( i ) => S[ ( i % N + N ) % N ];
 	// (where it's water it lies flat, just on it)
-	const wraps = ( s ) => ( s % L + L ) % L, seas = def.sea ?? [], airs = def.air ?? [], fields = def.field ?? [], opens = def.open ?? [], hoops = def.hoops ?? [], within = ( list, s, soft ) => { let k = 0; for ( const q of list ) k = max( k, min( 1, ( s - q.s ) / soft, ( q.s + q.len - s ) / soft ) ); return k; };
+	const wraps = ( s ) => ( s % L + L ) % L, seas = def.sea ?? [], airs = def.air ?? [], fields = def.field ?? [], opens = def.open ?? [], hoops = def.hoops ?? [], tubes = def.tube ?? [], bouncy = def.bouncy ?? [], curled = ( s ) => { for ( const q of tubes ) if ( s > q.s && s < q.s + q.len ) { const k = min( 1, ( s - q.s ) / CURL, ( q.s + q.len - s ) / CURL ); return { k: k * k * ( 3 - 2 * k ), r: q.r }; } return null; }, within = ( list, s, soft ) => { let k = 0; for ( const q of list ) k = max( k, min( 1, ( s - q.s ) / soft, ( q.s + q.len - s ) / soft ) ); return k; };
 	S.forEach( ( q, i ) => { q.wet = within( seas, i * STEP, 14 ); q.flat = max( within( seas.map( ( w ) => ( { s: w.s - 45, len: w.len + 90 } ) ), i * STEP, 35 ), within( fields, i * STEP, 20 ) ); /* (and leans no more, some way before) */ q.aloft = within( airs.filter( ( a ) => ! a.w ), i * STEP, 1 ) > 0; q.brink = within( opens, i * STEP, 1 ) > 0; q.meadow = within( fields, i * STEP, 1 ) > 0; q.p[ 1 ] += ( ( def.water ?? 0 ) - q.p[ 1 ] ) * q.wet * q.wet * ( 3 - 2 * q.wet ); } );
 	// ---- the way it goes, and leaning into its bends
 	for ( let i = 0; i < N; i ++ ) S[ i ].f = unit( [ 0, 1, 2 ].map( ( c ) => near( i + 1 ).p[ c ] - near( i - 1 ).p[ c ] ) );
@@ -72,27 +78,39 @@ export function createTrack( def ) {
 		q.r = [ 0, 1, 2 ].map( ( j ) => r[ j ] * c - up[ j ] * s ); q.n = [ 0, 1, 2 ].map( ( j ) => up[ j ] * c + r[ j ] * s ); q.w = q.p[ 3 ]; q.wall = q.w + VERGE + ( EDGE - VERGE ) * q.ride; if ( q.brink ) q.wall = q.w + BRINK;
 		// (how hard it's pulled to the road, of the usual: by its weight, or held)
 		q.pull = q.ride > 0 ? 1 : q.n[ 1 ];
+		const c1 = curled( i * STEP ); q.bend = 0; if ( c1 ) { q.bend = c1.k / c1.r; q.wall = Math.PI * c1.r; q.ride = max( q.ride, min( 1, c1.k * 4 ) ); q.pull = q.pull + ( 1 - q.pull ) * q.ride; if ( c1.k > 0.02 ) q.off = true; } if ( within( bouncy, i * STEP, 1 ) > 0 ) q.off = true;
 
 	} );
 	S.forEach( ( q, i ) => { const a = near( i - 3 ).f, b = near( i + 3 ).f, d = [ 0, 1, 2 ].map( ( c ) => ( b[ c ] - a[ c ] ) / ( 6 * STEP ) ); q.kr = dot( d, q.r ); q.kv = dot( d, q.n ); } );
 
 	const wrap = wraps, pads = def.pads ?? [], ices = def.ice ?? [];
 	const T = {
-		name: def.name, theme: def.theme, def, L, N, STEP, S, pads, hoops, wrap,
+		name: def.name, theme: def.theme, def, tubes, bouncy, L, N, STEP, S, pads, hoops, wrap,
 		at( s, o = {} ) {
 
 			const q = wrap( s ) / STEP, i = floor( q ) % N, k = q - floor( q ), a = S[ i ], b = S[ ( i + 1 ) % N ], mix = ( u, v ) => u + ( v - u ) * k, v3 = ( u, v ) => [ mix( u[ 0 ], v[ 0 ] ), mix( u[ 1 ], v[ 1 ] ), mix( u[ 2 ], v[ 2 ] ) ];
 			o.x = mix( a.p[ 0 ], b.p[ 0 ] ); o.y = mix( a.p[ 1 ], b.p[ 1 ] ); o.z = mix( a.p[ 2 ], b.p[ 2 ] );
-			o.f = unit( v3( a.f, b.f ) ); o.n = unit( v3( a.n, b.n ) ); o.r = unit( v3( a.r, b.r ) ); o.kr = mix( a.kr, b.kr ); o.kv = mix( a.kv, b.kv ); o.w = mix( a.w, b.w ); o.wall = mix( a.wall, b.wall ); o.ride = mix( a.ride, b.ride ); o.pull = mix( a.pull, b.pull );
+			o.f = unit( v3( a.f, b.f ) ); o.n = unit( v3( a.n, b.n ) ); o.r = unit( v3( a.r, b.r ) ); o.kr = mix( a.kr, b.kr ); o.kv = mix( a.kv, b.kv ); o.w = mix( a.w, b.w ); o.wall = mix( a.wall, b.wall ); o.ride = mix( a.ride, b.ride ); o.pull = mix( a.pull, b.pull ); o.bend = mix( a.bend, b.bend );
 			return o;
 
 		},
-		place( s, u, h ) { const o = T.at( s ); return [ o.x + o.r[ 0 ] * u + o.n[ 0 ] * h, o.y + o.r[ 1 ] * u + o.n[ 1 ] * h, o.z + o.r[ 2 ] * u + o.n[ 2 ] * h ]; },
+		frame( s, u, o = {} ) {
+
+			T.at( s, o ); o.far = 1 - o.kr * u; if ( ! o.bend ) return o;
+			const t = u * o.bend, c = Math.cos( t ), z = Math.sin( t ), r = o.r, n = o.n, { kr, kv } = o; o.far = 1 - kr * z / o.bend - kv * ( 1 - c ) / o.bend;
+			o.r = [ 0, 1, 2 ].map( ( i ) => r[ i ] * c + n[ i ] * z ); o.n = [ 0, 1, 2 ].map( ( i ) => n[ i ] * c - r[ i ] * z ); o.kr = kr * c + kv * z; o.kv = kv * c - kr * z; return o;
+
+		},
+		round( s ) { if ( ! tubes.length ) return 0; const c = curled( wrap( s ) ); return c && c.k > 0.9999 ? c.r : 0; },
+		across( s, du ) { const r = abs( du ) > 9 ? T.round( s ) : 0; if ( ! r ) return du; const L = 2 * Math.PI * r; return du - L * Math.round( du / L ); },
+		lid( s ) { const c = tubes.length ? curled( wrap( s ) ) : null; return c && c.k > 0 ? min( CEIL, 0.8 * c.r / c.k ) : CEIL; },
+		place( s, u, h ) { const o = T.at( s ); if ( o.bend ) { const t = u * o.bend, R = 1 / o.bend; [ u, h ] = [ ( R - h ) * Math.sin( t ), R - ( R - h ) * Math.cos( t ) ]; } return [ o.x + o.r[ 0 ] * u + o.n[ 0 ] * h, o.y + o.r[ 1 ] * u + o.n[ 1 ] * h, o.z + o.r[ 2 ] * u + o.n[ 2 ] * h ]; },
 		leg: () => one, lap: ( d ) => floor( d / L ) + 1,
 		/** how far a is ahead of b, m, whichever lap they're on; no number if they're not on the same road */
 		gap: ( a, b ) => ( ( a - b ) % L + L * 1.5 ) % L - L / 2,
 		wall: ( s ) => T.at( s ).wall,
-		pad( s, u ) { s = wrap( s ); return pads.some( ( p ) => s >= p.s && s < p.s + p.len && ( p.u === undefined || abs( u - p.u ) < ( p.w ?? 1.6 ) ) ); },
+		/** is there a pad there, or within r? */
+		pad( s, u, r = 0 ) { s = wrap( s ); return pads.some( ( p ) => s >= p.s - r && s < p.s + p.len + r && ( p.u === undefined || abs( T.across( s, u - p.u ) ) < ( p.w ?? 1.6 ) + r ) ); },
 		/** how slippery, 0 … 1 */
 		ice( s ) { s = wrap( s ); let k = 0; for ( const i of ices ) k = max( k, min( 1, ( s - i.s ) / 6, ( i.s + i.len - s ) / 6 ) ); return k; },
 		/** what it is there: 0 a road, 1 the sea, 2 the air */

@@ -10,7 +10,6 @@
 //        dip (on the sea, 0 … 1: ready to leap), coins, dizzy, star, bubble, slime, ghost (s left of each), out (s since it fell), … }
 //   what happened in this step: hit, landed, gave, linked, turned, hooped, sprung, leapt, did (flips landed), botched, hurt, popped
 //   strike( k, by ) → true if it told: spun round, coins lost
-import { CEIL } from './track.js';
 import { SEA, ROAD } from './course.js';
 import { tuned } from './tune.js';
 export { createDriver } from './driver.js';
@@ -63,13 +62,13 @@ export function stepKart( T, k, i, dt = DT ) {
 	const tap = i.drift && ! k.was; k.was = !! i.drift;
 	if ( k.out ) { // (fallen: lifted back to where there's road again)
 
-		k.out += dt; k.vh -= G * dt; k.h = min( CEIL, max( - 9, k.h + k.vh * dt ) );
+		k.out += dt; k.vh -= G * dt; k.h = min( T.lid( k.d ), max( - 9, k.h + k.vh * dt ) );
 		if ( k.out > OUT ) { k.coins -= LOST( k.coins ); putBack( T, k ); }
 		return;
 
 	}
 	if ( i.lost ) { putBack( T, k, k.d + 4 ); return; }
-	T.at( k.d, at ); k.s = T.wrap( k.d ); T.surf( k.d, k.u, k.h, sf );
+	T.frame( k.d, k.u, at ); k.s = T.wrap( k.d ); T.surf( k.d, k.u, k.h, sf );
 	// (the road gives way to water, or to nothing: it changes as it goes. Where flying's for who wants to, they come in by its gate)
 	const air = T.air( k.d ); if ( ! air ) k.wings = false; else if ( ! k.wings && ( ! air.w || ( T.into( k.d, air ) < 10 && abs( k.u - ( air.u ?? 0 ) ) < air.w ) ) ) k.wings = true;
 	const mode = k.wings ? 2 : sf.kind === SEA && k.h < ( sf.h ?? 0 ) + 6 ? 1 : 0, sea = mode === 1, fly = mode === 2; if ( mode !== k.mode ) { k.mode = mode; k.turned = true; k.dip = 0; } if ( fly ) { k.ground = false; k.air = 0; k.spin = 0; k.trick = k.tricks = 0; k.big = false; }
@@ -115,7 +114,7 @@ export function stepKart( T, k, i, dt = DT ) {
 	if ( k.ground || fly ) { const was = k.w; k.w *= exp( - ( k.slide ? SLIDE : GRIP * ( sea ? WET : fly ? FLY : 1 ) ) * ( k.knock ? 0.35 : 1 ) * ( 1 - ( 1 - ICE * k.tune.hold ) * ( sf.top ? 0 : T.ice( k.d ) ) ) * ( k.slime ? 0.25 : 1 ) * dt ); if ( k.v > 0 ) k.v = sqrt( k.v * k.v + ( was * was - k.w * k.w ) * 0.92 ); }
 
 	// ---- going
-	k.boost = max( 0, k.boost - dt ); k.padded = k.ground && ! sf.top && T.pad( k.s, k.u ) && ! k.dizzy; if ( k.padded ) give( k, 1.6 );
+	k.boost = max( 0, k.boost - dt ); k.padded = ( k.ground || ( ! fly && ! k.sunk && k.h - ( sf.h ?? 9 ) < 0.9 ) ) && ! sf.top && T.pad( k.s, k.u, HALF ) && ! k.dizzy; /* (a wheel on it will do, and so will a drift's hop over it) */ if ( k.padded ) give( k, 1.6 );
 	const top = TOP * k.pace * k.tune.speed * ( k.star ? 1.3 : k.boost ? FAST * k.tune.fast : verge ? k.tune.rough : 1 + TOW.more * k.tow ) * ( 1 + RICH( k.coins ) ) * ( k.slime ? 0.6 : 1 ), gas = fly ? 1 : i.gas;
 	if ( k.dizzy ) { if ( k.ground && k.v > k.crawl ) k.v = max( k.crawl, k.v - 15 * dt ); else if ( k.v < 0 ) k.v = min( 0, k.v + 16 * dt ); } else if ( on ) {
 
@@ -130,12 +129,14 @@ export function stepKart( T, k, i, dt = DT ) {
 
 	// ---- along the road, by its bends: the way it points is told from the road's, which turns under it
 	let along = k.v * cos( k.a ) - k.w * sin( k.a ), over = k.v * sin( k.a ) + k.w * cos( k.a );
-	const ds = along * dt / max( 0.35, 1 - at.kr * k.u ), moved = () => { k.v = along * cos( k.a ) + over * sin( k.a ); k.w = over * cos( k.a ) - along * sin( k.a ); };
+	const ds = along * dt / max( 0.35, at.far ), moved = () => { k.v = along * cos( k.a ) + over * sin( k.a ); k.w = over * cos( k.a ) - along * sin( k.a ); };
 	k.d += ds; k.u += over * dt; if ( k.dizzy ) k.a *= exp( - 2.5 * dt ); else k.a -= at.kr * ds; // (spinning, it slides on round the bend: hit is no reason to be over the edge)
-	 k.a = atan2( sin( k.a ), cos( k.a ) );
+	k.a = atan2( sin( k.a ), cos( k.a ) );
 
 	// ---- the walls: along them, slower
-	const wall = T.wall( k.d ) - HALF, b = fly ? null : T.block( k.d, k.u, k.h, bl ), at1 = abs( k.u ) > wall ? sign( k.u ) : b && abs( b.u - k.u ) < 2.5 && abs( b.u ) < wall ? - b.side : 0;
+	// (in a cave there are none: over the top, and down the other side)
+	const tube = T.round( k.d ); if ( tube && abs( k.u ) > Math.PI * tube ) k.u -= sign( k.u ) * 2 * Math.PI * tube;
+	const wall = tube ? Infinity : T.wall( k.d ) - HALF, b = fly ? null : T.block( k.d, k.u, k.h, bl ), at1 = abs( k.u ) > wall ? sign( k.u ) : b && abs( b.u - k.u ) < 2.5 && abs( b.u ) < wall ? - b.side : 0;
 	if ( at1 ) {
 
 		const side = at1; k.u = abs( k.u ) > wall ? side * wall : b.u;
@@ -153,12 +154,12 @@ export function stepKart( T, k, i, dt = DT ) {
 	// ---- what stands in the way, what throws it up, what hits it
 	const rock = T.rock( k.d, k.u, k.h ); if ( rock ) {
 
-		const x = - T.gap( k.d - k.s + rock.s, k.d ), y = k.u - rock.u, l = hypot( x, y ) || 1, nx = x / l, ny = y / l, into = along * nx + over * ny, deep = rock.r + 0.92 - l;
+		const x = - T.gap( k.d - k.s + rock.s, k.d ), y = T.across( k.d, k.u - rock.u ), l = hypot( x, y ) || 1, nx = x / l, ny = y / l, into = along * nx + over * ny, deep = rock.r + 0.92 - l;
 		k.d += nx * deep; k.u += ny * deep; if ( into < 0 ) { if ( k.star ) k.hit = 2; else { k.hit = - into; const way = sign( ny ) || 1; along += k.hit * ( 1.1 * nx + 0.5 * abs( ny ) ); over += k.hit * ( 1.1 * ny - 0.5 * nx * way ); over = max( - 13, min( 13, over ) ); /* (off it to the side, and on) */ if ( k.slide && k.hit > 9 ) { k.slide = 0; k.charge = 0; k.level = 0; } moved(); } }
 
 	}
 	const up = ! fly && k.ground && ! sf.top && T.spring( k.d, k.u, k.h ), bad = fly ? null : T.danger( k.d, k.u, k.h );
-	if ( up ) launch( k, up.up ); else if ( bad?.kind === 'geyser' ) { if ( k.vh < bad.up * 0.7 ) launch( k, bad.up ); } else if ( bad ) strike( k, bad.kind );
+	if ( up ) { launch( k, up.up ); if ( up.cap && ! k.dizzy ) k.v = max( k.v, min( k.v + 5, TOP * k.pace * k.tune.speed * 1.02 ) ); } else if ( bad?.kind === 'geyser' ) { if ( k.vh < bad.up * 0.7 ) launch( k, bad.up ); } else if ( bad ) strike( k, bad.kind );
 
 	// ---- up and down: off whatever drops away from under it faster than it falls; never higher than the ceiling
 	// (over a hole, and not hopping it: it's in, and there's no driving out the far side)
@@ -167,7 +168,7 @@ export function stepKart( T, k, i, dt = DT ) {
 	if ( fly ) { // (up and down as it's asked, level if not)
 
 		const most = T.top( k.d ), low = max( 0, next ?? 0 ), ask = max( - 1, min( 1, i.lift ?? 0 ) ); k.vh += ( ask * CLIMB - k.vh ) * min( 1, dt * 4 ); k.h += k.vh * dt;
-		if ( k.h > most ) { k.h = min( CEIL, max( most, k.h - 16 * dt ) ); k.vh = min( 0, k.vh ); } if ( k.h < low ) { if ( air.w && ask < - 0.5 && next !== null && T.into( k.d, air ) > 25 ) { k.wings = false; k.ground = true; } k.h = low; k.vh = max( 0, k.vh ); }
+		if ( k.h > most ) { k.h = min( T.lid( k.d ), max( most, k.h - 16 * dt ) ); k.vh = min( 0, k.vh ); } if ( k.h < low ) { if ( air.w && ask < - 0.5 && next !== null && T.into( k.d, air ) > 25 ) { k.wings = false; k.ground = true; } k.h = low; k.vh = max( 0, k.vh ); }
 		if ( ds > 0 && T.hooped( k.d, ds, k.u, k.h ) ) { k.hooped = true; give( k, 1.4 ); }
 
 	} else if ( k.ground ) {
@@ -180,7 +181,7 @@ export function stepKart( T, k, i, dt = DT ) {
 	if ( ! k.ground && ! fly ) {
 
 		k.air += dt; k.vh += min( lift, - 4 ) * dt; k.h += k.vh * dt; if ( next !== null && k.h - next > 1.8 ) k.big = true;
-		if ( k.h > CEIL ) { k.h = CEIL; k.vh = min( 0, k.vh ); }
+		const lid = T.lid( k.d ); if ( k.h > lid ) { k.h = lid; k.vh = min( 0, k.vh ); }
 		if ( next === null ) { if ( k.h < - 1.4 ) { Object.assign( k, { sunk: false, out: dt, v: 0, w: 0, slide: 0, charge: 0, level: 0, boost: 0, trick: 0, tricks: 0, dizzy: 0 } ); } }
 		else if ( k.h <= next ) {
 
@@ -203,7 +204,7 @@ const KNOCK = 9, SHOVE = 0.28, HARD = 1.35, BASH = 0.55, SLIP = 20 * DT; // (s: 
     the winner ( k.won: how hard ) keeps its speed and gets a short boost, the loser ( k.shoved ) is a bit slower; hard enough, coins change hands too. → how hard, or 0 */
 export function bump( T, k, o ) {
 
-	const ds = T.gap( k.d, o.d ), du = k.u - o.u;
+	const ds = T.gap( k.d, o.d ), du = T.across( k.d, k.u - o.u );
 	if ( k.out || k.ghost || abs( k.h - o.h ) > 1.4 || abs( ds ) > 2.3 || abs( du ) > 1.9 ) return 0;
 	const mk = k.tune.mass * ( k.star ? 5 : k.boost ? HARD : 1 ), mo = ( o.m ?? 1 ) * ( o.b ? HARD : 1 ), part = mo / ( mk + mo ), px = 1.9 - abs( du ), ps = 2.3 - abs( ds );
 	const away = sign( du ) || ( ds < 0 ? - 1 : 1 ), beside = px < ps * 1.4, over = speedOver( k ) * away; k.u += away * part * min( px, SLIP );
@@ -223,7 +224,7 @@ export function bump( T, k, o ) {
 export function draft( T, k, others, dt = DT ) {
 
 	let best = 0; k.slung = false; k.rest = max( 0, k.rest - dt );
-	if ( ! k.out && ! k.rest && ! k.boost && k.v > 15 ) for ( const o of others ) { const ds = T.gap( o.d, k.d ); if ( ds > TOW.from && ds < TOW.to && abs( o.u - k.u ) < TOW.wide && abs( o.h - k.h ) < 1.8 && o.vd > 12 ) best = max( best, 1 - 0.5 * ( ds - TOW.from ) / ( TOW.to - TOW.from ) ); }
+	if ( ! k.out && ! k.rest && ! k.boost && k.v > 15 ) for ( const o of others ) { const ds = T.gap( o.d, k.d ); if ( ds > TOW.from && ds < TOW.to && abs( T.across( k.d, o.u - k.u ) ) < TOW.wide && abs( o.h - k.h ) < 1.8 && o.vd > 12 ) best = max( best, 1 - 0.5 * ( ds - TOW.from ) / ( TOW.to - TOW.from ) ); }
 	k.tow += ( ( best ? 1 : 0 ) - k.tow ) * min( 1, dt * 8 ); k.draft = best ? k.draft + dt * best : max( 0, k.draft - dt * 2 );
 	if ( k.draft > TOW.full ) { k.draft = 0; give( k, TOW.gives ); k.rest = TOW.gives + TOW.rest; k.slung = true; }
 

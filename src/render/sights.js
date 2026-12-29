@@ -1,8 +1,8 @@
 // The big things to see by a track, or to go through: only to look at, never in the way (what's in the way is course.js's). A track says
 // where ( sights: [ { kind, s, u?, len? } ] in tracks.js ).
 //   totems, torches: one either side      vines: a gate of branches      head, ruin, falls: off at u      temple: straight on
-//   from s, on m further, where the road turns off      tree: in the middle of the turn that goes round it ( round: m, once about ), its crown over it all      snake: its coils round a loop      log: to drive through, from s, len
-//   mouth: the way in through a monkey's      hall: columns and beams from s, len
+//   from s, on m further, where the road turns off      tree: in the middle of the turn that goes round it ( round: m, once about ), its crown over it all; great: a mushroom there instead      snake: its coils round a loop      log: to drive through, from s, len
+//   mouth: the way in through a monkey's      hall: columns and beams from s, len      glows: mushrooms along both edges from s, len, their light on it
 //   spotsOf( T )  → [ { kind, x, z, yaw, k, r, level? } ]     what stands on the ground, and how much room it needs     no graphics made
 //   createSights( root, T, land )  → { update( camera position ) } or null
 import * as THREE from 'three/webgpu';
@@ -26,7 +26,7 @@ export function spotsOf( T ) {
 		else if ( q.kind === 'falls' ) { const [ x, , z ] = T.place( q.s, 0, 0 ); spot( 'falls', q.s, q.u, { k: 1.7 } ); const o = out.at( - 1 ); o.yaw = Math.atan2( x - o.x, z - o.z ); }
 		else if ( q.kind === 'log' ) for ( let a = 0; a <= q.len; a += 8 ) spot( 'log', q.s + a, 0, { r: LOG + 2.5 } ); // (nothing grows in it)
 		else if ( q.kind === 'temple' ) { const o = T.at( q.s ), l = Math.hypot( o.f[ 0 ], o.f[ 2 ] ), x = o.x + o.f[ 0 ] / l * q.on, z = o.z + o.f[ 2 ] / l * q.on; out.push( { kind: 'temple', x, z, yaw: Math.atan2( o.x - x, o.z - z ), k: 1.7, r: 40, level: o.y - 3 } ); }
-		else if ( q.kind === 'tree' ) { let x = 0, z = 0, n = 0; for ( let a = - q.round / 2; a < q.round / 2; a += 2 ) { const p = T.at( q.s + a ); x += p.x; z += p.z; n ++; } x /= n; z /= n; out.push( { kind: 'tree', x, z, yaw: 0, k: 1, r: 34, level: 4, top: T.at( q.s + q.round / 2 ).y } ); }
+		else if ( q.kind === 'tree' || q.kind === 'great' ) { let x = 0, z = 0, n = 0; for ( let a = - q.round / 2; a < q.round / 2; a += 2 ) { const p = T.at( q.s + a ); x += p.x; z += p.z; n ++; } x /= n; z /= n; out.push( { kind: q.kind, x, z, yaw: 0, k: 1, r: q.kind === 'great' ? 30 : 34, level: 4, top: T.at( q.s + q.round / 2 ).y } ); }
 
 	}
 	return out;
@@ -51,11 +51,11 @@ export function createSights( root, T, land ) {
 	for ( const q of land.spots ) {
 
 		const y = land.heightAt( q.x, q.z ), m = new THREE.Matrix4().compose( v.set( q.x, y - 0.4, q.z ), q0.setFromEuler( e.set( 0, q.yaw, 0 ) ), s3.setScalar( q.k ) );
-		if ( q.kind === 'log' ) continue; if ( q.kind === 'tree' ) tree( m, q.top - y ); else if ( q.kind === 'falls' ) falls( m ); else put( q.kind, m );
+		if ( q.kind === 'log' ) continue; if ( q.kind === 'tree' ) tree( m, q.top - y ); else if ( q.kind === 'great' ) great( m, q.top - y ); else if ( q.kind === 'falls' ) falls( m ); else put( q.kind, m );
 		if ( q.kind === 'temple' ) for ( const d of [ - 1, 1 ] ) torch( new THREE.Matrix4().copy( m ).multiply( M.makeTranslation( d * 4.6, 0, 20.5 ) ), 2.2 );
 
 	}
-	for ( const q of list ) ( { torches, vines, snake, log, mouth, hall } )[ q.kind ]?.( q );
+	for ( const q of list ) ( { torches, vines, snake, log, mouth, hall, glows } )[ q.kind ]?.( q );
 
 	// ---- water over a cliff
 	function falls( m ) {
@@ -78,6 +78,30 @@ export function createSights( root, T, land ) {
 		// (and hanging all about the climb, outside it, but where the road goes in or out)
 		const X = m.elements[ 12 ], Z = m.elements[ 14 ]; for ( let i = 0; i < 26; i ++ ) { const a = i * 0.2417, R = 90 + 9 * ( i % 3 ), x = Math.cos( a ) * R, z = Math.sin( a ) * R, h = top * ( 0.45 + 0.75 * ( ( i * 0.618 ) % 1 ) ) + 8; if ( land.clear( X + x, Z + z ) < 11 || land.spots.some( ( o ) => o.kind === 'temple' && Math.hypot( o.x - X - x, o.z - Z - z ) < 62 ) ) continue; bits.push( paint( BITS.lump( 2, 40 + i, 2 ).scale( 5.5, 2.2, 5.5 ).translate( x, h, z ), [ 0x2f8a34, 0x4aa53a, 0x3a9638 ][ i % 3 ] ) ); tube( [ [ x * 0.98, h, z * 0.98 ], [ x * 0.92, h + 0.4 * ( Y - h ), z * 0.92 ], [ x * 0.6, Y + 6, z * 0.6 ] ].reverse(), 2.6, bark[ i % 3 ] ); for ( const d of [ - 5, 0, 6 ] ) bits.push( ...BITS.vine( x + d, h - 1, z - d * 0.6, 9 + 7 * r(), 3, i ).map( plain ) ); }
 		add( mergeGeometries( bits ).applyMatrix4( m ), stone );
+
+	}
+	// ---- the greatest mushroom of all, that a road winds up round: its cap out over all of it, lit from under
+	function great( m, top ) {
+
+		const bits = [], R = 100, Y = top + 14, own = ( g, c, k ) => bits.push( BITS.part( g, c, k ) ), stalk = new THREE.CylinderGeometry( 13, 23, Y + 8, 30, 12, true ).translate( 0, Y / 2 - 2, 0 ), p = stalk.attributes.position;
+		for ( let i = 0; i < p.count; i ++ ) { const x = p.getX( i ), z = p.getZ( i ), k = 1 + 0.05 * Math.sin( Math.atan2( x, z ) * 9 ); p.setXYZ( i, x * k, p.getY( i ), z * k ); } stalk.computeVertexNormals(); own( stalk, 0xc9b4d6, 0 );
+		own( new THREE.SphereGeometry( R, 44, 14, 0, PI * 2, 0, PI / 2 ).scale( 1, 0.5, 1 ).translate( 0, Y, 0 ), 0x000000, 1 ); own( new THREE.ConeGeometry( R - 0.4, 9, 44, 1, true ).rotateX( PI ).translate( 0, Y + 4.4, 0 ), 0x000000, 0.55 );
+		for ( let i = 0; i < 56; i ++ ) own( new THREE.BoxGeometry( 0.9, 5, 84 ).translate( 0, Y + 0.6, 55 ).rotateY( i * PI / 28 ), 0x000000, i % 2 ? 1 : 1.7 );
+		own( new THREE.ConeGeometry( 24, 10, 30, 1, true ).translate( 0, Y - 14, 0 ), 0xf0dff2, 0 );
+		for ( const [ a, t, k ] of [ [ 0, 0.12, 13 ], ...[ 0, 1, 2, 3, 4, 5 ].map( ( i ) => [ i * 1.047, 0.68, 10 ] ), ...Array.from( { length: 11 }, ( _, i ) => [ i * 0.571 + 0.2, 1.18, 7 ] ) ] ) own( new THREE.SphereGeometry( k, 16, 8 ).scale( 1, 0.22, 1 ).rotateX( Math.atan( 0.5 * Math.tan( t ) ) ).translate( 0, Y + Math.cos( t ) * R * 0.5, Math.sin( t ) * R ).rotateY( a ), 0xfff2fb, 0 );
+		// (a stair of shelves up the stalk, that glow)
+		for ( let i = 0; i < 14; i ++ ) { const a = i * 1.35, h = 2 + i * ( Y - 14 ) / 14; own( new THREE.CylinderGeometry( 7, 5, 1.2, 18 ).translate( 0, h, 22 - 9 * h / Y ).rotateY( a ), 0x000000, 1.5 ); }
+		const c = mix( attribute( 'color', 'vec3' ), mix( color( 0xff3f9a ), color( 0xffa24a ), smoothstep( - 3, - 12, positionGeometry.y.sub( Y ) ) ), attribute( 'own', 'float' ) ), mat = toon( { rim: 0.35, side: THREE.DoubleSide, colorNode: c } ); mat.emissiveNode = mat.emissiveNode.add( c.mul( 0.42 ) );
+		const o = add( mergeGeometries( bits ), mat ); o.applyMatrix4( m ); o.userData.big = true;
+
+	}
+	// ---- mushrooms growing out along a road's edges, to light the way
+	function glows( q ) {
+
+		const bits = [], n = Math.round( q.len / 7 ), C = [ 0x18e0d0, 0xff4fb4, 0xffa02e, 0x9a62ff ];
+		for ( let i = 0; i <= n; i ++ ) for ( const d of [ - 1, 1 ] ) { const s = q.s + q.len * i / n + d, k = 0.9 + 0.8 * r(), c = C[ Math.floor( r() * 4 ) ], M2 = frame( s, d * ( T.wall( s ) + 1.3 ), - 1.6, k ), own = ( g, x ) => bits.push( paint( g, x ).applyMatrix4( M2 ) );
+			own( new THREE.CylinderGeometry( 0.2, 0.32, 3, 7 ).translate( 0, 1.2, 0 ), 0xe9d8ee ); own( new THREE.SphereGeometry( 1.15, 14, 7, 0, PI * 2, 0, PI / 2 ).scale( 1, 0.75, 1 ).translate( 0, 2.6, 0 ), c ); own( new THREE.ConeGeometry( 1.15, 0.3, 14, 1 ).rotateX( PI ).translate( 0, 2.48, 0 ), c ); own( new THREE.SphereGeometry( 0.3, 7, 5 ).scale( 1, 0.4, 1 ).translate( 0, 3.45, 0 ), 0xfff6ff ); }
+		const c = attribute( 'color', 'vec3' ), mat = toon( { rim: 0.3, colorNode: c } ); mat.emissiveNode = mat.emissiveNode.add( c.mul( 0.6 ) ); add( mergeGeometries( bits ), mat );
 
 	}
 	function torches( q ) { for ( const d of [ - 1, 1 ] ) torch( frame( q.s, d * ( T.wall( q.s ) + 0.3 ), - 0.6 ) ); }

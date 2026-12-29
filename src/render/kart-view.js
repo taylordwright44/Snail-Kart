@@ -113,7 +113,7 @@ export function createKartView( models, scene, character ) {
 		hit() { ouch.reset().setEffectiveWeight( 1 ).setEffectiveTimeScale( 1.6 ).play(); },
 		update( T, k, dt, cheer = false ) {
 
-			T.at( k.d, at ); const c = Math.cos( k.a ), s = Math.sin( k.a );
+			T.frame( k.d, k.u, at ); const c = Math.cos( k.a ), s = Math.sin( k.a );
 			Z.set( ...[ 0, 1, 2 ].map( ( i ) => at.f[ i ] * c + at.r[ i ] * s ) ); Y.fromArray( at.n ); if ( first ) up.copy( Y ); up.lerp( Y, 1 - Math.exp( - ( k.g ? 14 : 3 ) * dt ) ).normalize(); Z.addScaledVector( up, - Z.dot( up ) ).normalize(); X.crossVectors( up, Z );
 			root.quaternion.setFromRotationMatrix( M.makeBasis( X, up, Z ) ); root.position.set( ...T.place( k.d, k.u, k.h ) ); first = false;
 			// (leaning, sliding out, nose up in the air, down on its springs as it lands)

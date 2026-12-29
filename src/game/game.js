@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { createTrackView } from '../render/track-view.js';
 import { createWayView } from '../render/way-view.js';
 import { createCourseView, createItemView } from '../render/course-view.js';
+import { createCaves, createCaps, createFireflies, createSpores } from '../render/cave.js';
 import { createWorld } from '../render/world.js';
 import { createKartView } from '../render/kart-view.js';
 import { createFx } from '../render/fx.js';
@@ -41,8 +42,8 @@ export function createGame( { engine, models, input, me } ) {
 	const worldOf = ( i ) => {
 
 		let w = worlds.get( i ); if ( w ) return w;
-		const T = getTrack( i ), home = new THREE.Group(), theme = engine.theme( T.theme ), o = T.at( 0 ); scene.add( home ); createTrackView( home, T ); createWayView( home, T ); const course = createCourseView( home, T, theme ), drops = createItemView( home );
-		w = { i, T, home, course, drops, land: createWorld( home, T, theme ), fx: createFx( home, 420 ), tint: T.def.tint ?? 0xffffff, sun: new THREE.Vector3( o.x, o.y, o.z ) }; worlds.set( i, w ); return w;
+		const T = getTrack( i ), home = new THREE.Group(), theme = engine.theme( T.theme ), o = T.at( 0 ); scene.add( home ); createTrackView( home, T ); createWayView( home, T ); const caves = createCaves( home, T ), caps = createCaps( home, T ); if ( theme.lume ) { createSpores( home ); createFireflies( home, T ); } const course = createCourseView( home, T, theme ), drops = createItemView( home );
+		w = { i, T, home, course, caves, caps, drops, land: createWorld( home, T, theme ), fx: createFx( home, 420 ), tint: T.def.tint ?? 0xffffff, sun: new THREE.Vector3( o.x, o.y, o.z ) }; worlds.set( i, w ); return w;
 
 	};
 	const at = ( d ) => worldOf( R.route[ R.leg( d ).i ] ), dwell = ( v, d ) => { const w = at( d ); if ( v.at !== w ) { v.at = w; w.home.add( v.root ); } };
@@ -67,7 +68,7 @@ export function createGame( { engine, models, input, me } ) {
 	const everyone = () => { const l = [ { id: who.id, d: k.d, u: k.u, h: k.h, star: k.star, k } ]; for ( const b of bots ) l.push( { id: b.id, d: b.k.d, u: b.k.u, h: b.k.h, star: b.k.star, k: b.k } ); if ( net ) for ( const q of net.others.values() ) if ( q.shown && q.st.n === ( M.state.n & 65535 ) ) l.push( { id: q.id, d: q.shown.d, u: q.shown.u, h: q.shown.h, vd: q.shown.vd, star: q.st.e & 8, k: { out: q.st.o } } ); return l.filter( ( q ) => ! q.k.out ); };
 	let main = null, beyond = null; // (the world my eye is in; and [ this, that ] where there's a portal between them ahead)
 	/** sparks at a place on the road, in the world it's in: up is the road's */
-	const spray = ( d, u, h, how ) => at( d ).fx.burst( ...R.place( d, u, h ), { ...how, over: R.at( d, spot ).n } ), spot = {};
+	const spray = ( d, u, h, how ) => at( d ).fx.burst( ...R.place( d, u, h ), { ...how, over: R.frame( d, u, spot ).n } ), spot = {};
 	const line = () => { // (everyone to the start, all of them the same way round)
 
 		const ids = net ? [ ...net.session.members ].sort( ( a, b ) => a.order - b.order ).map( ( m ) => m.id ) : [ 'me' ], slot = net ? Math.max( 0, ids.indexOf( myId() ) ) : RIVALS.length, g = R.grid( slot );
@@ -98,7 +99,7 @@ export function createGame( { engine, models, input, me } ) {
 		if ( k.turns !== turns ) { sound.flip(); spray( k.d, k.u, k.h + 0.7, { n: 10, speed: 4, up: 0, size: 0.1, life: 0.4, g: 1, colors: [ 0xffffff, 0x9fe4ff, 0xffe27a ] } ); }
 		if ( k.did ) { sound.tricks( k.did ); sound.boost(); if ( k.did > 1 ) say( [ 'Double flip!', 'Triple flip!', 'Unreal!' ][ Math.min( 2, k.did - 2 ) ] ); spray( k.d, k.u, k.h + 0.3, { n: 16 + 8 * k.did, speed: 7, up: 3, size: 0.13, life: 0.6, colors: [ 0xffd23f, 0x4fc3ff, 0xff5fd0, 0xffffff ] } ); }
 		if ( k.botched ) { sound.botch(); jolt = Math.max( jolt, 0.6 ); }
-		if ( k.sprung ) { sound.spring( Math.min( 12, k.sprung * 0.6 ) ); spray( k.d, k.u, k.h, { n: 14, speed: 5, up: 3, life: 0.5, colors: [ 0xffffff, 0xffe27a ] } ); }
+		if ( k.sprung ) { const l = R.leg( k.d ); at( k.d ).caps?.bounce( k.d - l.from, k.u ); sound.spring( Math.min( 12, k.sprung * 0.6 ) ); spray( k.d, k.u, k.h, { n: 14, speed: 5, up: 3, life: 0.5, colors: [ 0xffffff, 0xffe27a ] } ); }
 		if ( k.leapt ) { sound.jump( true ); sound.splash(); spray( k.d, k.u, k.h, { n: 34, speed: 5, up: 7, size: 0.16, life: 0.8, g: 14, colors: [ 0xffffff, 0x9fe4ff, 0x58dcd2 ] } ); }
 		if ( k.big && ! k.ground && k.mode !== 2 && over0 !== 1 ) teach( 'flip' ); over0 = k.big && ! k.ground ? 1 : 0;
 		if ( k.hurt ) { hurt( k.hurt ); spray( k.d, k.u, k.h + 0.6, { n: 20, speed: 7, up: 4, size: 0.13, life: 0.6, colors: [ 0xffd23f, 0xffffff ] } ); }
@@ -165,7 +166,7 @@ export function createGame( { engine, models, input, me } ) {
 
 		}
 		world.t = age * pace(); const f = racing && ! paused ? acc / DT : 1, mix = ( a, b ) => a + ( b - a ) * f, turn = ( a, b ) => a + Math.atan2( Math.sin( b - a ), Math.cos( b - a ) ) * f, jump = Math.abs( k.d - prev.d ) > 3;
-		const my = jump ? poseOf( k ) : poseOf( k, mix( prev.d, k.d ), mix( prev.u, k.u ), mix( prev.h, k.h ), turn( prev.a, k.a ) ), speed = Math.hypot( my.vd, my.vu ), felt = speed / pace();
+		const my = jump ? poseOf( k ) : poseOf( k, mix( prev.d, k.d ), k.u - R.across( k.d, k.u - prev.u ) * ( 1 - f ), mix( prev.h, k.h ), turn( prev.a, k.a ) ), speed = Math.hypot( my.vd, my.vu ), felt = speed / pace();
 
 		// ---- laps, and who's where
 		if ( racing ) {
@@ -181,7 +182,7 @@ export function createGame( { engine, models, input, me } ) {
 		// ---- everyone drawn
 		const rise = rising( k ); mine.color = me.color; mine.character = me.character; mine.visible = ! k.ghost || Math.floor( now / 90 ) % 2 === 0; const from = mine.at; dwell( mine, my.d ); if ( from && from !== mine.at && ! cam.snap && racing ) crossed( from, mine.at );
 		mine.update( R, { ...my, rise }, dt, title ? Math.sin( now / 2600 ) > 0.5 : done !== null );
-		for ( const b of bots ) { const q = b.k, m = b.pd === undefined || Math.abs( q.d - b.pd ) > 3 ? poseOf( q ) : poseOf( q, mix( b.pd, q.d ), mix( b.pu, q.u ), mix( b.ph, q.h ), turn( b.pa, q.a ) ); dwell( b.view, m.d ); b.view.update( R, { ...m, rise: rising( q ) }, dt, b.done !== null ); }
+		for ( const b of bots ) { const q = b.k, m = b.pd === undefined || Math.abs( q.d - b.pd ) > 3 ? poseOf( q ) : poseOf( q, mix( b.pd, q.d ), q.u - R.across( q.d, q.u - b.pu ) * ( 1 - f ), mix( b.ph, q.h ), turn( b.pa, q.a ) ); dwell( b.view, m.d ); b.view.update( R, { ...m, rise: rising( q ) }, dt, b.done !== null ); }
 		if ( net ) {
 
 			net.frame( now, dt, M.clock(), { ...poseOf( k ), n: S.n & 65535, t: M.clock() }, R );
@@ -215,7 +216,7 @@ export function createGame( { engine, models, input, me } ) {
 		if ( revving && rev.at > 0.15 && Math.random() < dt * 30 ) for ( const x of [ - 0.3, 0.3 ] ) spray( k.d - 1.6, k.u + x, 0.55, { n: rev.at > 0.6 ? 2 : 1, speed: 1 + rev.at, up: 0.6, life: 0.35, size: 0.1 + 0.06 * rev.at, g: 0, colors: rev.at > 0.92 ? [ 0x3a3a48, 0x5a5a68 ] : rev.at > 0.6 ? [ 0xff7a1f, 0xffe27a ] : [ 0xd8dcea ] } ); sound.skid( ! racing || title || paused || ! k.ground ? 0 : k.slide || k.dizzy ? Math.min( 1, speed / 18 ) : Math.min( 0.7, Math.max( 0, Math.abs( k.w ) - 5 ) * 0.14 ), k.slide ? k.steer * k.slide : 0, k.slide ? k.level : 0, k.mode !== 0 || k.rough ); sound.wind( racing ? Math.max( 0, felt / TOP - 0.95 ) * 1.2 : 0 );
 
 		// ---- the camera: behind the way it's going, over the road
-		const pos = mine.pos, leg = R.leg( my.d ); R.at( my.d, o ); const way = my.vd > 3 ? Math.atan2( my.vu, my.vd ) * 0.65 + my.a * 0.35 : my.a, c = Math.cos( way ), s = Math.sin( way ); go.set( ...[ 0, 1, 2 ].map( ( i ) => o.f[ i ] * c + o.r[ i ] * s ) );
+		const pos = mine.pos, leg = R.leg( my.d ); R.frame( my.d, my.u, o ); const way = my.vd > 3 ? Math.atan2( my.vu, my.vd ) * 0.65 + my.a * 0.35 : my.a, c = Math.cos( way ), s = Math.sin( way ); go.set( ...[ 0, 1, 2 ].map( ( i ) => o.f[ i ] * c + o.r[ i ] * s ) );
 		if ( title || S.phase === 'lobby' || ( S.phase === 'final' || done !== null ) ) {
 
 			cam.orbit += dt * 0.35; const a = title ? 2.5 + Math.sin( now / 6000 ) * 0.4 : cam.orbit, r = title ? 5 : 6.5, h = title ? 1.6 : 2.6; if ( cam.snap ) cam.up.fromArray( o.n ); lean( dt ); side.crossVectors( cam.up, go ); eye.copy( pos ).addScaledVector( go, Math.cos( title ? a - 2 : a ) * r ).addScaledVector( side, Math.sin( title ? a - 2 : a ) * r ).addScaledVector( cam.up, h );
@@ -228,7 +229,7 @@ export function createGame( { engine, models, input, me } ) {
 			cam.on.lerp( go, 1 - Math.exp( - ( k.slide ? 5 : 7 ) * pace() * dt ) ).normalize(); lean( dt );
 			cam.back = damp( cam.back, k.boost ? 0.9 : 0, 4, dt ); const behind = inp.look && ! sweep && ! k.out && ! ( R.portal( leg.i ) && leg.from + leg.T.L - my.d < 9 ), way = behind ? - 1 : 1, far = behind ? 5 : 5.4 + cam.back + sweep * 16, high = 2.5 + sweep * 9; side.crossVectors( cam.up, cam.on );
 			eye.copy( pos ).addScaledVector( cam.on, - way * far * Math.cos( sweep * 1.6 ) ).addScaledVector( side, far * Math.sin( sweep * 1.6 ) ).addScaledVector( cam.up, high ); if ( k.out ) eye.set( ...R.place( my.d, my.u, 6 ) ).addScaledVector( cam.on, - 6 ); // (fallen: looking down after them)
-			if ( ! sweep && ! k.out ) { const q = leg.T.at( my.d - leg.from - way * far * 0.9, spot ), up = ( eye.x - q.x ) * q.n[ 0 ] + ( eye.y - q.y ) * q.n[ 1 ] + ( eye.z - q.z ) * q.n[ 2 ], across = ( eye.x - q.x ) * q.r[ 0 ] + ( eye.y - q.y ) * q.r[ 1 ] + ( eye.z - q.z ) * q.r[ 2 ], low = 1.3 + ( R.floor( my.d - way * far * 0.9, across, my.h + 1.5 ) ?? 0 ); if ( up < low ) eye.addScaledVector( v3.fromArray( q.n ), low - up ); } // (off the road behind it, however that lies)
+			if ( ! sweep && ! k.out ) { const dq = my.d - way * far * 0.9, uq = o.bend ? my.u - s * far * 0.9 * way : 0, q = leg.T.frame( dq - leg.from, uq, spot ); if ( q.bend ) [ q.x, q.y, q.z ] = leg.T.place( dq - leg.from, uq, 0 ); const up = ( eye.x - q.x ) * q.n[ 0 ] + ( eye.y - q.y ) * q.n[ 1 ] + ( eye.z - q.z ) * q.n[ 2 ], across = ( eye.x - q.x ) * q.r[ 0 ] + ( eye.y - q.y ) * q.r[ 1 ] + ( eye.z - q.z ) * q.r[ 2 ], low = 1.3 + ( R.floor( dq, uq + across, my.h + 1.5 ) ?? 0 ); if ( up < low ) eye.addScaledVector( v3.fromArray( q.n ), low - up ); } // (off the road behind it, however that lies)
 			camera.position.copy( eye ); camera.up.copy( cam.up ); camera.lookAt( v3.copy( pos ).addScaledVector( cam.on, way * 3.5 ).addScaledVector( cam.up, 1.05 ) );
 
 		}
@@ -252,7 +253,7 @@ export function createGame( { engine, models, input, me } ) {
 		/** the picture: what's through the portal, if there's one to be seen, then all the rest */
 		draw() {
 
-			const dress = ( w, p ) => { w.course.update( p, title || M.state.phase === 'lobby' ? null : W.gone( w.T ) ); w.drops.update( w.T, W.things.flatMap( ( t ) => { const l = R.leg( t.d ); return l.T === w.T ? { ...t, d: t.d - l.from } : []; } ) ); };
+			const dress = ( w, p ) => { w.caves?.update( p ); w.caps?.update( p ); w.course.update( p, title || M.state.phase === 'lobby' ? null : W.gone( w.T ) ); w.drops.update( w.T, W.things.flatMap( ( t ) => { const l = R.leg( t.d ); return l.T === w.T ? { ...t, d: t.d - l.from } : []; } ) ); };
 			const e = beyond && gate.aim( camera, beyond[ 0 ].T, beyond[ 1 ].T, beyond[ 2 ] );
 			if ( e ) { show( beyond[ 1 ] ); beyond[ 1 ].land.update( e.position ); dress( beyond[ 1 ], e.position ); gate.root.visible = false; engine.through( e, gate.rect ); gate.root.visible = true; }
 			show( main ); main.land.update( camera.position ); dress( main, camera.position ); engine.render();
