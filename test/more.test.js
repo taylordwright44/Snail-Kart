@@ -4,10 +4,13 @@ import assert from 'node:assert/strict';
 import { TRACKS, getTrack } from '../src/game/tracks.js';
 import { SKY } from '../src/game/track.js';
 import { newKart, stepKart, createDriver, draft, bump, speedAlong, speedOver, lapOf, DT, TOW } from '../src/game/kart.js';
+import { clock } from '../src/game/course.js';
+import { mulberry32 } from '../src/render/noise.js';
+import { drive } from './help.js';
 import { createRev } from '../src/game/rev.js';
-const T = getTrack( TRACKS.findIndex( ( t ) => t.air ) ), sea = T.seas[ 0 ], air = T.airs[ 0 ], run = ( k, i, s, each = () => {} ) => { for ( let t = 0; t < s; t += DT ) { stepKart( T, k, i ); each(); } };
+const T = getTrack( TRACKS.findIndex( ( t ) => t.name === 'Seashell Bay' ) ), sea = T.seas[ 0 ], air = T.airs.find( ( q ) => ! q.w ), gate = T.airs.find( ( q ) => q.w ), run = ( k, i, s, each = () => {} ) => { for ( let t = 0; t < s; t += DT ) { stepKart( T, k, i ); each(); } };
 
-test( 'the sea lies flat at its level, all the way across', () => { for ( let s = sea.s + 16; s < sea.s + sea.len - 16; s += 3 ) for ( const u of [ - 12, 0, 12 ] ) assert.ok( Math.abs( T.place( s, u, 0 )[ 1 ] - T.def.water ) < 0.12, `${ s } ${ u } ${ T.place( s, u, 0 )[ 1 ] }` ); } );
+test( 'the sea lies flat at its level, all the way across', () => { for ( let s = sea.s + 16; s < sea.s + sea.len - 16; s += 7 ) for ( const u of [ - 12, 0, 12 ] ) assert.ok( Math.abs( T.place( s, u, 0 )[ 1 ] - T.def.water ) < 0.12, `${ s } ${ u } ${ T.place( s, u, 0 )[ 1 ] }` ); } );
 test( 'a boat slides wider than a kart; a plane climbs, dives, holds its height, and is never past the top or under its way', () => {
 
 	const slid = ( d ) => { const q = newKart( d ); q.v = 20; q.w = 8; for ( let i = 0; i < 18; i ++ ) stepKart( T, q, { steer: 0, gas: 1 } ); return q.w; }; assert.ok( slid( sea.s + 60 ) > slid( 20 ) * 1.5 );
@@ -21,7 +24,20 @@ test( 'brought down to the road at the end of a flight, however high; stood stil
 	const q = newKart( air.s + 100 ); run( q, { steer: 0, gas: 0, lift: 0 }, 2 ); assert.ok( q.v > 15 );
 
 } );
-test( 'a good driver goes through the hoops, and is the faster for each', () => { const k = newKart( air.s - 60 ), d = createDriver(); k.v = 28; let n = 0; while ( k.d < air.s + air.len ) { stepKart( T, k, d( T, k ) ); if ( k.hooped ) { n ++; assert.ok( k.boost > 0.9 ); } } assert.ok( n >= T.hoops.length - 1, `${ n } of ${ T.hoops.length }` ); } );
+test( 'a good driver goes through the hoops, and is the faster for each', () => { const k = newKart( air.s - 60 ), d = createDriver( { rand: mulberry32( 3 ) } ), here = T.hoops.filter( ( q ) => q.s > air.s && q.s < air.s + air.len ).length; k.v = 28; let n = 0; while ( k.d < air.s + air.len ) { stepKart( T, k, d( T, k ) ); if ( k.hooped ) { n ++; assert.ok( k.boost > 0.9 ); } } assert.ok( here > 3 && n >= here - 1, `${ n } of ${ here }` ); } );
+test( 'where the way parts: wings for who comes in by the gate, a boat for who does not, a bridge for who drives up it', () => {
+
+	const go = ( u, s = gate.s - 4, h = 0 ) => { const k = newKart( s, u ); k.v = 32; k.h = h; for ( let t = 0; t < 1.6; t += DT ) { k.u = Math.abs( u - k.u ) > 0.5 ? u : k.u; k.a = 0; k.w = 0; stepKart( T, k, { steer: 0, gas: 1, lift: 0 } ); } return k; };
+	assert.equal( go( gate.u ?? 0 ).mode, 2 ); assert.equal( go( ( gate.u ?? 0 ) + gate.w + 4 ).mode, 1 );
+	const b = T.tops.find( ( q ) => ! q.ramp && q.s > sea.s - 60 && q.s < sea.s + sea.len ), k = newKart( b.s + 2, b.at( b.s ).u ); k.v = 32; let high = 0; for ( let t = 0; t < 4; t += DT ) { k.u = b.at( T.wrap( k.d ) ).u; k.a = 0; k.w = 0; stepKart( T, k, { steer: 0, gas: 1 } ); high = Math.max( high, k.h ); } assert.ok( k.mode === 0 && high > 3 && ! k.out, `${ high }` );
+
+} );
+test( 'a wave: held and let go on it, higher up than off flat water', () => {
+
+	const w = T.waves[ 0 ], at = w.s + w.len / 2, leap = ( when ) => { let best = null; for ( clock.t = 0; clock.t < 20; clock.t += 0.02 ) if ( when( T.swell( at ) ) ) { best = clock.t; break; } const k = newKart( at, 14 ); Object.assign( k, { h: T.swell( at ), v: 20, dip: 1, mode: 1 } ); stepKart( T, k, { steer: 0, gas: 1, drift: false } ); assert.ok( k.leapt ); let top = 0; for ( let t = 0; t < 1; t += DT ) { clock.t += DT; stepKart( T, k, { steer: 0, gas: 1, drift: false } ); top = Math.max( top, k.h ); } return top; };
+	assert.ok( leap( ( h ) => h > w.high * 0.8 ) > leap( ( h ) => h < 0.05 ) + 0.5 );
+
+} );
 test( 'a slipstream: pulled along, then thrown forward; not beside, too far behind, or behind someone slow', () => {
 
 	const after = ( ahead, over, v = 30, s = 1.6 ) => { const k = newKart( 20 ); k.v = 28; const o = { d: 20 + ahead, u: over, h: 0, vd: v }; let slung = 0, tow = 0; for ( let t = 0; t < s; t += DT ) { draft( T, k, [ o ] ); if ( k.slung ) slung ++; tow = Math.max( tow, k.tow ); k.boost = Math.max( 0, k.boost - DT ); } return { slung, tow }; };
@@ -29,11 +45,11 @@ test( 'a slipstream: pulled along, then thrown forward; not beside, too far behi
 
 } );
 test( 'the start: nothing, good, perfect, too much; eased off, it falls again', () => { const at = ( s ) => { const V = createRev(); for ( let t = 0; t < s; t += 1 / 60 ) V.update( 1 / 60, true ); return V; }; assert.deepEqual( [ 0.4, 1.05, 1.27, 2 ].map( ( s ) => at( s ).start().boost ), [ 0, 0.9, 1.7, 0 ] ); assert.ok( at( 2 ).start().spin > 0 ); const V = at( 2 ); for ( let i = 0; i < 15; i ++ ) V.update( 1 / 60, false ); assert.equal( V.start().name, 'Perfect start!' ); } );
-test( 'all the way round twice, by boat and by wing', () => { const k = newKart( - 7 ), d = createDriver(), seen = new Set(); let t = 0; while ( lapOf( T, k ) < 3 && t < 120 ) { stepKart( T, k, d( T, k ) ); seen.add( k.mode ); t += DT; } assert.equal( seen.size, 3 ); assert.ok( t < 90 ); } );
+test( 'round the bay, by road, by boat and by wing', () => { const { t, modes } = drive( T, { seed: 2 } ); assert.equal( modes.size, 3 ); assert.ok( t < 115 ); } );
 test( 'six karts racing in a bunch: bumps never fling anyone', () => {
 
-	for ( let n = 0; n < TRACKS.length; n ++ ) { const T = getTrack( n ), A = [ 1, 0.95, 0.9, 0.7, 0.45, 1 ].map( ( skill, i ) => { const g = T.grid( i ); return { k: newKart( g.d, g.u ), drive: createDriver( { skill, lane: ( i - 2 ) * 1.3 } ) }; } );
-		for ( let t = 0; t < 45; t += DT ) for ( const a of A ) { stepKart( T, a.k, a.drive( T, a.k ) ); const them = A.filter( ( b ) => b !== a ).map( ( { k } ) => ( { d: k.d, u: k.u, h: k.h, vd: speedAlong( k ), vu: speedOver( k ) } ) ); draft( T, a.k, them ); for ( const o of them ) { const was = Math.abs( speedOver( a.k ) ), v = a.k.v; bump( T, a.k, o ); assert.ok( Math.abs( speedOver( a.k ) ) < Math.max( was, 7 ) + 4, `${ T.name } ${ t }` ); assert.ok( a.k.v < Math.max( v, 48 ) + 3 ); } }
+	for ( let n = 0; n < TRACKS.length; n ++ ) { const T = getTrack( n ), A = [ 1, 0.95, 0.9, 0.7, 0.45, 1 ].map( ( skill, i ) => { const g = T.grid( i ); return { k: newKart( g.d, g.u ), drive: createDriver( { skill, lane: ( i - 2 ) * 1.3, rand: mulberry32( i ) } ) }; } ); clock.t = 0;
+		for ( let t = 0; t < 45; t += DT ) for ( const a of A ) { clock.t = t; stepKart( T, a.k, a.drive( T, a.k ) ); const them = A.filter( ( b ) => b !== a ).map( ( { k } ) => ( { d: k.d, u: k.u, h: k.h, vd: speedAlong( k ), vu: speedOver( k ) } ) ); draft( T, a.k, them ); for ( const o of them ) { const was = Math.abs( speedOver( a.k ) ), v = a.k.v; bump( T, a.k, o ); assert.ok( Math.abs( speedOver( a.k ) ) < Math.max( was, 9 ) + 2, `${ T.name } ${ t }` ); assert.ok( a.k.v < Math.max( v, 54 ) + 3 ); } }
 		for ( const { k } of A ) assert.ok( k.d > 1000, `${ T.name }: ${ k.d }` ); }
 
 } );

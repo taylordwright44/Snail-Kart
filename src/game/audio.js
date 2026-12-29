@@ -54,6 +54,18 @@ export const sound = {
 	hoop() { [ 988, 1319, 1760 ].forEach( ( f, i ) => tone( f, f, 0.18, { gain: 0.16, at: i * 0.045 } ) ); },
 	/** out of someone's slipstream, thrown forward */
 	sling() { sound.pad(); },
+	/** a coin: a step higher for each one had already */
+	coin( n = 0 ) { const f = 988 * 2 ** ( ( n % 12 ) / 24 ); tone( f, f, 0.07, { type: 'square', gain: 0.07 } ); tone( f * 1.335, f * 1.335, 0.2, { type: 'square', gain: 0.07, at: 0.06 } ); },
+	box() { [ 523, 698, 880, 1175 ].forEach( ( f, i ) => tone( f, f * 1.1, 0.09, { type: 'square', gain: 0.06, at: i * 0.035 } ) ); },
+	roll() { tone( 1100, 1100, 0.03, { type: 'square', gain: 0.03 } ); }, got() { [ 784, 1175 ].forEach( ( f, i ) => tone( f, f, 0.14, { gain: 0.18, at: i * 0.07 } ) ); },
+	lob( near = 1 ) { tone( 700, 240, 0.2, { type: 'square', gain: 0.09 * near } ); tone( 260, 90, 0.16, { type: 'sine', gain: 0.25 * near } ); },
+	/** something's coming; near: 0 … 1 */
+	warn( near ) { const f = 740 + 520 * near; tone( f, f, 0.07, { type: 'square', gain: 0.07 } ); tone( f * 1.26, f * 1.26, 0.07, { type: 'square', gain: 0.05, at: 0.075 } ); }, swap() { tone( 660, 880, 0.06, { type: 'square', gain: 0.05 } ); },
+	launch( near = 1 ) { tone( 110, 760, 0.7, { type: 'sawtooth', gain: 0.12 * near } ); sound.boom( 0.15 * near ); }, slam( h ) { sound.knock( h + 3 ); tone( 150, 48, 0.24, { type: 'sine', gain: Math.min( 0.6, 0.08 * h ) } ); tone( 1900, 700, 0.06, { type: 'square', gain: 0.05 } ); },
+	shield() { tone( 300, 900, 0.3, { type: 'sine', gain: 0.2 } ); tone( 450, 1350, 0.34, { type: 'sine', gain: 0.12, at: 0.05 } ); }, pop() { tone( 1500, 300, 0.09, { type: 'sine', gain: 0.35 } ); },
+	gold() { [ 523, 659, 784, 1047, 784, 1047, 1319 ].forEach( ( f, i ) => tone( f, f, 0.12, { type: 'square', gain: 0.07, at: i * 0.07 } ) ); },
+	ouch() { tone( 620, 90, 0.5, { type: 'sawtooth', gain: 0.14 } ); tone( 240, 60, 0.28, { type: 'sine', gain: 0.45 } ); },
+	flip() { tone( 420, 1250, 0.2, { type: 'sine', gain: 0.18 } ); }, tricks( n ) { for ( let i = 0; i <= Math.min( 4, n ); i ++ ) { const f = [ 784, 988, 1175, 1568, 1976 ][ i ]; tone( f, f, 0.16, { gain: 0.16, at: i * 0.05 } ); } }, botch() { tone( 300, 130, 0.3, { type: 'square', gain: 0.1 } ); },
 	splash() { tone( 500, 80, 0.5, { type: 'sine', gain: 0.3 } ); sound.boom( 0.1 ); },
 	rolling( speed, on ) { if ( ! roll ) return; const t = ctx.currentTime; roll.g.gain.setTargetAtTime( on ? Math.min( 0.5, speed * 0.035 ) : 0, t, 0.05 ); roll.f.frequency.setTargetAtTime( 120 + speed * 55, t, 0.08 ); },
 	/** in a fan's stream, 0 … 1 */

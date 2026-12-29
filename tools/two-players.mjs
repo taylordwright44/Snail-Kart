@@ -8,6 +8,7 @@ try {
 
 	const a = await c.window( `http://localhost:5183/?name=Ann&host=1${ way }`, 0 ); await a.until( '!!window.__sk?.session' ); const code = await a.ev( '__sk.session.code' );
 	const b = await c.window( `http://localhost:5183/?name=Bo&character=monkey&join=${ code }${ way }`, 910 ); await b.until( '!!window.__sk' ); await b.ev( `document.querySelector('.join button').click()` ); await b.until( '!!window.__sk?.session' ); await sleep( 500 );
+	await a.until( `[...__sk.G.views.values()][0]?.character==='monkey'`, 5000 ).catch( () => {} );
 	ok( await a.ev( '__sk.G.views.size' ) === 1 && await b.ev( '__sk.G.views.size' ) === 1, 'each sees the other' ); ok( await a.ev( `[...__sk.G.views.values()][0]?.character` ) === 'monkey', 'and as who they are: a monkey' );
 	await a.ev( `document.querySelector('[data-a=laps][data-v="${ gate ? 3 : 1 }"]').click()` ); await a.ev( `document.querySelector('[data-a=start]').click()` );
 	for ( const t of [ a, b ] ) await t.until( `__sk.G.M.state.phase==='race'` ); // (a start puts everyone back in their own hands)
@@ -23,6 +24,10 @@ try {
 	} else {
 
 	await sleep( 14000 ); ok( await a.ev( '__sk.G.kart.d' ) > 200, 'under way' ); await a.shot( `${ out }/two-a.png` ); await b.shot( `${ out }/two-b.png` );
+	// (near the end of the lap: Bo ahead, and Ann throws something at them)
+	for ( const [ t, back ] of [ [ a, 420 ], [ b, 395 ] ] ) await t.ev( `Object.assign(__sk.G.kart,{d:__sk.G.route.laps[0].L-${ back },u:0,a:0,v:28,h:0,bubble:0,star:0,ghost:0});__sk.G.cam.snap=true;0` ); await sleep( 500 );
+	await a.ev( `__sk.G.kart.items=[{id:'seeker',wait:0,uses:1}];window.__notes=new Set();setInterval(()=>__notes.add(__sk.G.hud.note),50);0` ); await b.ev( `window.__hit=0;setInterval(()=>{__sk.G.kart.items.length=0;__hit||=+(__sk.G.kart.dizzy>0)},10);0` ); for ( const type of [ 'keydown', 'keyup' ] ) { await a.ev( `dispatchEvent(new KeyboardEvent('${ type }',{code:'KeyE'}));0` ); await sleep( 80 ); }
+	await sleep( 2600 ); await b.shot( `${ out }/two-hit.png` ); ok( await b.ev( '__hit' ), 'a homing shell from Ann: Bo spins' ); ok( await a.ev( `__notes.has('Got Bo!')` ), 'and Ann hears of it' );
 	for ( const t of [ a, b ] ) await t.until( `__sk.G.M.state.phase==='final'`, 40000 ); await sleep( 400 ); await b.shot( `${ out }/two-final.png` );
 	}
 	const A = await a.ev( '__log' ), B = await b.ev( '__log' );

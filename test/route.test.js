@@ -3,12 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getTrack } from '../src/game/tracks.js';
 import { createRoute } from '../src/game/route.js';
-import { newKart, stepKart, createDriver, bump, lapOf, speedAlong, HALF, DT } from '../src/game/kart.js';
+import { mulberry32 } from '../src/render/noise.js';
+import { newKart, stepKart, createDriver, bump, speedAlong, HALF, DT } from '../src/game/kart.js';
 
 const A = getTrack( 0 ), B = getTrack( 1 ), R = createRoute( [ A, B, A ] );
 test( 'which lap is on which track; the portals; round and round on the last', () => {
 
-	assert.deepEqual( [ - 5, 0, A.L + 1, A.L + B.L + 1, 9999 ].map( ( d ) => R.leg( d ).T.name ), [ A, A, B, A, A ].map( ( T ) => T.name ) );
+	assert.deepEqual( [ - 5, 0, A.L + 1, A.L + B.L + 1, A.L * 2 + B.L + 99 ].map( ( d ) => R.leg( d ).T.name ), [ A, A, B, A, A ].map( ( T ) => T.name ) );
 	assert.deepEqual( [ - 5, 0, A.L - 0.01, A.L, A.L + B.L, 2 * A.L + B.L + 0.01, 3 * A.L + B.L + 1 ].map( R.lap ), [ 1, 1, 1, 2, 3, 4, 5 ] );
 	assert.deepEqual( [ - 1, 0, 1, 2 ].map( R.portal ), [ false, true, true, false ] ); assert.equal( createRoute( [ A, A ] ).portal( 0 ), false );
 	R.place( A.L + 40, 2, 1 ).forEach( ( v, i ) => assert.ok( Math.abs( v - B.place( 40, 2, 1 )[ i ] ) < 1e-6 ) ); assert.deepEqual( R.place( - 7, 0, 0 ), A.place( - 7, 0, 0 ) );
@@ -16,15 +17,13 @@ test( 'which lap is on which track; the portals; round and round on the last', (
 } );
 test( 'driven through both portals, without a jolt', () => {
 
-	const k = newKart( - 7 ), drive = createDriver(); let t = 0, was = 0;
-	while ( lapOf( R, k ) < 4 && t < 200 ) { stepKart( R, k, drive( R, k ) ); assert.ok( ! k.out && k.hit < 4, `at ${ k.d }: ${ k.hit }` ); if ( t > 3 ) assert.ok( Math.abs( speedAlong( k ) - was ) < 2, `a jolt at ${ k.d }` ); was = speedAlong( k ); t += DT; }
-	assert.ok( t < 130 );
+	for ( const at of [ A.L, A.L + B.L ] ) { const k = newKart( at - 60 ), drive = createDriver( { rand: mulberry32( 4 ) } ); k.v = 30; let was = 30; for ( let t = 0; k.d < at + 40 && t < 9; t += DT ) { stepKart( R, k, drive( R, k ) ); assert.ok( ! k.out && k.hit < 4, `at ${ k.d }: ${ k.hit }` ); assert.ok( Math.abs( speedAlong( k ) - was ) < 2, `a jolt at ${ k.d }` ); was = speedAlong( k ); } assert.ok( k.d >= at + 40 ); }
 
 } );
 test( 'side by side: across a portal, and on the same track laps apart; not in different worlds', () => {
 
 	const near = ( a, b ) => { const p = newKart( a, 0.4 ), q = { d: b, u: - 0.4, h: 0, vd: 0, vu: 0 }; return bump( R, p, q ) > 0; };
-	assert.ok( near( A.L - 0.5, A.L + 0.5 ) ); assert.ok( near( 300, A.L + B.L + 300.5 ) ); assert.ok( ! near( 300, A.L + 300 ) );
+	assert.ok( near( A.L - 0.5, A.L + 0.5 ) ); assert.ok( near( 100, A.L + B.L + 100.5 ) ); assert.ok( ! near( 100, A.L + 300 ) );
 
 } );
 test( 'held upside down: stood still it stays, a hop comes back to the road; no gas and it is not stuck', () => {

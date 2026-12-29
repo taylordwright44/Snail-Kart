@@ -21,6 +21,18 @@ W or ↑ to go, A and D or the arrows to steer, S or ↓ to brake. Hold Space (o
 pink, and letting go gives a longer boost for each. Let go and drift again at once the other way, and it's one drift: most of its charge is kept. Before the start, holding W revs: be in the green at "Go!" for a boost; in the red, the wheels spin. R puts
 you back on the road. A gamepad works too. On a phone the kart goes by itself: the left thumb steers, buttons drift and brake (before the start, Drift is Rev).
 
+High in the air (off a ramp, a hill, a spring), each tap of Space is a flip, whichever way it's steered; landed, they give a boost, the longer
+the more of them; caught half way round, a stumble. At sea, hold Space and let go to leap, higher off a wave. Coins, up to a hundred, make a
+kart faster; a knock or a fall costs some. A "?" box gives an item, and there's room for two: E or a click uses the first (with S or C held, behind you), Q
+swaps them, C looks back (a gamepad: the top button, the right stick pressed, the right stick pulled; on a phone, their pictures and the eye). Up front they're
+to guard with: bananas, slime, a bubble that takes one hit, a decoy snail that anything homing goes for instead. In the middle, shells and homing shells.
+At the back, dash shrooms, a golden shell, and the salt missile, which goes for whoever leads. What's coming at you is shown, and heard; a banana dropped behind stops a
+shell, a decoy or a bubble stops anything.
+
+Karts shove: run into someone harder than they run into you, and they're thrown aside, held up, and lose coins to you. *Tune your kart* shares fifteen points between speed,
+acceleration, power (how hard it shoves, how soon it shakes a hit off, its grip on grass and ice), boost and handling.
+Mind the holes, the edges with no wall, and whatever lives there.
+
 Some tracks go over the sea, where a kart grows floats and slides more, and through the air, where it grows wings: W climbs, S dives (a stick or
 a thumb, forward and back), and each hoop gone through is a boost. Close behind someone their slipstream pulls you along; a second or so of it throws
 you forward.
@@ -43,14 +55,19 @@ picked at random as the race starts.
   air how high is theirs to choose, up to a limit that comes down again to where the road goes on. What marks the way: `render/way-view.js`.
 - **Who drives** (`game/characters.js`): someone who stands is sat down as the model's loaded (`render/kart-view.js`).
 - **Quiet when tabbed out**: `game/audio.js`; the music only when the tab's hidden.
-- **Tracks** (`game/tracks.js`) are points the road goes through; its bends lean by themselves. Pads and ramps are put on by how far
-  along. `npm test` says whether a new one can be raced: not too tight, not through itself, no ground through the road.
+- **Tracks** (`game/tracks.js`) are laid out in stretches: so far, turning so much, so wide, with this and that on it (`game/lay.js`); two of
+  them are made as long as they have to be to close the loop. Bends lean by themselves. Holes, bridges, hills, springs, open fields, ways
+  that part (all within one wide road, so places and walls are none the wiser): `game/course.js`, drawn by `render/course-view.js`. `npm test` says whether a new one can be raced: not too tight, not through itself, no ground through the road.
 - **Nobody's kart lags for them.** Each player's machine moves its own and sends where it is 30 times a second (`net/pack.js`); the others
   are drawn where they'd be by now, along the road and round its bends (`net/link.js`).
 - **The race is shared** (`game/race.js`): one machine runs the clock and the results, and hands it over when that player tabs out (`net/session.js`).
 - **It trusts the players:** a machine says for itself when it's through the line. Fine among friends.
 - **Speed** (the host's: Slow to Turbo) makes a kart's own steps longer, so every line, jump and drift is the same, only sooner.
-- **Five drivers** race against someone playing alone (`createDriver` in `game/kart.js`).
+- **What moves goes by the race's clock** (`course.js`): waves, crabs, snowballs are where that says, the same for everyone, with nothing sent.
+- **Items** (`game/items.js`): a throw is sent once and every machine moves it by the same rules; only the machine of whoever is hit says so, and only that of whoever dropped something, that it stopped a shell.
+- **Tuning** (`game/tune.js`): what each point does. Everyone's goes along with their colour; whatever's sent that breaks the rules counts as the plain kart. `npm test` races the ready-made ones against each other.
+- **Bumps** (`bump` in `game/kart.js`): each machine moves its own kart by its part, by how heavy each is.
+- **Six drivers** race against someone playing alone (`game/driver.js`); they pick ways, coins and boxes, flip, and use items.
 - **Drawn in pieces**: the road, the plants and the grass are cut up along the track, so only what's in view is drawn.
 
 ## Whose it is

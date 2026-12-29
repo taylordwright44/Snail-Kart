@@ -68,6 +68,7 @@ export const THEMES = {
 	},
 	candy: { // (pink icing, sweets for trees)
 		sun: [ 0.42, 0.7, - 0.38 ], sunCol: 0xfff0e2, strength: 2.7, zenith: 0x9a86f0, horizon: 0xffd3e8, golden: 0.06, cover: 0.5, haze: 420, fill: [ 0xffe2f2, 0xe6b4cc, 1.5 ], apart: true,
+		sea: [ 0xffe9f3, 0xffc2dd, 0xffa6cd ], shore: 0xfff1f7,
 		ground: 0xff9fc6, rock: 0xa8674a, cap: 0xfff4f8, capAt: 42, grass: 0xffb6d5, blades: 0.45, land: 'hills', seed: 29, many: 420,
 		sizes: { lolly: [ 2.1, 0.9, 2.2 ], cane: [ 2.4, 0.9, 2 ], gumdrops: [ 2.5, 0.7, 1.7 ], floss: [ 2.4, 0.9, 1.7 ], cupcake: [ 2.6, 0.8, 1.9 ] }, tints: {},
 		trees: [ 'lolly', 'cane', 'gumdrops', 'floss', 'cupcake', 'lolly', 'floss' ], near: [ 'gumdrops', 'cane', 'lolly' ], thick: 0.12, leaves: [ 0xff5f9e, 0x5fd6c4, 0xffc845, 0xa97bff, 0x5fb4ff ], pines: [ 0xffffff ],

@@ -39,7 +39,7 @@ import { MAX_PLAYERS } from '../game/name.js';
 
 const HEARTBEAT_MS = 500;
 const CLAIM_WAIT_MS = 1500; // the election names me but the current authority is alive: it should hand over by then
-const PROTOCOL = 3; // (3: places packed)
+const PROTOCOL = 4; // (3: places packed; 4: items, tricks)
 const LOST_MS = 20000; // the host gone for me but not for others, this long: it's my connection
 export const CHAT_MAX = 200;
 // one line of plain text (shown with textContent, never as HTML), at most CHAT_MAX characters
@@ -299,6 +299,7 @@ export class Session {
 				this.emit( 'direct', from, m.d );
 				break;
 
+			case 'game': if ( known ) this.emit( 'game', from, m.d ); break; // (the game's own: what's thrown, what broke)
 			case 'chat': { // (members only: not someone still asking to join, nor one kicked)
 
 				const text = cleanChat( m.text );
@@ -614,6 +615,9 @@ export class Session {
 		this.sendAll( { t: 'look', look } );
 
 	}
+
+	/** something of the game's own, to everyone else, for sure */
+	sendGame( d ) { if ( this.admitted && ! this.ended ) this.sendAll( { t: 'game', d } ); }
 
 	// a chat message to everyone; returns what was sent ('' if nothing)
 	chat( text ) {

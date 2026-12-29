@@ -11,7 +11,7 @@ export const U = {
 	tileA: C( 0xffffff ), tileB: C( 0xffffff ), moveA: C( 0xffffff ), moveB: C( 0xffffff ), side: C( 0xffffff ), sideB: C( 0xffffff ), boost: C( 0xffffff ), boostB: C( 0xffffff ), rail: C( 0xffffff ), wall: C( 0xffffff ), bumper: C( 0xffffff ),
 	ice: C( 0xffffff ), iceB: C( 0xffffff ), pad: C( 0xffffff ), padB: C( 0xffffff ), cap: C( 0xffffff ), spot: C( 0xffffff ), stem: C( 0xffffff ), solar: C( 0xffffff ), solarB: C( 0xffffff ), rock: C( 0xffffff ), rockB: C( 0xffffff ),
 	spook: C( 0xffffff ), spookB: C( 0xffffff ), glow: C( 0xffffff ), road: C( 0x85899e ), roadB: C( 0x9397ac ),
-	plankA: C( 0xffffff ), plankB: C( 0xffffff ), grass: C( 0x557f34 )
+	plankA: C( 0xffffff ), plankB: C( 0xffffff ), grass: C( 0x557f34 ), field: C( 0x557f34 )
 };
 
 /** a colour that's only worked out where `when` holds, and nothing otherwise: what one place has costs the others nothing */
@@ -155,3 +155,10 @@ export function outlineEdge( { depthTex, normalTex, uv, px, near, far } ) {
 }
 export const ink = ( c, line ) => mix( c, c.mul( 0.28 ).add( vec3( 0.01, 0.012, 0.02 ) ), line.mul( 0.85 ) );
 export const grade = ( rgb ) => { const g = saturation( neutralToneMapping( rgb, float( 1 ) ), 1.12 ); return mix( g, g.mul( vec3( 1.08, 0.99, 0.84 ) ).add( vec3( 0.025, 0.008, 0 ) ), U.golden.mul( 0.7 ) ); };
+/** a canvas as a texture: its numbers, not the canvas itself. (Copying that made loading wait, for seconds, for all that was still being made ready) */
+export function pictureOf( canvas ) {
+
+	const { width: w, height: h } = canvas, t = new THREE.DataTexture( new Uint8Array( canvas.getContext( '2d' ).getImageData( 0, 0, w, h ).data ), w, h );
+	t.colorSpace = THREE.SRGBColorSpace; t.flipY = true; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+
+}

@@ -1,0 +1,156 @@
+// What's picked up, and what's done with it. Coins and boxes come back a while after they're taken. What someone uses goes out to all the
+// others as a short message, and every machine moves it by the same rules; whether it hits a kart is only ever said by the machine that
+// drives that kart, so nobody's hit by what they had steered clear of. No three.js.
+//
+//   const W = createItems( { rand, tell( message ), said( what, k, … ) } )
+//     W.start( R )              a new race, on these laps (route.js)
+//     W.step( dt, mine, all )   mine: the karts driven here [ { id, k, place, of } ]; all: everyone [ { id, d, u, h } ]
+//     W.use( who, all, back )   who (one of mine) uses what they have; back: thrown behind
+//     W.hear( message, late )   from another machine, late s ago
+//     W.swap( who )             the other of the two things they have comes first      W.threat( who ) → what's coming at them: { kind, m, u, ahead }, or null
+//     (what they have: k.items, up to SLOTS of them: { id, wait (s till it's known), uses }; the first is the one used)
+//     W.things: what's lying or flying about: { id, kind, by, d, u, h, … }        W.gone( T ) → { coins, boxes }: s till each is back
+import { strike, give, speedAlong, COINS, TOP } from './kart.js';
+const { abs, min, max, sign } = Math;
+export const ITEMS = {
+	dash: { name: 'Dash Shroom' }, dash3: { name: 'Triple Dash', uses: 3 }, shell: { name: 'Shell' }, seeker: { name: 'Homing Shell' }, banana: { name: 'Banana' }, slime: { name: 'Slime' }, bubble: { name: 'Bubble' }, star: { name: 'Golden Shell' }, decoy: { name: 'Decoy Snail' }, salt: { name: 'Salt Missile' }
+};
+export const COIN_BACK = 3, BOX_BACK = 1, ROLL = 1.1, SLOTS = 2; // s (soon back: or whoever's last would never have any)
+const LIVES = { shell: 7, seeker: 10, banana: 60, slime: 40, decoy: 20, salt: 60 }, REACH = { shell: 1.7, seeker: 1.7, banana: 1.5, slime: 2.6, salt: 2 }, MOST = 60, BLAST = 6, HIGH = 7; // (m: how far round it a salt missile tells; how high it comes)
+// what stops what's thrown, m to each side: a banana, or a shell thrown behind, stops a shell; a decoy stops anything, and what homes goes for it
+const STOPS = { decoy: 2.4, banana: 1.6, shell: 1.6 }, HOMES = { seeker: true, salt: true };
+// (how likely each is for the first, half way down, and for the last; in between, in between: up front what guards, in the middle what hits, at the back what's fast)
+const ODDS = { banana: [ 3.5, 1.2, 0 ], slime: [ 2.5, 1, 0 ], decoy: [ 2.6, 0.7, 0 ], bubble: [ 3, 1.2, 0.4 ], shell: [ 1.2, 2.2, 0.6 ], dash: [ 0.4, 2.2, 1.6 ], seeker: [ 0, 2.4, 1 ], dash3: [ 0, 1.2, 4 ], star: [ 0, 0.3, 2.6 ], salt: [ 0, 0.5, 1.1 ] };
+export function pick( place, of, rand = Math.random, salt = true ) { const k = of > 1 ? ( place - 1 ) / ( of - 1 ) * 2 : 1, l = Object.entries( ODDS ).filter( ( [ id ] ) => salt || id !== 'salt' ).map( ( [ id, o ] ) => { const i = min( 1, Math.floor( k ) ); return [ id, o[ i ] + ( o[ i + 1 ] - o[ i ] ) * ( k - i ) ]; } ); let r = rand() * l.reduce( ( t, q ) => t + q[ 1 ], 0 ); for ( const [ id, w ] of l ) if ( ( r -= w ) < 0 ) return id; return 'dash'; }
+
+export function createItems( { rand = Math.random, tell = () => {}, said = () => {} } = {} ) {
+
+	let R = null, things = [], taken = new Map(), n = 0, last = [], age = 0; const me = Math.floor( rand() * 1e9 ).toString( 36 );
+	const gone = ( T ) => { let g = taken.get( T ); if ( ! g ) taken.set( T, g = { coins: new Float32Array( T.coins.length ), boxes: new Float32Array( T.boxes.length ), v: 0 } ); return g; };
+	const near = ( list, s, r, f ) => { for ( let i = 0; i < list.length; i ++ ) if ( abs( list[ i ].s - s ) < r ) f( list[ i ], i ); };
+	const add = ( q, late = 0 ) => { const t = { ...q, t: 0, live: LIVES[ q.kind ] }; things.push( t ); if ( things.length > MOST ) things.shift(); for ( ; late > 0; late -= 1 / 60 ) move( t, 1 / 60, [] ); return t; };
+	/** what it's after: who it was sent for, or a decoy of theirs it comes by first */
+	const aim = ( t, all ) => things.find( ( q ) => q.kind === 'decoy' && q.by === t.at && ( ( g ) => g > - 1 && g < 70 )( R.gap( q.d, t.d ) ) ) ?? all.find( ( q ) => q.id === t.at );
+	function move( t, dt, all ) {
+
+		t.t += dt; t.live -= dt; if ( ! t.vd ) { if ( t.vh || t.h > 0 ) { t.vh -= 26 * dt; const f = R.floor( t.d, t.u, t.h ) ?? - 20; t.h = max( f, t.h + t.vh * dt ); if ( t.h <= f ) t.vh = 0; if ( t.h < - 6 ) t.live = 0; } return; }
+		// (a salt missile: high over the road to whoever led when it was sent, then down on them; round again if it's past them)
+		if ( t.kind === 'salt' ) {
+
+			const o = aim( t, all ), ds = o ? ( o.kind ? R.gap( o.d, t.d ) : o.d - t.d ) : 0, under = max( 0, R.floor( t.d, t.u, t.h ) ?? 0 ); t.near = o ? abs( ds ) : 999; t.vd = ! o ? TOP : ds > - 1 ? TOP * 2 + min( 60, ds * 0.06 ) : - TOP * 1.2;
+			t.d += t.vd * dt; if ( o ) t.u += ( o.u - t.u ) * min( 1, dt * ( t.near < 60 ? 6 : 1.5 ) ); t.h += ( ( t.near < 34 ? o.h + 0.3 : under + HIGH ) - t.h ) * min( 1, dt * ( t.near < 34 ? 7 : 3 ) );
+			const w = R.wall( t.d ) - 0.5; t.u = max( - w, min( w, t.u ) ); if ( t.near < 4 && ( t.close = ( t.close ?? 0 ) + dt ) > 0.9 ) t.live = 0; return;
+
+		}
+		// (a homing one: after whoever it was sent for, along the road, then at them)
+		if ( t.kind === 'seeker' ) { const o = aim( t, all ); if ( o ) { const ds = R.gap( o.d, t.d ); t.u += max( - 13 * dt, min( 13 * dt, ( o.u - t.u ) * ( ds < 45 ? 5 : 1 ) * dt ) ); t.near = ds; if ( ds < 25 ) t.h += ( o.h - t.h ) * min( 1, dt * 6 ); } }
+		t.d += t.vd * dt; t.u += ( t.vu ?? 0 ) * dt; const w = R.wall( t.d ) - 0.5; if ( abs( t.u ) > w ) { t.u = sign( t.u ) * w; if ( t.vu ) t.vu = - t.vu; }
+		if ( ! ( t.kind === 'seeker' && t.near < 25 ) ) { const f = R.floor( t.d, t.u, t.h ), fly = R.mode( t.d, t.u, t.h ) === 2 || t.up; if ( ! fly ) { if ( f === null && t.kind === 'shell' ) t.h -= 14 * dt; else t.h += ( ( f ?? 0 ) - t.h ) * ( ( f ?? 0 ) > t.h ? 1 : min( 1, dt * 5 ) ); } }
+		if ( t.h < - 5 || ( t.kind === 'shell' && R.rock( t.d, t.u, t.h ) ) ) t.live = 0;
+
+	}
+	const drop = ( id, by ) => {
+
+		const i = things.findIndex( ( t ) => t.id === id ); if ( i < 0 ) return; const [ t ] = things.splice( i, 1 ); said( 'broke', null, t, by );
+		// (salt goes everywhere: whoever's near it, of those driven here)
+		if ( t.kind === 'salt' && by ) for ( const q of last ) if ( q.id !== by && abs( R.gap( q.k.d, t.d ) ) < BLAST && abs( q.k.u - t.u ) < BLAST && abs( q.k.h - t.h ) < 3 && strike( q.k, 'salt' ) ) said( 'hit', q, t );
+
+	};
+	const W = {
+		get things() { return things; }, gone,
+		start( route ) { R = route; things = []; taken = new Map(); last = []; age = 0; },
+		step( dt, mine, all ) {
+
+			last = mine; age += dt;
+			for ( const g of taken.values() ) for ( const l of [ g.coins, g.boxes ] ) for ( let i = 0; i < l.length; i ++ ) if ( l[ i ] > 0 && ( l[ i ] -= dt ) <= 0 ) { l[ i ] = 0; g.v ++; }
+			for ( const t of things ) move( t, dt, all );
+			for ( let i = things.length - 1; i >= 0; i -- ) if ( things[ i ].live <= 0 ) { const [ t ] = things.splice( i, 1 ); said( 'broke', null, t ); }
+			// (what stops what's thrown: for the machine of whoever left it there to say)
+			for ( const q of [ ...things ] ) if ( STOPS[ q.kind ] && ! ( q.vd > 0 ) && mine.some( ( m ) => m.id === q.by ) ) for ( const p of [ ...things ] ) if ( p !== q && p.vd && ! ( p.kind === 'shell' && p.by === q.by ) && ( p.kind !== 'salt' || q.kind === 'decoy' ) && abs( R.gap( p.d, q.d ) ) < 1.9 && abs( p.u - q.u ) < STOPS[ q.kind ] && abs( p.h - q.h ) < 2 ) { for ( const x of [ q, p ] ) { drop( x.id, null ); tell( { k: 'gone', id: x.id, by: null } ); } said( 'blocked', mine.find( ( m ) => m.id === q.by ), p ); break; }
+			// (what anyone comes by is taken, seen from here; what's in it, only for the karts driven here)
+			for ( const o of all ) { const { T } = R.leg( o.d ), s = R.wrap( o.d ), g = gone( T ), own = mine.find( ( q ) => q.id === o.id );
+				if ( own?.k.out ) continue;
+				near( T.coins, s, 2.1, ( c, i ) => { if ( ! g.coins[ i ] && abs( c.u - o.u ) < 2 && abs( c.h - 0.8 - o.h ) < 2.2 ) { g.coins[ i ] = COIN_BACK; g.v ++; if ( own ) { own.k.coins = min( COINS, own.k.coins + 1 ); said( 'coin', own, c ); } } } );
+				near( T.boxes, s, 2.3, ( c, i ) => { if ( ! g.boxes[ i ] && abs( c.u - o.u ) < 2.3 && abs( c.h - 1 - o.h ) < 2.6 ) { g.boxes[ i ] = BOX_BACK; g.v ++; if ( own ) { if ( own.k.items.length < SLOTS ) { const id = pick( own.place, own.of, rand, age > 20 && own.place > 1 && ! things.some( ( t ) => t.kind === 'salt' ) ); own.k.items.push( { id, wait: ROLL, uses: ITEMS[ id ].uses ?? 1 } ); } said( 'box', own, c ); } } } ); }
+			for ( const q of mine ) {
+
+				const { k } = q; for ( const it of k.items ) if ( it.wait ) { it.wait = max( 0, it.wait - dt ); if ( ! it.wait ) said( 'got', q, it.id ); }
+				if ( k.out || k.ghost || k.dizzy ) continue;
+				for ( const t of [ ...things ] ) {
+
+					if ( ! REACH[ t.kind ] || ( t.by === q.id && t.t < 0.9 ) || abs( R.gap( k.d, t.d ) ) > REACH[ t.kind ] || abs( k.u - t.u ) > REACH[ t.kind ] || abs( k.h - t.h ) > 1.5 ) continue;
+					const told = t.kind === 'slime' ? ( k.star || k.bubble ? false : ( k.slime = 1.8, true ) ) : strike( k, t.kind ); if ( t.kind === 'slime' && ! told && ! k.bubble ) continue; if ( t.kind === 'slime' && k.bubble ) { k.bubble = 0; k.popped = true; }
+					drop( t.id, q.id ); tell( { k: 'gone', id: t.id, by: q.id } ); if ( told ) said( 'hit', q, t );
+
+				}
+				// (gold: whoever they touch. That's for the one who's touched to say, on their machine)
+				for ( const o of all ) if ( o.star && o.id !== q.id && abs( R.gap( k.d, o.d ) ) < 2.8 && abs( k.u - o.u ) < 2.4 && abs( k.h - o.h ) < 1.6 && strike( k, 'star' ) ) said( 'hit', q, { kind: 'star', by: o.id } );
+
+			}
+
+		},
+		use( who, all, back = false ) {
+
+			const { k } = who, it = k.items[ 0 ]; if ( ! it || it.wait || k.out || k.dizzy ) return null; const id = it.id;
+			if ( -- it.uses <= 0 ) k.items.shift();
+			if ( id === 'dash' || id === 'dash3' ) give( k, 1.35 );
+			else if ( id === 'bubble' ) k.bubble = 9; else if ( id === 'star' ) k.star = 7;
+			else {
+
+				const v = max( 0, speedAlong( k ) ), q = { id: `${ me }${ n ++ }`, kind: id, by: who.id, d: k.d, u: k.u, h: max( 0, k.h ) };
+				if ( id === 'shell' ) Object.assign( q, back ? { d: k.d - 3, vd: - 22, vu: 0 } : { d: k.d + 3, vd: max( TOP * 1.55, v + 14 ), vu: 14 * Math.sin( k.a ) }, { up: k.mode === 2 } );
+				else if ( id === 'seeker' ) { let best = null; for ( const o of all ) if ( o.id !== who.id && o.d > k.d + 1 && ( ! best || o.d < best.d ) ) best = o; Object.assign( q, { d: k.d + 3, vd: max( TOP * 1.6, v + 14 ), vu: 0, at: best?.id ?? null, up: k.mode === 2 } ); }
+				else if ( id === 'salt' ) { let best = null; for ( const o of all ) if ( o.id !== who.id && ( ! best || o.d > best.d ) ) best = o; Object.assign( q, { d: k.d + 2, h: q.h + 2, vd: TOP * 2, at: best?.id ?? null } ); }
+				else Object.assign( q, { d: k.d - 3.2, vh: 0 } );
+				add( q ); tell( { k: 'use', q } );
+
+			}
+			said( 'used', who, id ); return id;
+
+		},
+		swap( { k } ) { if ( k.items.length < 2 ) return false; k.items.push( k.items.shift() ); return true; },
+		/** the nearest thing that's coming at them */
+		threat( { id, k } ) {
+
+			let best = null; if ( ! k.out ) for ( const t of things ) {
+
+				if ( ! t.vd || t.by === id && t.kind !== 'shell' || t.t < 0.15 ) continue; const ds = t.kind === 'salt' ? k.d - t.d : R.gap( k.d, t.d ), m = abs( ds );
+				if ( t.kind === 'salt' ? t.at !== id : t.kind === 'seeker' ? t.at !== id || ds < 0 || m > 130 : ( t.vd - speedAlong( k ) ) * ds < 0 || m > 80 || abs( t.u - k.u ) > 3.5 || t.t > 6.5 ) continue;
+				if ( ! best || m < best.m ) best = { kind: t.kind, m, u: t.u - k.u, ahead: ds < 0 };
+
+			}
+			return best;
+
+		},
+		hear( m, late = 0 ) {
+
+			if ( ! R || ! m ) return;
+			if ( m.k === 'gone' && typeof m.id === 'string' ) drop( m.id, m.by );
+			else if ( m.k === 'use' && Object.hasOwn( LIVES, m.q?.kind ?? '' ) && [ [ m.q.d, 1e6 ], [ m.q.u, 60 ], [ m.q.h, 60 ] ].every( ( [ v, most ] ) => Number.isFinite( v ) && abs( v ) < most ) && typeof m.q.id === 'string' && ! things.some( ( t ) => t.id === m.q.id ) ) { const { id, kind, by, d, u, h, vd, vu, vh, at, up } = m.q, num = ( v, most ) => ( Number.isFinite( v ) ? max( - most, min( most, v ) ) : 0 ); add( { id, kind, by, d, u, h, vd: num( vd, 90 ), vu: num( vu, 30 ), vh: num( vh, 20 ), at, up: !! up }, min( 0.5, max( 0, late ) ) ); }
+
+		},
+		/** a driver of its own: what's worth being at, and when to use what it has */
+		wants: ( who ) => ( d, u ) => {
+
+			const { k } = who, { T } = R.leg( d ), s = R.wrap( d ), g = gone( T ); let c = 0;
+			near( T.coins, s, 4, ( q, i ) => { if ( ! g.coins[ i ] && k.coins < COINS && abs( q.u - u ) < 1.7 && q.h - k.h < 3 ) c -= 1.2; } );
+			near( T.boxes, s, 4, ( q, i ) => { if ( ! g.boxes[ i ] && k.items.length < SLOTS && abs( q.u - u ) < 1.6 && q.h - k.h < 3 ) c -= 7; } );
+			for ( const t of things ) if ( ! t.vd && t.kind !== 'decoy' && abs( R.gap( t.d, d ) ) < 5 && abs( t.u - u ) < REACH[ t.kind ] + 1 ) c += 9;
+			return c;
+
+		},
+		think( who, all, dt, skill = 1 ) {
+
+			const { k } = who; if ( ! k.items.length || k.items[ 0 ].wait || k.out ) { who.hold = 0.8 + 3 * rand(); return; }
+			// (something's coming: most of the time they see it, and have what they can between it and them)
+			const bad = W.threat( who ); if ( ! bad || bad.m > 40 ) who.saw = null; else { who.saw ??= rand() < 0.25 + 0.5 * skill; const i = who.saw && ! bad.ahead && ! k.bubble && ! k.star ? k.items.findIndex( ( q ) => ! q.wait && ( q.id === 'bubble' || q.id === 'decoy' || ( q.id === 'banana' && bad.kind !== 'salt' ) ) ) : - 1; if ( i >= 0 && bad.m < 28 ) { if ( i ) W.swap( who ); W.use( who, all, true ); who.saw = false; return; } }
+			if ( ( who.hold -= dt ) > 0 ) return;
+			const to = all.filter( ( o ) => o.id !== who.id ).map( ( o ) => ( { ds: R.gap( o.d, k.d ), du: o.u - k.u } ) ), id = k.items[ 0 ].id;
+			const now = id === 'shell' ? to.some( ( o ) => o.ds > 4 && o.ds < 45 && abs( o.du ) < 1 + 2 * ( 1 - skill ) ) : id === 'banana' || id === 'slime' ? to.some( ( o ) => o.ds < - 3 && o.ds > - 30 ) : id === 'seeker' ? to.some( ( o ) => o.ds > 5 ) : id === 'dash' || id === 'dash3' ? ! k.boost && k.ground : id === 'bubble' || id === 'decoy' ? k.items.length > 1 : id === 'salt' ? who.place > 1 : true;
+			if ( ( now && ! k.slide ) || rand() < dt * 0.05 ) { W.use( who, all ); who.hold = 0.8 + 2 * rand(); }
+
+		}
+	};
+	return W;
+
+}

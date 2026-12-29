@@ -8,23 +8,27 @@ import { createNoise3, fbm, ridged, mulberry32 } from './noise.js';
 import { KINDS } from './props.js';
 import { U, toon, mottled, sway } from './shade.js';
 
-const CELL = 4, SHORE = 1.5, OUT = 90, FAR = 1100, WATER = - 0.9;
+const CELL = 4, SHORE = 1.5, PIECES = 7, OUT = 90, FAR = 1100, WATER = - 0.9;
 const ease = ( a, b, v ) => { const t = Math.min( 1, Math.max( 0, ( v - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
 
 export function landOf( T ) {
 
-	const n = createNoise3( T.def.seed ?? 21 ), G = 24, cells = new Map(), key = ( i, j ) => i * 4096 + j;
+	const n = createNoise3( T.def.seed ?? 21 ), G = 36, cells = new Map(), key = ( i, j ) => i * 4096 + j;
 	T.S.forEach( ( q, i ) => { const k = key( Math.floor( q.p[ 0 ] / G ) + 500, Math.floor( q.p[ 2 ] / G ) + 500 ); if ( ! cells.has( k ) ) cells.set( k, [] ); cells.get( k ).push( i ); } );
 	const box = { x0: Infinity, x1: - Infinity, z0: Infinity, z1: - Infinity }; for ( const q of T.S ) { box.x0 = Math.min( box.x0, q.p[ 0 ] ); box.x1 = Math.max( box.x1, q.p[ 0 ] ); box.z0 = Math.min( box.z0, q.p[ 2 ] ); box.z1 = Math.max( box.z1, q.p[ 2 ] ); }
-	const near = ( x, z, low = false ) => { // (the nearest of the road's samples within 48 m)
+	const near = ( x, z, low = false ) => { // (the nearest of the road's samples within 72 m, by its wall)
 
-		const a = Math.floor( x / G ) + 500, b = Math.floor( z / G ) + 500; let best = null, d2 = 48 * 48; // (low: only where the road lies on the ground)
-		for ( let i = a - 2; i <= a + 2; i ++ ) for ( let j = b - 2; j <= b + 2; j ++ ) for ( const k of cells.get( key( i, j ) ) ?? [] ) { if ( low && T.S[ k ].off ) continue; const p = T.S[ k ].p, d = ( p[ 0 ] - x ) ** 2 + ( p[ 2 ] - z ) ** 2; if ( d < d2 ) { d2 = d; best = k; } }
-		return best === null ? null : { q: T.S[ best ], d: Math.sqrt( d2 ), i: best };
+		const a = Math.floor( x / G ) + 500, b = Math.floor( z / G ) + 500; let best = null, far = 72, d2 = 0; // (low: only where the road lies on the ground)
+		for ( let i = a - 2; i <= a + 2; i ++ ) for ( let j = b - 2; j <= b + 2; j ++ ) for ( const k of cells.get( key( i, j ) ) ?? [] ) { if ( low && T.S[ k ].off ) continue; const p = T.S[ k ].p, X = p[ 0 ] - x, Z = p[ 2 ] - z, d = Math.sqrt( X * X + Z * Z ); if ( d < 72 && d - T.S[ k ].wall < far ) { far = d - T.S[ k ].wall; d2 = d; best = k; } }
+		return best === null ? null : { q: T.S[ best ], d: d2, clear: far, i: best };
 
 	};
-	const lows = new Map(); for ( const q of T.S ) if ( q.off && ! ( q.wet && q.wet < 1 ) ) { const l = [ q.p[ 0 ], q.p[ 1 ] - Math.abs( q.r[ 1 ] ) * ( q.wall + 0.5 ) - 0.8 - ( q.ride ? 1.6 * q.ride : q.aloft ? 1.8 : 3.4 ), q.p[ 2 ], q.wet ? q.wall + 3 : 9 ], k = key( Math.floor( l[ 0 ] / G ) + 500, Math.floor( l[ 2 ] / G ) + 500 ); if ( l[ 1 ] < 30 ) ( lows.get( k ) ?? lows.set( k, [] ).get( k ) ).push( l ); }
-	const below = ( x, z ) => { const a = Math.floor( x / G ) + 500, b = Math.floor( z / G ) + 500, out = []; if ( lows.size ) for ( let i = a - 1; i <= a + 1; i ++ ) for ( let j = b - 1; j <= b + 1; j ++ ) out.push( ...( lows.get( key( i, j ) ) ?? [] ) ); return out; };
+	const lows = new Map(), low = ( x, y, z, w, slope ) => { if ( y > 30 ) return; const k = key( Math.floor( x / G ) + 500, Math.floor( z / G ) + 500 ); ( lows.get( k ) ?? lows.set( k, [] ).get( k ) ).push( [ x, y, z, w, slope ] ); };
+	// (where there's nothing to stop anyone falling, or no road for so far: a drop, deeper toward its middle. Under a pit, out of its way)
+	const drop = ( s, len, most, w ) => { for ( let a = 0; a <= len; a ++ ) { const [ x, y, z ] = T.place( s + a, 0, 0 ); low( x, y - Math.min( most, 3 + 0.8 * Math.min( a, len - a ) ), z, w + 2, 1.5 ); } };
+	for ( const q of T.opens ) drop( q.s, q.len, 14, T.wall( q.s + q.len / 2 ) ); for ( const q of T.holes ) if ( q.w > 50 ) drop( q.s, q.len, 9, T.wall( q.s ) ); else for ( let a = 0; a <= q.len; a ++ ) { const [ x, y, z ] = T.place( q.s + a, q.u, 0 ); low( x, y - 3.4, z, q.w + 6, 1.5 ); }
+	for ( const q of T.S ) if ( q.off && ! q.brink && ! ( q.wet && q.wet < 1 ) ) low( ...[ q.p[ 0 ], q.p[ 1 ] - Math.abs( q.r[ 1 ] ) * ( q.wall + 0.5 ) - 0.8 - ( q.ride ? 1.6 * q.ride : q.aloft ? 1.8 : 3.4 ), q.p[ 2 ], q.wet ? q.wall + 3 : 9 ], 0.45 );
+	const below = ( x, z ) => { const a = Math.floor( x / G ) + 500, b = Math.floor( z / G ) + 500, out = []; if ( lows.size ) for ( let i = a - 2; i <= a + 2; i ++ ) for ( let j = b - 2; j <= b + 2; j ++ ) out.push( ...( lows.get( key( i, j ) ) ?? [] ) ); return out; };
 	const L = T.def.lake, c = L && T.at( L.s ), lake = L ? ( x, z ) => { const X = x - c.x, Z = z - c.z, along = X * c.f[ 0 ] + Z * c.f[ 2 ], over = X * c.r[ 0 ] + Z * c.r[ 2 ]; return Math.hypot( along / ( L.rz + Math.max( 0, Math.abs( over ) - 14 ) * 0.7 ), over / L.rx ); } : () => 9;
 	const water = T.def.water; // (a sea's level, or none)
 	const heightAt = ( x, z ) => {
@@ -32,7 +36,7 @@ export function landOf( T ) {
 		const out = Math.hypot( Math.max( box.x0 - x, 0, x - box.x1 ), Math.max( box.z0 - z, 0, z - box.z1 ) );
 		let y = 2.5 + 2.4 * n( x * 0.022, 1, z * 0.022 ) + 6 * ( fbm( n, x * 0.008, 5, z * 0.008, { octaves: 3 } ) + 0.2 ) + ease( 35, 260, out ) * ( 38 + 34 * fbm( n, x * 0.006, 2, z * 0.006, { octaves: 3 } ) ) + ease( 260, 900, out ) * 230 * ridged( n, x * 0.0032, 7, z * 0.0032, { octaves: 4 } ) ** 2;
 		// (a sea: only islands stand out of it, and hills far off about it)
-		if ( water !== undefined ) y = water - 6 + 2 * n( x * 0.03, 1, z * 0.03 ) + 60 * Math.max( 0, fbm( n, x * 0.009, 5, z * 0.009, { octaves: 3 } ) - 0.16 ) + ease( 150, 520, out ) * 190 * Math.max( 0, ridged( n, x * 0.0036, 7, z * 0.0036, { octaves: 4 } ) - 0.32 );
+		if ( water !== undefined && T.def.land !== 'hills' ) y = water - 6 + 2 * n( x * 0.03, 1, z * 0.03 ) + 60 * Math.max( 0, fbm( n, x * 0.009, 5, z * 0.009, { octaves: 3 } ) - 0.16 ) + ease( 150, 520, out ) * 190 * Math.max( 0, ridged( n, x * 0.0036, 7, z * 0.0036, { octaves: 4 } ) - 0.32 );
 		const r = near( x, z, true );
 		if ( r ) { // (up, or down, to the road; just under it. Leaning with it as far as the wall)
 
@@ -40,27 +44,30 @@ export function landOf( T ) {
 			y = road + ( y - road ) * ease( q.w + 6, q.w + 30, d );
 
 		}
-		for ( const [ X, Y, Z, W ] of below( x, z ) ) y = Math.min( y, Y + Math.max( 0, Math.hypot( X - x, Z - z ) - W ) * 0.45 ); // (and never up through where it's off it)
+		for ( const [ X, Y, Z, W, k ] of below( x, z ) ) y = Math.min( y, Y + Math.max( 0, Math.sqrt( ( X - x ) * ( X - x ) + ( Z - z ) * ( Z - z ) ) - W ) * k ); // (and never up through where it's off it)
 		const w = lake( x, z ); if ( w < 1.6 ) y += ( - 4 - y ) * ease( 1.25, 0.95, w );
 		return y;
 
 	};
-	return { heightAt, water, away: ( x, z ) => near( x, z )?.d ?? 48, lake, box, n };
+	return { heightAt, water, away: ( x, z ) => near( x, z )?.d ?? 72, clear: ( x, z ) => near( x, z )?.clear ?? 60, lake, box, n };
 
 }
 
 export function createWorld( scene, T, theme ) {
 
-	const root = new THREE.Group(), land = landOf( T ), { heightAt, away, lake, box, n, water } = land; scene.add( root );
+	const root = new THREE.Group(), land = landOf( T ), { heightAt, clear, lake, box, n, water } = land; scene.add( root );
 	// ---- the ground: even cells about the track, wider and wider beyond
 	const axis = ( a, b ) => { const v = []; for ( let x = a - OUT; x <= b + OUT; x += CELL ) v.push( x ); let s = CELL; while ( v.at( - 1 ) < b + FAR ) { s *= 1.22; v.push( v.at( - 1 ) + s ); v.unshift( v[ 0 ] - s ); } return v; };
 	const X = axis( box.x0, box.x1 ), Z = axis( box.z0, box.z1 ), pos = new Float32Array( X.length * Z.length * 3 ), col = new Float32Array( pos.length ), idx = [];
 	X.forEach( ( x, i ) => Z.forEach( ( z, j ) => { const k = ( i * Z.length + j ) * 3; pos[ k ] = x; pos[ k + 1 ] = heightAt( x, z ); pos[ k + 2 ] = z; if ( i && j ) { const a = k / 3; idx.push( a - Z.length - 1, a - Z.length, a - 1, a - 1, a - Z.length, a ); } } ) );
 	const geo = new THREE.BufferGeometry(); geo.setAttribute( 'position', new THREE.BufferAttribute( pos, 3 ) ); geo.setIndex( idx ); geo.computeVertexNormals();
-	const nr = geo.attributes.normal, cc = new THREE.Color(), ground = new THREE.Color( theme.ground ), rock = new THREE.Color( theme.rock ), sand = new THREE.Color( 0xf2d98a ), cap = new THREE.Color( theme.cap );
+	const nr = geo.attributes.normal, cc = new THREE.Color(), ground = new THREE.Color( theme.ground ), rock = new THREE.Color( theme.rock ), sand = new THREE.Color( theme.shore ?? 0xf2d98a ), sea3 = ( theme.sea ?? [ 0x58dcd2, 0x22b4dc, 0x1787cf ] ).map( ( c ) => color( c ) ), cap = new THREE.Color( theme.cap );
 	for ( let i = 0; i < nr.count; i ++ ) { const y = pos[ i * 3 + 1 ], x = pos[ i * 3 ], z = pos[ i * 3 + 2 ], steep = ease( 0.84, 0.66, nr.getY( i ) ); cc.copy( ground ).lerp( rock, steep ).lerp( cap, ease( theme.capAt - 10, theme.capAt + 14, y + 14 * n( x * 0.03, 9, z * 0.03 ) ) * ( 1 - steep * 0.7 ) ); if ( water !== undefined ) cc.lerp( sand, ease( water + 3.4, water + 2.2, y + 0.5 * n( x * 0.08, 3, z * 0.08 ) ) ); if ( lake( x, z ) < 1.6 ) cc.lerp( sand, ease( WATER + 1.4, WATER + 0.7, y ) ); cc.toArray( col, i * 3 ); }
 	geo.setAttribute( 'color', new THREE.BufferAttribute( col, 3 ) );
-	const earth = new THREE.Mesh( geo, toon( { rim: 0.1 } ) ); earth.material.colorNode = mottled( attribute( 'color', 'vec3' ) ); earth.receiveShadow = true; earth.frustumCulled = false; root.add( earth );
+	// (in pieces, all of the same points: what's out of view isn't drawn)
+	const pieces = ( g, I, mat ) => { const P = g.attributes.position.array, W = Math.ceil( X.length / PIECES ), D = Math.ceil( Z.length / PIECES ), parts = new Map(); for ( let t = 0; t < I.length; t += 3 ) { const k = Math.floor( Math.floor( I[ t ] / Z.length ) / W ) * PIECES + Math.floor( I[ t ] % Z.length / D ); if ( ! parts.has( k ) ) parts.set( k, [] ); parts.get( k ).push( I[ t ], I[ t + 1 ], I[ t + 2 ] ); }
+		for ( const l of parts.values() ) { const q = new THREE.BufferGeometry(), b = new THREE.Box3(), v = new THREE.Vector3(); for ( const [ n, a ] of Object.entries( g.attributes ) ) q.setAttribute( n, a ); q.setIndex( l ); for ( const i of l ) b.expandByPoint( v.fromArray( P, i * 3 ) ); q.boundingBox = b; q.boundingSphere = b.getBoundingSphere( new THREE.Sphere() ); const m = new THREE.Mesh( q, mat ); m.receiveShadow = true; root.add( m ); } };
+	const earthy = toon( { rim: 0.1 } ); earthy.colorNode = mottled( attribute( 'color', 'vec3' ) ); pieces( geo, idx, earthy );
 	// ---- the lake
 	if ( T.def.lake ) { const o = T.at( T.def.lake.s ), wave = mx_noise_float( vec3( positionWorld.xz.mul( 0.12 ), U.time.mul( 0.45 ) ) ).add( mx_noise_float( vec3( positionWorld.xz.mul( 0.4 ), U.time.mul( 0.8 ) ) ).mul( 0.4 ) ), wet = new THREE.Mesh( new THREE.PlaneGeometry( 140, 140 ).rotateX( - Math.PI / 2 ), toon( { rim: 0, colorNode: mix( mix( color( 0x1687c9 ), color( 0x35b6e6 ), smoothstep( - 0.1, - 0.04, wave ) ), color( 0xe2f8ff ), smoothstep( 0.4, 0.44, wave ) ) } ) ); wet.position.set( o.x, WATER, o.z ); root.add( wet ); }
 
@@ -70,19 +77,19 @@ export function createWorld( scene, T, theme ) {
 		const g = new THREE.BufferGeometry(), p = pos.slice(), deep = new Float32Array( nr.count ), I = []; for ( let i = 0; i < nr.count; i ++ ) { deep[ i ] = water - pos[ i * 3 + 1 ]; p[ i * 3 + 1 ] = water; } for ( let t = 0; t < idx.length; t += 3 ) if ( Math.max( deep[ idx[ t ] ], deep[ idx[ t + 1 ] ], deep[ idx[ t + 2 ] ] ) > - 0.3 ) I.push( idx[ t ], idx[ t + 1 ], idx[ t + 2 ] );
 		g.setAttribute( 'position', new THREE.BufferAttribute( p, 3 ) ); g.setAttribute( 'normal', new THREE.BufferAttribute( new Float32Array( p.length ).map( ( _, i ) => + ( i % 3 === 1 ) ), 3 ) ); g.setAttribute( 'deep', new THREE.BufferAttribute( deep, 1 ) ); g.setIndex( I );
 		const d = attribute( 'deep', 'float' ), P = positionWorld.xz, wave = mx_noise_float( vec3( P.mul( 0.09 ), U.time.mul( 0.4 ) ) ).add( mx_noise_float( vec3( P.mul( vec2( 0.34, 0.26 ) ), U.time.mul( 0.7 ) ) ).mul( 0.45 ) ), lap = wave.mul( 0.35 ).add( sin( U.time.mul( 1.1 ).add( mx_noise_float( vec3( P.mul( 0.05 ), 4 ) ).mul( 5 ) ) ).mul( 0.16 ) );
-		const blue = mix( mix( color( 0x58dcd2 ), color( 0x22b4dc ), smoothstep( 1.1, 1.3, d.add( wave.mul( 0.6 ) ) ) ), color( 0x1787cf ), smoothstep( 3.6, 4, d.add( wave ) ) ), lit = mix( blue, blue.mul( 1.18 ).add( 0.03 ), smoothstep( 0.06, 0.1, wave ) );
-		const sea = new THREE.Mesh( g, toon( { rim: 0, colorNode: mix( mix( lit, color( 0xe9fbff ), smoothstep( 0.46, 0.5, wave ) ), color( 0xffffff ), smoothstep( 0.55, 0.45, d.add( lap ) ) ) } ) ); sea.receiveShadow = true; sea.frustumCulled = false; root.add( sea );
+		const blue = mix( mix( sea3[ 0 ], sea3[ 1 ], smoothstep( 1.1, 1.3, d.add( wave.mul( 0.6 ) ) ) ), sea3[ 2 ], smoothstep( 3.6, 4, d.add( wave ) ) ), lit = mix( blue, blue.mul( 1.18 ).add( 0.03 ), smoothstep( 0.06, 0.1, wave ) );
+		pieces( g, I, toon( { rim: 0, colorNode: mix( mix( lit, color( 0xe9fbff ), smoothstep( 0.46, 0.5, wave ) ), color( 0xffffff ), smoothstep( 0.55, 0.45, d.add( lap ) ) ) } ) );
 
 	}
 
 	// ---- what stands about: in squares, one mesh a kind in each, so only what's in view is drawn
 	const own = attribute( 'own', 'float' ), treeMat = toon( { rim: 0.25, colorNode: mix( attribute( 'color', 'vec3' ), attribute( 'tint', 'vec3' ), own ) } ), r = mulberry32( T.def.seed ?? 21 ), SQ = 110, squares = new Map();
 	const geos = {}, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s3 = new THREE.Vector3(), standing = [];
-	const put = ( kind, x, z, k, tint, wide ) => { if ( away( x, z ) < 11.4 + wide * k || Math.hypot( x - T.S[ 0 ].p[ 0 ], z - T.S[ 0 ].p[ 2 ] ) < 17 || lake( x, z ) < 1.35 || ( water !== undefined && heightAt( x, z ) < water + SHORE ) ) return false; for ( const o of standing ) if ( Math.hypot( o[ 0 ] - x, o[ 1 ] - z ) < o[ 2 ] + wide * k ) return false; standing.push( [ x, z, wide * k ] ); const at = `${ Math.floor( x / SQ ) },${ Math.floor( z / SQ ) },${ kind }`; if ( ! squares.has( at ) ) squares.set( at, { kind, list: [] } ); squares.get( at ).list.push( { x, y: heightAt( x, z ) - 0.35 * k, z, k, a: r() * 6.283, tint } ); return true; };
-	const pick = ( a ) => a[ Math.floor( r() * a.length ) ], tintOf = ( k ) => pick( theme.tints[ k ] ?? theme.leaves );
-	for ( let i = 0, c = 0; i < ( water === undefined ? 9000 : 16000 ) && c < theme.many; i ++ ) { // (near the road, mostly)
+	const put = ( kind, x, z, k, tint, wide ) => { if ( clear( x, z ) < 1.2 + wide * k || Math.hypot( x - T.S[ 0 ].p[ 0 ], z - T.S[ 0 ].p[ 2 ] ) < 17 || lake( x, z ) < 1.35 || ( water !== undefined && heightAt( x, z ) < water + SHORE ) ) return false; for ( const o of standing ) { const X = o[ 0 ] - x, Z = o[ 1 ] - z, R = o[ 2 ] + wide * k; if ( X * X + Z * Z < R * R ) return false; } standing.push( [ x, z, wide * k ] ); const at = `${ Math.floor( x / SQ ) },${ Math.floor( z / SQ ) },${ kind }`; if ( ! squares.has( at ) ) squares.set( at, { kind, list: [] } ); squares.get( at ).list.push( { x, y: heightAt( x, z ) - 0.35 * k, z, k, a: r() * 6.283, tint } ); return true; };
+	const many = Math.round( theme.many * Math.min( 2.6, T.L / 1300 ) ), pick = ( a ) => a[ Math.floor( r() * a.length ) ], tintOf = ( k ) => pick( theme.tints[ k ] ?? theme.leaves );
+	for ( let i = 0, c = 0; i < ( water === undefined ? 24000 : 34000 ) && c < many; i ++ ) { // (near the road, mostly)
 
-		const near = r() < 0.7; let x, z; if ( near ) { const p = T.S[ Math.floor( r() * T.N ) ], u = ( r() < 0.5 ? - 1 : 1 ) * ( 12 + 34 * r() ** 1.6 ); x = p.p[ 0 ] + p.r[ 0 ] * u; z = p.p[ 2 ] + p.r[ 2 ] * u; } else { x = box.x0 - 110 + r() * ( box.x1 - box.x0 + 220 ); z = box.z0 - 110 + r() * ( box.z1 - box.z0 + 220 ); }
+		const near = r() < 0.7; let x, z; if ( near ) { const p = T.S[ Math.floor( r() * T.N ) ], u = ( r() < 0.5 ? - 1 : 1 ) * ( p.wall + 1.8 + 34 * r() ** 1.6 ); x = p.p[ 0 ] + p.r[ 0 ] * u; z = p.p[ 2 ] + p.r[ 2 ] * u; } else { x = box.x0 - 110 + r() * ( box.x1 - box.x0 + 220 ); z = box.z0 - 110 + r() * ( box.z1 - box.z0 + 220 ); }
 		const kind = pick( theme.trees ), [ wide, a, b ] = theme.sizes[ kind ]; if ( put( kind, x, z, a + ( b - a ) * r() ** 2, tintOf( kind ), wide ) ) c ++;
 
 	}
@@ -101,7 +108,7 @@ export function createWorld( scene, T, theme ) {
 	const tufts = [], LONG = 40;
 	for ( let a = 0; a < T.N; a += LONG ) {
 
-		const spots = []; for ( let i = a; i < Math.min( T.N, a + LONG ); i += 3 ) if ( ! T.S[ i ].off ) for ( const d of [ - 1, 1 ] ) for ( let k = 0; k < 4; k ++ ) { const p = T.S[ i ], u = d * ( p.w + 5.6 + k * 2.8 + r() ), x = p.p[ 0 ] + p.r[ 0 ] * u, z = p.p[ 2 ] + p.r[ 2 ] * u; if ( away( x, z ) > p.w + 5.2 && lake( x, z ) > 1.35 && ( water === undefined || heightAt( x, z ) > water + 2.4 ) ) spots.push( [ x, z ] ); }
+		const spots = []; for ( let i = a; i < Math.min( T.N, a + LONG ); i += 3 ) if ( ! T.S[ i ].off ) for ( const d of [ - 1, 1 ] ) for ( let k = 0; k < 4; k ++ ) { const p = T.S[ i ], u = d * ( p.wall + 2.4 + k * 2.8 + r() ), x = p.p[ 0 ] + p.r[ 0 ] * u, z = p.p[ 2 ] + p.r[ 2 ] * u; if ( clear( x, z ) > 2 && lake( x, z ) > 1.35 && ( water === undefined || heightAt( x, z ) > water + 2.4 ) ) spots.push( [ x, z ] ); }
 		if ( ! spots.length ) continue;
 		const m = new THREE.InstancedMesh( blades, gm, spots.length ); spots.forEach( ( [ x, z ], i ) => { const y = heightAt( x, z ), h = 0.9; v.set( ( heightAt( x - h, z ) - heightAt( x + h, z ) ) / ( 2 * h ), 1, ( heightAt( x, z - h ) - heightAt( x, z + h ) ) / ( 2 * h ) ).normalize(); m.setMatrixAt( i, m4.compose( new THREE.Vector3( x, y - 0.06, z ), q.setFromUnitVectors( THREE.Object3D.DEFAULT_UP, v ), s3.set( 1, 0.55 + 0.45 * r(), 1 ) ) ); } );
 		m.computeBoundingSphere(); m.receiveShadow = true; m.visible = false; root.add( m ); tufts.push( m );

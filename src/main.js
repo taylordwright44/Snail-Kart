@@ -7,6 +7,7 @@ import { loadModels } from './render/kart-view.js';
 import { createGame } from './game/game.js';
 import { COLORS, ownColor } from './game/colors.js';
 import { known } from './game/characters.js';
+import { clean, point, PRESETS } from './game/tune.js';
 import { createInput } from './game/input.js';
 import { createAwake } from './ui/awake.js';
 import { outerPage } from './ui/outer.js';
@@ -21,8 +22,8 @@ import { createMusic, MUSIC } from './game/music.js';
 import { U } from './render/shade.js';
 
 const q = new URLSearchParams( location.search ), load = document.querySelector( '#load' ), calm = matchMedia( '(prefers-reduced-motion: reduce)' ).matches; document.title = GAME_NAME;
-const me = { name: q.get( 'name' ) ?? saved( 'name', '' ), color: saved( 'color' ), character: known( q.get( 'character' ) ?? saved( 'character' ) ) }; if ( ! COLORS.includes( me.color ) ) me.color = COLORS[ Math.floor( Math.random() * COLORS.length ) ];
-const look = () => ( { color: me.color, character: me.character } ), myName = () => ( me.name || 'Snail' ).slice( 0, 18 ), say = ( t ) => { load.querySelector( 'p' ).textContent = t; };
+const me = { name: q.get( 'name' ) ?? saved( 'name', '' ), color: saved( 'color' ), character: known( q.get( 'character' ) ?? saved( 'character' ) ), tune: clean( saved( 'tune' ) ) }; if ( ! COLORS.includes( me.color ) ) me.color = COLORS[ Math.floor( Math.random() * COLORS.length ) ];
+const look = () => ( { color: me.color, character: me.character, tune: me.tune } ), myName = () => ( me.name || 'Snail' ).slice( 0, 18 ), say = ( t ) => { load.querySelector( 'p' ).textContent = t; };
 // (what a ban goes by: made up here, says nothing about anyone)
 let tag = saved( 'tag' ); if ( typeof tag !== 'string' ) save( 'tag', tag = [ ...crypto.getRandomValues( new Uint8Array( 12 ) ) ].map( ( v ) => v.toString( 16 ).padStart( 2, '0' ) ).join( '' ) );
 
@@ -49,6 +50,7 @@ try {
 
 	};
 	const failed = ( e ) => { ui.status( e?.message ? e.message[ 0 ].toUpperCase() + e.message.slice( 1 ) + '.' : 'Something went wrong.' ); ui.busy( false ); };
+	const retune = ( l ) => { me.tune = l; save( 'tune', l ); online?.setLook( look() ); };
 	const opts = ( o ) => G.act( { type: 'opts', opts: o } );
 	const ui = createUI( { me, on: {
 		online: () => !! online, voice: () => voice, solo() { G.play( null ); },
@@ -61,8 +63,9 @@ try {
 		},
 		color( c ) { me.color = c; save( 'color', c ); online?.setLook( look() ); ui.redraw(); },
 		character( c ) { me.character = known( c ); save( 'character', me.character ); online?.setLook( look() ); ui.redraw(); },
+		tune( v ) { const [ i, by ] = v.split( ',' ).map( Number ); retune( point( me.tune, i, by ) ); }, preset( i ) { retune( clean( PRESETS[ + i ]?.[ 1 ] ) ); },
 		async copy( _, b ) { const url = `${ location.origin }${ location.pathname }?join=${ online.code }`; try { await navigator.clipboard.writeText( url ); b.textContent = 'Copied'; } catch { prompt( 'Invite link:', url ); } },
-		kick( id ) { online?.kick( id ); }, ban( id ) { online?.kick( id, true ); }, pass( id ) { online?.passHost( id ); }, mute( id ) { voice?.mute( id ); }, talk( v ) { voice?.talk( v ); },
+		kick( id ) { online?.kick( id ); }, ban( id ) { online?.kick( id, true ); }, unban( t ) { online?.unban( t ); }, end() { ui.menu( false ); online?.end(); }, pass( id ) { online?.passHost( id ); }, mute( id ) { voice?.mute( id ); }, talk( v ) { voice?.talk( v ); },
 		voiceOn() { const v = online.config.voice === false; online.setConfig( { voice: v } ); save( 'voice', v ); }, auto() { online.autoAccept = ! online.autoAccept; online.setConfig( { ask: ! online.autoAccept } ); },
 		mic( v ) { if ( voice ) voice.input = v; save( 'mic', v ); }, voices( v ) { if ( voice ) voice.volume = v; save( 'voices', v ); },
 		track( i ) { opts( { track: + i } ); }, laps( n ) { opts( { laps: + n } ); }, speed( i ) { opts( { speed: + i } ); }, portals() { opts( { portals: ! state().opts.portals } ); }, collide() { opts( { collide: ! state().opts.collide } ); }, start() { G.act( { type: 'start' } ); }, reset() { G.reset(); },

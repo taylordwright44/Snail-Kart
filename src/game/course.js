@@ -1,0 +1,89 @@
+// What a track is made of, by s ( along ), u ( across ) and h ( over it ): its floor wherever there's one, holes, bridges over it, hills,
+// waves, and what's in the way or throws you up. Only asked about, never changed: anything that moves goes by one clock ( clock.t, s ), the
+// same for everyone in a race, so nobody has to be told. No three.js.
+//
+//   decks:   [ { s, len, at: [ [ k (0 … 1), u, h, w ], … ], solid? } ]       another road over the first: a bridge, a way up along a wall
+//   ramps:   [ { s, len, rise, gap?, u?, w?, boost? } ]                     no u: right across; gap: then no road for so far
+//   holes:   [ { s, len, u, w } ]    open: [ { s, len } ] (no walls: over the edge)          both: down, and out for a moment
+//   mounds:  [ { s, u, r, h } ]      hills to jump off            springs: [ { s, u, r, up } ]    thrown up at up m/s
+//   rocks:   [ { s, u, r } ]         to go round
+//   waves:   [ { s, len, every, high, speed } ]                              coming at you
+//   hazards: [ { kind: 'cross', s, u, by, every, r } ]                      to and fro across      (every: s)
+//            [ { kind: 'roll', s, len, u, by, every, r } ]                  down the road at you, one every so often
+//            [ { kind: 'stomp', s, u, r, every, phase } ]                   down on you: don't be under it
+//            [ { kind: 'geyser', s, u, r, up, every, phase } ]              up with you: be on it
+//   createCourse( T, def )  → { surf( s, u, h, o ) → { h, kind } (kind: ROAD, SEA, FIELD, DECK; h null: none), … }
+const { max, min, abs, cos, sin, hypot, PI, floor, sign } = Math;
+export const clock = { t: 0 }, ROAD = 0, SEA = 1, FIELD = 2, DECK = 3, STEP_UP = 0.6;
+export const LONG_WAVE = 9, SIDES = 0.9; // m: a wave, from its crest to where it's flat; a kart, from its middle to its side
+const CUT = 32, ease = ( k ) => k * k * ( 3 - 2 * k ), mod = ( v, n ) => ( v % n + n ) % n;
+
+export function createCourse( T, def ) {
+
+	const L = T.L, wrap = ( s ) => mod( s, L );
+	const ramps = ( def.ramps ?? [] ).map( ( r ) => ( { ...r, s: wrap( r.s ) } ) ), holes = ( def.holes ?? [] ).map( ( r ) => ( { ...r, s: wrap( r.s ) } ) );
+	for ( const r of ramps ) if ( r.gap ) holes.push( { s: r.s + r.len, len: r.gap, u: r.u ?? 0, w: r.w ?? 99, over: true } );
+	// (bridges, and ramps: the same thing, a floor over the floor)
+	const tops = [
+		...( def.decks ?? [] ).map( ( d ) => { const o = {}; const at = ( s ) => { const k = max( 0, min( 1, ( s - d.s ) / d.len ) ); let i = 0; while ( i < d.at.length - 2 && k > d.at[ i + 1 ][ 0 ] ) i ++; const a = d.at[ i ], b = d.at[ i + 1 ], e = ease( ( k - a[ 0 ] ) / ( b[ 0 ] - a[ 0 ] ) ); o.u = a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * e; o.h = a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * e; o.w = a[ 3 ] + ( b[ 3 ] - a[ 3 ] ) * e; return o; }; return { ...d, s: wrap( d.s ), at, pts: d.at, kind: DECK }; } ),
+		...ramps.map( ( r ) => { const o = { u: r.u ?? 0, w: r.w ?? 99, h: 0 }; return { ...r, ramp: true, solid: true, kind: ROAD, at: ( s ) => { o.h = r.rise * ( s - r.s ) / r.len; return o; } }; } )
+	];
+	const lists = { tops, holes, mounds: def.mounds ?? [], springs: def.springs ?? [], rocks: def.rocks ?? [], hazards: ( def.hazards ?? [] ).map( ( q, id ) => ( { by: 0, len: 0, phase: 0, ...q, id } ) ) };
+	// (in cuts along it: only what's near is looked at)
+	const cuts = Array.from( { length: Math.ceil( L / CUT ) + 1 }, () => ( { tops: [], holes: [], mounds: [], springs: [], rocks: [], hazards: [] } ) ), n = cuts.length;
+	for ( const [ k, l ] of Object.entries( lists ) ) for ( const q of l ) { const r = q.r ?? 0; for ( let i = floor( ( q.s - r - 4 ) / CUT ); i <= floor( ( q.s + ( q.len ?? 0 ) + r + 4 ) / CUT ); i ++ ) cuts[ mod( i, Math.ceil( L / CUT ) ) ][ k ].push( q ); }
+	const near = ( s ) => cuts[ min( n - 1, floor( s / CUT ) ) ];
+	const seas = def.sea ?? [], fields = def.field ?? [], opens = def.open ?? [], airs = def.air ?? [], waves = def.waves ?? [], inside = ( l, s ) => { for ( const q of l ) if ( s >= q.s && s < q.s + q.len ) return q; return null; };
+	const wide = ( s ) => T.S[ floor( s / T.STEP ) % T.N ].w;
+	/** how high the waves lift the sea there */
+	const swell = ( s, t = clock.t ) => { let h = 0; for ( const q of waves ) if ( s >= q.s && s < q.s + q.len ) { const x = mod( s - q.s + t * q.speed + q.every / 2, q.every ) - q.every / 2; if ( abs( x ) < LONG_WAVE ) h = max( h, q.high * ( 0.5 + 0.5 * cos( PI * x / LONG_WAVE ) ) * max( 0, min( 1, ( s - q.s ) / 12, ( q.s + q.len - s ) / 12 ) ) ); } return h; };
+	const out = { h: 0, kind: ROAD, top: null };
+	const C = {
+		now: () => clock.t, ...lists, seas, fields, opens, airs, waves, near: ( s ) => near( wrap( s ) ), swell: ( s, t ) => swell( wrap( s ), t ), inside,
+		/** the floor there, for whoever is at h: the highest that's not over them */
+		surf( s, u = 0, h = Infinity, o = out ) {
+
+			s = wrap( s ); const c = near( s ), sea = inside( seas, s ), air = inside( airs, s ); o.kind = sea ? SEA : inside( fields, s ) ? FIELD : ROAD; o.h = 0; o.top = null;
+			if ( air && ! air.w || ( opens.length && abs( u ) > wide( s ) + 0.7 && inside( opens, s ) ) ) o.h = null;
+			else for ( const q of c.holes ) if ( s >= q.s && s < q.s + q.len && abs( u - q.u ) < q.w ) { o.h = null; break; }
+			if ( o.h === 0 ) { if ( sea ) o.h = swell( s ); for ( const m of c.mounds ) { const d = hypot( m.s - s, m.u - u ) / m.r; if ( d < 1 ) o.h = max( o.h, m.h * ( 0.5 + 0.5 * cos( PI * d ) ) ); } }
+			for ( const q of c.tops ) if ( s >= q.s && s < q.s + q.len ) { const a = q.at( s ); if ( abs( u - a.u ) < a.w + 0.3 && a.h <= h + STEP_UP && ( o.h === null || a.h >= o.h ) ) { o.h = a.h; o.kind = q.ramp ? o.kind === SEA ? ROAD : o.kind : DECK; o.top = q; } }
+			return o;
+
+		},
+		floor: ( s, u = 0, h = Infinity ) => C.surf( s, u, h ).h,
+		/** what's in the way, beside: { u: where it stops, side } or null (the side of a ramp, or of a bridge that's too low to go under) */
+		block( s, u, h, o ) { s = wrap( s ); for ( const q of near( s ).tops ) if ( s >= q.s + 1 && s < q.s + q.len ) { const a = q.at( s ); if ( a.h > h + STEP_UP && ( q.solid || a.h < h + 2.3 ) && abs( u - a.u ) < a.w + SIDES ) { o.side = u < a.u ? - 1 : 1; o.u = a.u + o.side * ( a.w + SIDES ); return o; } } return null; },
+		/** a rock they're in, or null */
+		rock( s, u, h ) { s = wrap( s ); for ( const q of near( s ).rocks ) if ( h < q.r * 1.6 && hypot( q.s - s, q.u - u ) < q.r + SIDES ) return q; return null; },
+		spring( s, u, h ) { s = wrap( s ); if ( h < 0.7 ) for ( const q of near( s ).springs ) if ( hypot( q.s - s, q.u - u ) < q.r ) return q; return null; },
+		/** where a hazard is at t: { s, u, h, on } */
+		where( q, t = clock.t, o = {} ) {
+
+			const a = t / q.every + q.phase, k = a - floor( a ); o.s = q.s; o.u = q.u ?? 0; o.h = 0; o.on = true; o.k = k;
+			if ( q.kind === 'cross' ) { o.u += q.by * sin( a * PI * 2 ); o.v = cos( a * PI * 2 ); }
+			else if ( q.kind === 'roll' ) { o.s = q.s + q.len * ( 1 - k ); o.u += q.by * sin( k * PI * 2 + floor( a ) * 2.4 ); }
+			else if ( q.kind === 'stomp' ) { const up = 7; o.h = k < 0.55 ? up : k < 0.62 ? up * ( 1 - ( ( k - 0.55 ) / 0.07 ) ** 2 ) : k < 0.78 ? 0 : up * ease( ( k - 0.78 ) / 0.22 ); }
+			else if ( q.kind === 'geyser' ) { o.on = k > 0.5; o.h = o.on ? 1 : 0; }
+			return o;
+
+		},
+		/** the hazard they're in, or null */
+		danger( s, u, h ) { s = wrap( s ); for ( const q of near( s ).hazards ) { const o = C.where( q, clock.t, spot ); if ( o.on && hypot( gap( o.s, s ), o.u - u ) < q.r + SIDES * 0.7 && ( q.kind === 'geyser' ? h < 1.2 : h < o.h + q.r * 1.7 && h > o.h - 1.6 ) ) return q; } return null; },
+		/** the ways that part from it within far m ahead: { q (a bridge, or a stretch of air), ahead, u, w } */
+		lanes( s, far = 60 ) { s = wrap( s ); const l = []; for ( const q of tops ) if ( ! q.ramp && q.s >= s && q.s < s + far ) l.push( { q, ahead: q.s - s, u: q.pts[ 0 ][ 1 ], w: q.pts[ 0 ][ 3 ] } ); for ( const q of airs ) if ( q.w && q.s >= s && q.s < s + far ) l.push( { q, ahead: q.s - s, u: q.u ?? 0, w: q.w } ); return l; },
+		/** on, from s, to where it's safe to be put: { s, u } */
+		firm( s ) {
+
+			for ( let q = s; q < s + 400; q += 2 ) { if ( inside( airs, wrap( q ) ) && ! inside( airs, wrap( q ) ).w ) return { s: q, u: 0 }; for ( const u of [ 0, 3, - 3, 6, - 6, 10, - 10, 15, - 15 ] ) { if ( abs( u ) > wide( wrap( q ) ) - 1.5 ) break; let ok = true; for ( let a = - 3; ok && a <= 14; a ++ ) for ( const b of [ - 1.6, 0, 1.6 ] ) if ( C.surf( q + a, u + b, 0.1, firm ).h === null || C.rock( q + a, u + b, 0 ) || C.block( q + a, u + b, 0, block ) ) { ok = false; break; } if ( ok ) return { s: q, u }; } }
+			return { s, u: 0 };
+
+		}
+	}, spot = {}, firm = {}, block = {}, gap = ( a, b ) => mod( a - b + L / 2, L ) - L / 2;
+	void sign;
+	// ---- coins in rows, boxes side by side: each where it hangs, over whatever's there ( low: under a bridge )
+	C.coins = ( def.coins ?? [] ).flatMap( ( { s, n = 6, gap: g = 3.2, u = 0, u2 = u, h = 0, arc = 0, sway = 0, low } ) => Array.from( { length: n }, ( _, i ) => { const k = n > 1 ? i / ( n - 1 ) : 0, at = wrap( s + i * g ), x = u + ( u2 - u ) * k + sway * sin( k * PI * 2 ), f = C.surf( at, x, low ? 1 : Infinity, {} ).h ?? 0; return { s: at, u: x, h: f + 0.8 + h + arc * sin( PI * k ) }; } ) );
+	C.boxes = ( def.boxes ?? [] ).flatMap( ( { s, us = [ - 4.5, - 1.5, 1.5, 4.5 ], h = 0, low } ) => us.map( ( u ) => ( { s: wrap( s ), u, h: ( C.surf( s, u, low ? 1 : Infinity, {} ).h ?? 0 ) + 1 + h } ) ) );
+	return C;
+
+}

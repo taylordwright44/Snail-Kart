@@ -18,7 +18,7 @@ export function createWayView( scene, T ) {
 	const balloon = ( c ) => mergeGeometries( [ ball( 0.62, 0.3, c, 1.2 ), paint( new THREE.ConeGeometry( 0.16, 0.24, 8 ).translate( 0, - 0.52, 0 ), c ), paint( new THREE.CylinderGeometry( 0.02, 0.02, 1.3, 4 ).translate( 0, - 1.2, 0 ), 0xfff8ec ) ] );
 	const mat = toon( { rim: 0.3, colorNode: attribute( 'color', 'vec3' ) } ); mat.positionNode = positionLocal.add( vec3( 0, bob.mul( 0.12 ), 0 ) );
 	const m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), one = new THREE.Vector3( 1, 1, 1 ), v = new THREE.Vector3();
-	for ( const [ list, make ] of [ [ T.seas, buoy ], [ T.airs, balloon ] ] ) if ( list.length ) {
+	for ( const [ list, make ] of [ [ T.seas, buoy ], [ T.airs.filter( ( q ) => ! q.w ), balloon ] ] ) if ( list.length ) {
 
 		const geos = [ 0xff5a36, 0xffc21f ].map( make );
 		for ( const { s, len } of list ) { const n = Math.floor( ( len - 12 ) / EVERY ); for ( let a = 0; a < n; a += PIECE ) geos.forEach( ( g, side ) => { const c = Math.min( PIECE, n - a ), m = new THREE.InstancedMesh( g, mat, c ); for ( let i = 0; i < c; i ++ ) { const at = s + 8 + ( a + i ) * EVERY; m.setMatrixAt( i, m4.compose( v.fromArray( T.place( at, ( side ? 1 : - 1 ) * ( T.wall( at ) + 0.4 ), 0 ) ), q0, one ) ); } m.castShadow = true; m.computeBoundingSphere(); root.add( m ); } ); }
@@ -26,7 +26,7 @@ export function createWayView( scene, T ) {
 	}
 	// ---- dashes along the edges of the air, running the way it goes
 	const dash = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide, alphaTest: 0.5 } ); dash.colorNode = vec3( 1, 0.98, 0.9 ); dash.opacityNode = step( 0.45, fract( uv().y.div( 5 ).sub( U.time.mul( 1.5 ) ) ) );
-	for ( const { s, len } of T.airs ) for ( const d of [ - 1, 1 ] ) for ( let a = 0; a < len; a += 60 ) {
+	for ( const { s, len, w: some } of T.airs ) if ( ! some ) for ( const d of [ - 1, 1 ] ) for ( let a = 0; a < len; a += 60 ) {
 
 		const n = Math.ceil( Math.min( 60, len - a ) / 2 ), P = [], Uv = [], I = [];
 		for ( let i = 0; i <= n; i ++ ) { const at = s + a + Math.min( 60, len - a ) * i / n, w = T.wall( at ) + 0.4; for ( const x of [ - 0.14, 0.14 ] ) { P.push( ...T.place( at, d * w + x, 0 ) ); Uv.push( x, at ); } if ( i ) { const k = i * 2; I.push( k - 2, k - 1, k, k, k - 1, k + 1 ); } }

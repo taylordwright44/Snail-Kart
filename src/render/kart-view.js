@@ -1,13 +1,14 @@
 // Whoever drives (game/characters.js: public/models/<id>.glb) in a kart made here; the kart's body is its player's colour. On the sea
 // it grows floats, in the air wings, its wheels folded away.
 //   const models = await loadModels( renderer );  const v = createKartView( models, scene );  v.color = '#ff4d5e';  v.character = 'monkey';
-//   v.update( T, { d, u, h, a, vd, w, st, s, l, g, b, … }, dt )
+//   v.update( T, { d, u, h, a, vd, w, st, s, l, g, b, mode, e, k, … }, dt )     (e, k: net/pack.js; another flip counted in k: it's flipped here)
 import * as THREE from 'three/webgpu';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { attribute, mix, texture, uniform, uv, float } from 'three/tsl';
+import { attribute, mix, mrt, normalView, positionViewDirection, texture, time, uniform, uv, float, vec3, vec4 } from 'three/tsl';
 import { toon } from './shade.js';
 import { loadAll } from './assets.js';
+import { FLIP } from '../game/kart.js';
 import { CHARACTERS, known } from '../game/characters.js';
 
 const WHEELS = [ [ - 0.78, 0.33, 0.82, 0.33 ], [ 0.78, 0.33, 0.82, 0.33 ], [ - 0.84, 0.4, - 0.78, 0.4 ], [ 0.84, 0.4, - 0.78, 0.4 ] ];
@@ -36,8 +37,10 @@ function parts() {
 	const tint = uniform( new THREE.Color() ).onObjectUpdate( ( { object }, self ) => { self.value.copy( object.userData.paint?.tint ?? self.value ); } );
 	const fade = uniform( 1 ).onObjectUpdate( ( { object } ) => object.userData.paint?.fade ?? 1 );
 	const mat = toon( { rim: 0.4, colorNode: mix( attribute( 'color', 'vec3' ), tint, attribute( 'own', 'float' ) ), transparent: false } );
-	void fade; void float;
-	return made = { body, wheel, floats, wings, prop, mat };
+	void fade;
+	const film = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false } ), edge = float( 1 ).sub( normalView.dot( positionViewDirection ).abs() ), hue = edge.mul( 5 ).add( time.mul( 2 ) );
+	film.colorNode = vec3( hue.sin(), hue.add( 2.1 ).sin(), hue.add( 4.2 ).sin() ).mul( 0.25 ).add( vec3( 0.7, 0.92, 1 ) ); film.opacityNode = edge.pow( 1.6 ).mul( 0.85 ).add( 0.1 ); film.mrtNode = mrt( { normal: vec4( normalView, 0 ) } );
+	return made = { ball: new THREE.SphereGeometry( 1.75, 26, 18 ), film, body, wheel, floats, wings, prop, mat };
 
 }
 
@@ -73,10 +76,11 @@ function sit( body, clips ) {
 const M = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), Q = new THREE.Quaternion(), at = {};
 export function createKartView( models, scene, character ) {
 
-	const P = parts(), root = new THREE.Group(), tilt = new THREE.Group(), paint = { tint: new THREE.Color() }; root.add( tilt ); scene.add( root );
+	const P = parts(), root = new THREE.Group(), tilt = new THREE.Group(), turn = new THREE.Group(), paint = { tint: new THREE.Color() }; root.add( turn ); turn.add( tilt ); scene.add( root );
 	const hull = new THREE.Mesh( P.body, P.mat ); hull.userData.paint = paint; hull.castShadow = true; hull.receiveShadow = true; tilt.add( hull );
 	const wheels = WHEELS.map( ( [ x, y, z, r ], i ) => { const g = new THREE.Group(), w = new THREE.Mesh( P.wheel, P.mat ); w.userData.paint = paint; w.scale.setScalar( r ); w.castShadow = true; g.position.set( x, y, z ); g.add( w ); tilt.add( g ); return { g, w, x, y, z, r, front: i < 2 }; } );
 	const more = ( g, x, y, z ) => { const m = new THREE.Mesh( g, P.mat ); m.userData.paint = paint; m.castShadow = true; m.position.set( x, y, z ); m.visible = false; tilt.add( m ); return m; }, floats = more( P.floats, 0, 0, 0 ), wings = more( P.wings, 0, 0, 0 ), prop = more( P.prop, 0, 0.62, - 1.62 );
+	const film = new THREE.Mesh( P.ball, P.film ); film.position.y = 0.75; film.visible = false; film.renderOrder = 3; root.add( film );
 	let id = null, who, mixer, idle, cheers, ouch, head, neck, sat, limbs;
 	const leave = () => { mixer.stopAllAction(); mixer.uncacheRoot( who ); who.traverse( ( o ) => o.skeleton?.dispose() ); who.removeFromParent(); };
 	const be = ( as ) => {
@@ -89,11 +93,11 @@ export function createKartView( models, scene, character ) {
 
 	};
 	be( character );
-	let roll = 0, st = 0, yaw = 0, pitch = 0, squash = 0, sv = 0, joy = 0, wasG = 1, sea = 0, air = 0, high = 0, climb = 0, age = Math.random() * 9, first = true; const up = new THREE.Vector3( 0, 1, 0 );
+	let roll = 0, st = 0, yaw = 0, pitch = 0, squash = 0, sv = 0, joy = 0, wasG = 1, sea = 0, air = 0, high = 0, climb = 0, age = Math.random() * 9, first = true, seen = null, flip = 0, way = 0, spun = 0, blown = 0, gilt = false; const own = new THREE.Color(), up = new THREE.Vector3( 0, 1, 0 );
 	return {
 		root, up, pos: root.position, at: null, // (at: the world it's in; game.js puts it there)
 		get character() { return id; }, set character( v ) { be( v ); },
-		set color( c ) { paint.tint.set( c ); }, get visible() { return root.visible; }, set visible( v ) { root.visible = v; },
+		set color( c ) { own.set( c ); if ( ! gilt ) paint.tint.copy( own ); }, get visible() { return root.visible; }, set visible( v ) { root.visible = v; },
 		hit() { ouch.reset().setEffectiveWeight( 1 ).setEffectiveTimeScale( 1.6 ).play(); },
 		update( T, k, dt, cheer = false ) {
 
@@ -105,11 +109,18 @@ export function createKartView( models, scene, character ) {
 			pitch = damp( pitch, k.g ? ( k.b ? - 0.06 : 0 ) + ( k.rise ?? 0 ) : - 0.1, 7, dt );
 			if ( k.g && ! wasG ) sv = - 2.4; wasG = k.g; sv += ( - squash * 260 - sv * 17 ) * dt; squash += sv * dt; squash = Math.max( - 0.16, Math.min( 0.16, squash ) );
 			// (floats out on the sea, wings in the air, the wheels folded flat; rocked by the waves; banking, and nose to where it climbs or dives)
-			const mode = T.mode( k.d ); age += dt; sea = damp( sea, mode === 1 ? 1 : 0, 9, dt ); air = damp( air, mode === 2 ? 1 : 0, 9, dt ); if ( sea < 0.01 ) sea = 0; if ( air < 0.01 ) air = 0; const fold = Math.max( sea, air ), quick = Math.min( 1, Math.abs( k.vd ) / 25 );
+			const mode = k.mode ?? 0; age += dt; sea = damp( sea, mode === 1 ? 1 : 0, 9, dt ); air = damp( air, mode === 2 ? 1 : 0, 9, dt ); if ( sea < 0.01 ) sea = 0; if ( air < 0.01 ) air = 0; const fold = Math.max( sea, air ), quick = Math.min( 1, Math.abs( k.vd ) / 25 );
 			climb = damp( climb, dt > 0 && Math.abs( k.h - high ) < 3 ? ( k.h - high ) / dt : 0, 7, dt ); high = k.h;
 			tilt.rotation.set( pitch * ( 1 - air ) - sea * ( 0.1 * quick - Math.sin( age * 3.1 ) * 0.035 ) - air * Math.max( - 0.5, Math.min( 0.5, climb * 0.045 ) ), - yaw, roll + sea * ( st * 0.1 + Math.sin( age * 2.3 ) * 0.04 ) + air * ( st * 0.42 + ( k.s ?? 0 ) * 0.4 ) ); tilt.position.y = squash * 0.6 + sea * ( 0.05 + Math.sin( age * 2.7 ) * 0.07 ) + air * 0.25;
 			floats.visible = sea > 0; wings.visible = air > 0; prop.visible = fold > 0; floats.scale.setScalar( Math.max( 0.01, sea ) ); wings.scale.set( Math.max( 0.01, air ), 1, 1 ); prop.scale.setScalar( Math.max( 0.01, fold ) ); prop.rotation.z += dt * ( 12 + 22 * quick ); hull.scale.set( 1 - squash * 0.4, 1 + squash, 1 );
 			for ( const w of wheels ) { const d = Math.sign( w.x ); w.g.rotation.set( 0, w.front ? ( - st * 0.42 + ( k.s ?? 0 ) * 0.3 ) * ( 1 - fold ) : 0, d * 1.45 * fold ); w.g.position.set( w.x * ( 1 - 0.3 * fold ), w.y - 0.06 * fold, w.z ); w.w.rotation.x += k.vd * dt / w.r; }
+			// (a flip: right over, about its own middle; hit: round and round; a bubble about it; gold)
+			if ( seen === null ) seen = k.k ?? 0; if ( ( k.k ?? 0 ) !== seen ) { seen = k.k ?? 0; way = seen & 7; if ( way ) flip = FLIP; }
+			flip = Math.max( 0, flip - dt ); const f = flip ? 1 - flip / FLIP : 0, over = Math.PI * 2 * f * f * ( 3 - 2 * f ); if ( k.e & 2 ) spun = Math.min( 1, spun + dt / 1.05 ); else spun = 0;
+			turn.position.set( 0, 0.7, 0 ); tilt.position.y -= 0.7; turn.rotation.set( flip && way > 2 ? ( way === 3 ? over : - over ) : 0, spun ? Math.PI * 4 * ( 1 - ( 1 - spun ) ** 2 ) : 0, flip && way < 3 ? ( way === 1 ? over : - over ) : 0 );
+			if ( k.dip ) { tilt.position.y -= 0.16 * k.dip; tilt.rotation.x -= 0.16 * k.dip; }
+			blown = damp( blown, k.e & 4 ? 1 : 0, k.e & 4 ? 9 : 26, dt ); film.visible = blown > 0.03; if ( film.visible ) film.scale.setScalar( blown * ( 1 + 0.03 * Math.sin( age * 6 ) ) );
+			if ( k.e & 8 ) { gilt = true; paint.tint.setHSL( age * 1.6 % 1, 1, 0.6 ); } else if ( gilt ) { gilt = false; paint.tint.copy( own ); }
 			joy = damp( joy, cheer ? 1 : 0, 6, dt ); idle.setEffectiveWeight( 1 - joy ); cheers.setEffectiveWeight( joy ); mixer.update( dt );
 			if ( sat ) { limbs[ 0 ][ 0 ].position.copy( sat.at ); for ( const [ b, q, leg ] of limbs ) if ( leg ) b.quaternion.copy( q ); else if ( joy < 0.99 ) b.quaternion.slerp( q, 1 - joy ); }
 			// (looking where it goes; ears back with the wind)
