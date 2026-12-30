@@ -49,9 +49,27 @@ export function createCourseView( scene, T, theme ) {
 
 	// ---- bridges and narrow ramps: planks, a kerb along each edge, sides and an underside, posts down to what's under them
 	const plank = fract( uv().y.div( 1.3 ) ), deckMat = toon( { side: THREE.DoubleSide, colorNode: mix( mix( U.plankA, U.plankB, step( 0.5, fract( uv().y.div( 2.6 ) ) ) ), U.plankA.mul( 0.4 ), step( 0.94, plank ) ) } ), kerbMat = toon( { side: THREE.DoubleSide, colorNode: mix( U.rail, vec3( 1, 0.98, 0.93 ), step( 0.5, fract( uv().y.div( 4 ) ) ) ) } );
+	// (a fallen tree: worn flat along its top, bark round the rest, its cut ends)
+	const log = ( q ) => {
+
+		const bark = quads(), wood = quads(), ends = quads(), N = 9, n = Math.ceil( q.len ); let was = null;
+		for ( let i = 0; i <= n; i ++ ) {
+
+			const s = q.s + q.len * i / n, { u, w, h } = q.at( s ), o = T.at( s ), R = w * 1.04 + 0.12 * Math.sin( i * 0.7 ), ring = Array.from( { length: N + 1 }, ( _, j ) => { const a = Math.PI * j / N; return T.place( s, u - Math.cos( a ) * ( j % N ? R : w ), h - ( j % N ? 0.25 + Math.sin( a ) * R * 0.95 : - 0.02 ) ); } ), now = { s, ring, mid: T.place( s, u, h - 1 ) };
+			if ( was ) { wood.quad( was.ring[ 0 ], was.ring[ N ], ring[ 0 ], ring[ N ], o.n, [ - w, was.s, w, was.s, - w, s, w, s ] ); for ( let j = 0; j < N; j ++ ) { const a = Math.PI * ( j + 0.5 ) / N; bark.quad( was.ring[ j ], was.ring[ j + 1 ], ring[ j ], ring[ j + 1 ], o.r.map( ( c, m ) => - Math.cos( a ) * c - Math.sin( a ) * o.n[ m ] ), [ j, was.s, j + 1, was.s, j, s, j + 1, s ] ); } }
+			if ( i === 0 || i === n ) for ( let j = 0; j < N; j ++ ) ends.quad( now.mid, now.mid, ring[ j ], ring[ j + 1 ], o.f.map( ( c ) => ( i ? c : - c ) ), [ 0, 0, 0, 0, 0, 1, 0, 1 ] );
+			was = now;
+
+		}
+		const line = fract( uv().x.mul( 1.3 ).add( sin( uv().y.mul( 0.35 ) ).mul( 0.25 ) ) );
+		add( bark.make(), toon( { side: THREE.DoubleSide, colorNode: mix( color( 0x7a4a2b ), color( 0x4f2d18 ), step( 0.72, fract( uv().x.add( sin( uv().y.mul( 0.9 ) ).mul( 0.3 ) ) ) ) ) } ) );
+		add( wood.make(), toon( { side: THREE.DoubleSide, colorNode: mix( color( 0xd9a566 ), color( 0xb98246 ), step( 0.86, line ) ) } ) );
+		add( ends.make(), toon( { side: THREE.DoubleSide, colorNode: mix( color( 0xe8bd82 ), color( 0xb98246 ), step( 0.6, fract( uv().y.mul( 4 ) ) ) ) } ) );
+
+	};
 	for ( const q of T.tops ) {
 
-		if ( q.ramp && ! q.w ) continue; const STEP = 2.5;
+		if ( q.ramp && ! q.w ) continue; const STEP = q.short ? 1 : 2.5; if ( q.look === 'log' ) { log( q ); continue; }
 		for ( let a = 0; a < q.len; a += 60 ) {
 
 			const top = quads(), rim = quads(), n = Math.ceil( Math.min( 60, q.len - a ) / STEP ), posts = []; let was = null;
@@ -63,7 +81,7 @@ export function createCourseView( scene, T, theme ) {
 
 					const v = [ - w, was.s, w, was.s, - w, s, w, s ]; top.quad( was.l, was.r, now.l, now.r, o.n, v ); if ( ! q.ramp ) top.quad( was.L, was.R, now.L, now.R, o.n.map( ( c ) => - c ), v );
 					if ( q.ramp ) for ( const [ A, B ] of [ [ 'l', 'L' ], [ 'r', 'R' ] ] ) top.quad( was[ A ], was[ B ], now[ A ], now[ B ], o.r.map( ( c ) => ( A === 'l' ? - c : c ) ), v );
-					else [ - 1, 1 ].forEach( ( d, j ) => { const A = was.kerb[ j ], B = now.kerb[ j ], e = [ 0, was.s, 1, was.s, 0, s, 1, s ]; rim.quad( A[ 0 ], A[ 1 ], B[ 0 ], B[ 1 ], o.r.map( ( c ) => - d * c ), e ); rim.quad( A[ 1 ], A[ 2 ], B[ 1 ], B[ 2 ], o.n, e ); rim.quad( A[ 2 ], A[ 3 ], B[ 2 ], B[ 3 ], o.r.map( ( c ) => d * c ), e ); } );
+					else [ - 1, 1 ].forEach( ( d, j ) => { if ( q.short && ( u + d * w ) * q.short.side < ( o.wall > o.w + 5 ? o.w + 0.7 : o.wall ) ) return; /* (none across the road) */ const A = was.kerb[ j ], B = now.kerb[ j ], e = [ 0, was.s, 1, was.s, 0, s, 1, s ]; rim.quad( A[ 0 ], A[ 1 ], B[ 0 ], B[ 1 ], o.r.map( ( c ) => - d * c ), e ); rim.quad( A[ 1 ], A[ 2 ], B[ 1 ], B[ 2 ], o.n, e ); rim.quad( A[ 2 ], A[ 3 ], B[ 2 ], B[ 3 ], o.r.map( ( c ) => d * c ), e ); } );
 
 				}
 				was = now;

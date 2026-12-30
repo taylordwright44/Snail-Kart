@@ -6,10 +6,10 @@
 //                at its end (+ to the right; 90: a wall, 180: a ceiling), free,
 //                loop: r, over: dx     (instead: once up and over, coming down beside itself)
 //                sea, field, ice: true (all of it), open: true (no walls: fall out), air: true | { u, w } (T.airs), tube: { r } and bouncy: true (course.js)
-//                coins, boxes, pads, ramps, holes, decks, mounds, springs, rocks, hazards, hoops, waves, sights: [ { s, … } ]  (s: from its start;
+//                coins, boxes, pads, ramps, holes, decks, mounds, springs, rocks, hazards, hoops, waves, sights, shorts: [ { s, … } ]  (s: from its start;
 //                sights: only to look at, sights.js) }
 const { sin, cos, PI, max, round } = Math, TURN = PI / 180, STEP = 18;
-export const LISTS = [ 'coins', 'boxes', 'pads', 'ramps', 'holes', 'decks', 'mounds', 'springs', 'rocks', 'hazards', 'hoops', 'waves', 'sights' ];
+export const LISTS = [ 'coins', 'boxes', 'pads', 'ramps', 'holes', 'decks', 'mounds', 'springs', 'rocks', 'hazards', 'hoops', 'waves', 'sights', 'shorts' ];
 /** what a whole stretch is */
 export const SPANS = [ 'sea', 'field', 'ice', 'open', 'air', 'tube', 'bouncy' ];
 const ease = ( k ) => k * k * ( 3 - 2 * k );
@@ -65,7 +65,7 @@ export function lay( list, { w = 8, y = 3 } = {} ) {
 /** everything said by s, moved by k: the road, once it's drawn smooth, is a little shorter than its stretches were */
 export function scaled( def, k ) {
 
-	const o = { ...def }; for ( const n of [ ...LISTS, ...SPANS ] ) if ( def[ n ] ) o[ n ] = def[ n ].map( ( v ) => ( { ...v, s: v.s * k, ...( SPANS.includes( n ) ? { len: v.len * k } : {} ) } ) );
+	const o = { ...def }; for ( const n of [ ...LISTS, ...SPANS ] ) if ( def[ n ] ) o[ n ] = def[ n ].map( ( v ) => ( { ...v, s: v.s * k, ...( SPANS.includes( n ) || n === 'shorts' ? { len: v.len * k } : {} ) } ) );
 	if ( def.lake ) o.lake = { ...def.lake, s: def.lake.s * k };
 	return o;
 

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TRACKS, getTrack } from '../src/game/tracks.js';
 import { SKY } from '../src/game/track.js';
-import { newKart, stepKart, createDriver, draft, bump, speedAlong, speedOver, lapOf, DT, TOW } from '../src/game/kart.js';
+import { newKart, stepKart, createDriver, draft, bump, speedAlong, speedOver, lapOf, DT, TOP, TOW } from '../src/game/kart.js';
 import { clock } from '../src/game/course.js';
 import { mulberry32 } from '../src/render/noise.js';
 import { drive } from './help.js';
@@ -99,5 +99,22 @@ test( 'hills: at a racing speed every one throws them, much the same each time; 
 		const l = [ 33, 36, 40 ].flatMap( ( v ) => [ 0, 0.1, 0.2 ].map( ( by ) => air( v, by ) ) ); assert.ok( Math.min( ...l ) > 0.45, `${ W.name } ${ m.s }: ${ l }` ); assert.ok( Math.max( ...l ) - Math.min( ...l ) < 0.25, `${ W.name } ${ m.s }: ${ l }` ); assert.equal( air( 12, 0 ), 0 );
 
 	} }
+
+} );
+test( 'shortcuts: quicker than the road for who keeps to one, and a fall for who does not', () => {
+
+	const found = [ ...TRACKS.keys() ].flatMap( ( n ) => getTrack( n ).shorts.map( ( q ) => ( { W: getTrack( n ), q } ) ) ); assert.ok( found.length >= 3 );
+	for ( const { W, q } of found ) {
+
+		// (chance always one way, or the other: over it, or round by the road)
+		const go = ( take, seed ) => { clock.t = seed * 1.7; const k = newKart( q.s - 75, seed - 1.5 ), drive = createDriver( { skill: 0.9, rand: () => ( take ? 0 : 0.99 ) } ); k.v = 34; let t = 0, off = 0, out = false; while ( k.d < q.s + q.len + 30 && t < 25 ) { if ( q.gap && k.d < q.s + q.len * q.gap[ 0 ] ) k.boost = 4; stepKart( W, k, drive( W, k ) ); clock.t += DT; t += DT; out ||= !! k.out; if ( k.d > q.from + 8 && k.d < q.to - 8 ) off = Math.max( off, Math.abs( k.u - q.u( k.d ) ) ); } return { t, off, out }; };
+		const cut = [ 0, 1, 2, 3 ].map( ( s ) => go( true, s ) ), road = [ 0, 1, 2, 3 ].map( ( s ) => go( false, s ) ), mean = ( l ) => l.reduce( ( t, r ) => t + r.t, 0 ) / l.length; const on = cut.filter( ( r ) => r.off < 8 );
+		assert.ok( on.length >= 2 && on.every( ( r ) => ! r.out ), `${ W.name }: ${ JSON.stringify( cut ) }` ); assert.ok( road.every( ( r ) => r.off > 8 ), 'the road is the road' ); assert.ok( mean( on ) < mean( road ) - 0.25, `${ W.name }: ${ mean( on ) } for ${ mean( road ) }` );
+		// (no floor beside it, nor beyond the wall; the wall's there again in between)
+		const s = q.s + q.len * 0.62, u = q.u( s ), wide = ( q.land ?? q.w ) + 1.4; assert.equal( W.floor( s, u + wide ), null ); assert.equal( W.floor( s, u - wide ), null ); assert.ok( W.floor( s, u ) !== null );
+		if ( ! q.open( s ) ) assert.equal( W.wall( s, q.side * W.at( s ).w ), W.wall( s ) );
+		if ( q.gap ) { const a = q.s + q.len * q.gap[ 0 ], leap = ( v ) => { const k = newKart( a - 30, q.u( a - 30 ) ); while ( k.d < q.s + q.len * q.gap[ 1 ] + 20 && ! k.out ) { Object.assign( k, { v, w: 0 } ); if ( k.ground ) Object.assign( k, { a: q.aim( k.d ), u: q.u( k.d ) } ); stepKart( W, k, { steer: 0, gas: 1 } ); } return ! k.out; }; assert.ok( ! leap( TOP * 1.09 ), 'not without a boost' ); assert.ok( leap( TOP * 1.28 ), 'with one' ); }
+
+	}
 
 } );

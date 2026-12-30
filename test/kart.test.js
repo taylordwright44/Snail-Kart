@@ -10,7 +10,7 @@ import { mulberry32 } from '../src/render/noise.js';
 import { drive } from './help.js';
 import { tuned } from '../src/game/tune.js';
 
-const inside = ( T, k ) => { assert.ok( [ k.d, k.u, k.h, k.v, k.w, k.a ].every( Number.isFinite ), 'a number' ); assert.ok( Math.abs( k.u ) <= ( T.round( k.d ) ? Math.PI * T.round( k.d ) : T.wall( k.d ) - ( T.round( k.d - 2 ) ? 0 : HALF ) ) + 0.08, `across ${ k.u } at ${ k.s }` ); assert.ok( k.h <= CEIL + 1e-6 && k.h >= - 9.01, `height ${ k.h }` ); };
+const inside = ( T, k ) => { assert.ok( [ k.d, k.u, k.h, k.v, k.w, k.a ].every( Number.isFinite ), 'a number' ); assert.ok( Math.abs( k.u ) <= ( T.round( k.d ) ? Math.PI * T.round( k.d ) : T.wall( k.d, k.u ) - ( T.round( k.d - 2 ) ? 0 : HALF ) ) + 0.08, `across ${ k.u } at ${ k.s }` ); assert.ok( k.h <= CEIL + 1e-6 && k.h >= - 9.01, `height ${ k.h }` ); };
 
 for ( const [ i, def ] of TRACKS.entries() ) {
 
@@ -41,7 +41,7 @@ for ( const [ i, def ] of TRACKS.entries() ) {
 
 	} );
 	test( `${ def.name }: wherever anyone falls, they're put on firm ground, off the hazards' way in a moment`, () => { for ( let s = 0; s < T.L; s += 7 ) { const p = T.firm( s ); assert.ok( T.air( p.s ) || T.floor( p.s, p.u, 0.1 ) !== null, `${ s }` ); assert.ok( p.s - s < 150, `${ s } → ${ p.s }` ); } } );
-	test( `${ def.name }: every coin and box can be come by: over something, within the walls, in no rock`, () => { assert.ok( T.coins.length > 150 && T.boxes.length > 15 ); for ( const c of [ ...T.coins, ...T.boxes ] ) { assert.ok( T.round( c.s ) || Math.abs( c.u ) < T.wall( c.s ) - 0.8, `${ c.s } ${ c.u }` ); assert.ok( ! T.rock( c.s, c.u, c.h - 1 ), `in a rock: ${ c.s } ${ c.u }` ); } } );
+	test( `${ def.name }: every coin and box can be come by: over something, within the walls, in no rock`, () => { assert.ok( T.coins.length > 150 && T.boxes.length > 15 ); for ( const c of [ ...T.coins, ...T.boxes ] ) { assert.ok( T.round( c.s ) || Math.abs( c.u ) < T.wall( c.s, c.u ) - 0.8, `${ c.s } ${ c.u }` ); assert.ok( ! T.rock( c.s, c.u, c.h - 1 ), `in a rock: ${ c.s } ${ c.u }` ); } } );
 
 }
 const T = getTrack( 0 ), run = ( k, i, s, each = () => {} ) => { for ( let t = 0; t < s; t += DT ) { stepKart( T, k, i ); each( k ); } };

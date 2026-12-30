@@ -39,7 +39,7 @@ export function createTrackView( scene, T ) {
 		const P = [], Nn = [], K = [], Uv = [], E = [], H = [], Up = [], Sl = [], I = [], a = q * PIECE, b = Math.min( T.N, a + PIECE );
 		// (stations: each sample, and the very ends of a gap)
 		const at = []; for ( let i = a; i <= b; i ++ ) at.push( i * T.STEP ); for ( const h of [ ...holes, ...none ] ) for ( const e of h ) if ( e > at[ 0 ] && e < at.at( - 1 ) ) at.push( e ); for ( const e of turns ) for ( const d of [ - 0.002, 0.002 ] ) if ( e + d > at[ 0 ] && e + d < at.at( - 1 ) ) at.push( e + d ); const mine = pits.filter( ( h ) => h.s < at.at( - 1 ) && h.s + h.len > at[ 0 ] ); for ( const h of mine ) for ( const e of [ h.s, h.s + h.len ] ) if ( e > at[ 0 ] && e < at.at( - 1 ) ) at.push( e ); at.sort( ( x, y ) => x - y );
-		const rows = at.map( ( s ) => { const o = T.at( s === T.L ? 0 : s ), q = T.wrap( s ); o.field = !! T.inside( T.fields, q ); o.brink = !! T.inside( T.opens, q ); o.side = o.brink ? o.w + 0.7 : o.wall; o.top = o.brink ? 0 : o.field ? 1.5 : WALL; return { s, o }; } );
+		const rows = at.map( ( s ) => { const o = T.at( s === T.L ? 0 : s ), q = T.wrap( s ); o.field = !! T.inside( T.fields, q ); o.brink = !! T.inside( T.opens, q ); const way = T.short( q ); o.mouth = way && ! o.brink && q > way.from - 4 && q < way.to + 4 && way.open( q ) ? way.side : 0; o.side = o.brink ? o.w + 0.7 : o.wall; o.top = o.brink ? 0 : o.field ? 1.5 : WALL; return { s, o }; } );
 		// a strip: from ( u, h ) to ( u, h ) across, all along; its normal across the road's own frame
 		const strip = ( kind, p, r, n, open ) => {
 
@@ -66,9 +66,10 @@ export function createTrackView( scene, T ) {
 		for ( const d of [ - 1, 1 ] ) {
 
 			strip( KIND.verge, ( o ) => [ d * o.w, 0 ], ( o ) => [ d * o.side, 0 ], flat, true );
-			strip( KIND.wall, ( o ) => [ d * o.side, 0 ], ( o ) => [ d * o.side, o.top ], () => [ - d, 0 ], false );
-			strip( KIND.wall, ( o ) => [ d * o.side, o.top ], ( o ) => [ d * ( o.side + ( o.brink ? 0 : THICK ) ), o.top ], flat, false );
-			strip( KIND.wall, ( o ) => [ d * ( o.side + ( o.brink ? 0 : THICK ) ), o.top ], ( o ) => [ d * ( o.side + ( o.brink ? 0 : THICK ) ), 0 ], () => [ d, 0 ], false );
+			const top = ( o ) => ( o.mouth === d ? 0 : o.top ); /* (none where a shortcut leaves the road, or comes back to it) */
+			strip( KIND.wall, ( o ) => [ d * o.side, 0 ], ( o ) => [ d * o.side, top( o ) ], () => [ - d, 0 ], false );
+			strip( KIND.wall, ( o ) => [ d * o.side, top( o ) ], ( o ) => [ d * ( o.side + ( o.brink ? 0 : THICK ) ), top( o ) ], flat, false );
+			strip( KIND.wall, ( o ) => [ d * ( o.side + ( o.brink ? 0 : THICK ) ), top( o ) ], ( o ) => [ d * ( o.side + ( o.brink ? 0 : THICK ) ), 0 ], () => [ d, 0 ], false );
 			strip( KIND.bank, ( o ) => [ d * ( o.side + ( o.brink ? 0 : THICK ) ), 0 ], ( o ) => [ d * off( o ), - deep( o ) ], () => [ d, 0.2 ], true );
 
 		}

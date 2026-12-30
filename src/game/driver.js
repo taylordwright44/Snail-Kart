@@ -6,10 +6,11 @@
 import { turnRate, speedAlong, speedOver, arcFor, FLIP, G } from './kart.js';
 import { DECK } from './course.js';
 const { abs, min, max, sign, atan2, sqrt } = Math;
+const SHORT = 0.45; // how often the best of them take one
 export function createDriver( { skill = 1, lane = 0, rand = Math.random } = {} ) {
 
 	const o = {}, sf = {}, bl = {}, i = { steer: 0, gas: 1, brake: false, drift: false, lift: 0, lost: false };
-	let think = 0, to = 0, way = null, seen = null, slow = 0, bold = true, late = 0, roam = 0, stay = 0;
+	let think = 0, to = 0, way = null, seen = null, slow = 0, bold = true, late = 0, roam = 0, stay = 0, cut = null, asked = null;
 	const line = ( T, d, ahead, w ) => max( - 1, min( 1, ahead * 26 ) ) * min( w, 9 ) * 0.55 * skill + lane * ( 1 - min( 1, abs( ahead ) * 26 ) );
 	/** how bad it is to steer for u, seen from here */
 	const cost = ( T, k, u, home, v, wants ) => {
@@ -31,9 +32,26 @@ export function createDriver( { skill = 1, lane = 0, rand = Math.random } = {} )
 		return c;
 
 	};
+	/** along a shortcut: held to its line, slower if it bends too sharply for them */
+	const follow = ( T, k, q, v ) => {
+
+		const s = T.wrap( k.d ), e = v / q.far( s ), x = s + e * 0.2, grip = turnRate( v ) * k.tune.turn, most = max( ...[ 0.1, 0.35, 0.6, 0.9 ].map( ( t ) => abs( q.bend( s + e * t ) ) ) ) * v;
+		const going = atan2( speedOver( k ), max( 1, speedAlong( k ) ) ), rate = q.bend( x ) * v + ( q.aim( s ) + atan2( ( q.u( s ) - k.u ) * 0.07, 1 ) - going ) * 4;
+		i.lift = 0; i.drift = ! k.ground && ! k.light && k.big && k.trick < 0.05 && k.vh > 4 && ! k.was; i.steer = k.ground || k.light ? max( - 1, min( 1, rate / max( 0.3, grip ) ) ) : 0; i.gas = most > grip * 0.95 ? 0 : 1; i.brake = most > grip * 1.05; return i;
+
+	};
 	return ( T, k, wants = null, dt = 1 / 120 ) => {
 
 		const v = max( 4, k.v ), look = 7 + v * 0.5; i.lost = false;
+		// (a shortcut: thought over once, a little before it; with a gap only with the boost for it)
+		const short = ( T.short( k.d + 60 ) ?? T.short( k.d ) ); if ( ! short || k.out || k.mode || k.dizzy ) { cut = null; if ( ! short ) asked = null; }
+		else if ( short !== asked ) { asked = short; cut = rand() < SHORT * skill && ( ! short.gap || k.star || k.boost > ( short.gap[ 0 ] * short.len + 60 ) / 46 ) && ( short.gap || k.boost < 0.6 ) ? short : null; }
+		if ( cut ) { // (toward it as the road goes, then along it; not on it by where it leaves the road: they stay on the road)
+
+			const s = T.wrap( k.d ), off = abs( k.u - cut.u( s ) ); if ( s > cut.to - 2 || s > cut.s && s < cut.from + 12 && off > 2.6 + 0.16 * max( 0, cut.from + 12 - s ) ) cut = null;
+			else if ( s >= cut.s ) return follow( T, k, cut, v );
+
+		}
 		let ahead = 0, sharp = 0; for ( let q = 0; q < 5; q ++ ) { const c = T.frame( k.d + v * ( 0.15 + q * 0.22 ), k.u, o ).kr; ahead += c / 5; if ( abs( c ) > abs( sharp ) ) sharp = c; }
 		T.frame( k.d + v * 0.1, k.u, o ); const kr = o.kr, w = o.w;
 		const fly = k.mode === 2, sea = k.mode === 1, on = k.ground || fly, hoop = fly && skill > 0.5 ? T.hoop( k.d ) : null; // (flying: for the next hoop, if it's any good)
@@ -47,7 +65,7 @@ export function createDriver( { skill = 1, lane = 0, rand = Math.random } = {} )
 			const here = T.surf( k.d, k.u, k.h, sf ), deck = here.kind === DECK ? here.top : null; let home, half;
 			if ( deck ) { const e = deck.at( min( deck.s + deck.len, T.wrap( k.d ) + look ) ); home = e.u + max( - 1, min( 1, lane ) ); half = max( 0.5, e.w - 1.3 ); }
 			else if ( way && ways.some( ( q ) => q.q === way.q ) ) { home = way.u; half = way.w - 1; }
-			else { way = null; home = line( T, k.d, ahead, w ); half = 0; }
+			else { way = null; home = cut ? cut.u( cut.s ) : line( T, k.d, ahead, w ); half = 0; }
 			// (in a cave: anywhere round it, for a while; down to the floor again before it opens)
 			const tube = T.round( k.d ); if ( tube ) { if ( ( stay -= 0.1 ) <= 0 ) { stay = 3 + 3 * rand(); roam = ( rand() * 2 - 1 ) * Math.PI * tube * min( 1, 0.4 + skill ); } home = k.u + T.across( k.d, ( T.round( k.d + 50 ) ? roam : 0 ) - k.u ); }
 			if ( fly ) to = hoop ? hoop.u : home; else {

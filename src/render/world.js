@@ -29,6 +29,8 @@ export function landOf( T ) {
 	const drop = ( s, len, most, w ) => { for ( let a = 0; a <= len; a ++ ) { const [ x, y, z ] = T.place( s + a, 0, 0 ); low( x, y - Math.min( most, 3 + 0.8 * Math.min( a, len - a ) ), z, w + 2, 1.5 ); } };
 	for ( const q of T.opens ) drop( q.s, q.len, 14, T.wall( q.s + q.len / 2 ) ); for ( const q of T.holes ) if ( q.w > 50 ) drop( q.s, q.len, 9, T.wall( q.s ) ); else for ( let a = 0; a <= q.len; a ++ ) { const [ x, y, z ] = T.place( q.s + a, q.u, 0 ); low( x, y - 3.4, z, q.w + 6, 1.5 ); }
 	for ( const q of T.S ) if ( q.off && ! q.brink && ! ( q.wet && q.wet < 1 ) ) low( ...[ q.p[ 0 ], q.p[ 1 ] - Math.abs( q.r[ 1 ] ) * ( q.wall + 0.5 ) - 0.8 - ( q.ride ? 1.6 * q.ride : q.aloft ? 1.8 : 3.4 ), q.p[ 2 ], q.wet || q.aloft && q.p[ 1 ] < 8 ? q.wall + 3 : 9 ], 0.45 ); // (a flight that comes down on water: as wide)
+	// (under a shortcut: deeper the further it is from the road; and nothing grows in its way)
+	const ways = []; for ( const q of T.shorts ) for ( let s = q.from - 6; s <= q.to + 6; s += 2 ) { const u = q.u( s ), w = q.land ?? q.w, wall = T.wall( s ), beyond = Math.abs( u ) - w - wall, [ x, y, z ] = T.place( s, u, 0 ); ways.push( [ x, z, w + 1.5 ] ); if ( beyond > - 2 ) low( x, y - Math.min( 9, 3.4 + 0.7 * Math.max( 0, beyond ) ), z, w + Math.min( 5, Math.max( 0, beyond * 0.5 ) ), 1.1 ); }
 	// (a hollow log lies in a trench; a temple on level ground)
 	const spots = spotsOf( T ), flats = spots.filter( ( q ) => q.level !== undefined );
 	for ( const q of T.def.sights ?? [] ) if ( q.kind === 'log' ) for ( let a = - 8; a <= q.len + 8; a += 3 ) { const [ x, y, z ] = T.place( q.s + a, 0, 0 ); low( x, y - LOG - 1.2, z, LOG + 1, 1.2 ); }
@@ -56,7 +58,7 @@ export function landOf( T ) {
 		return y;
 
 	};
-	return { heightAt, water, away: ( x, z ) => near( x, z )?.d ?? 72, clear: ( x, z ) => near( x, z )?.clear ?? 60, lake, box, n, spots };
+	return { heightAt, water, away: ( x, z ) => near( x, z )?.d ?? 72, clear: ( x, z ) => { let c = near( x, z )?.clear ?? 60; for ( const [ X, Z, w ] of ways ) c = Math.min( c, Math.hypot( X - x, Z - z ) - w ); return c; }, lake, box, n, spots };
 
 }
 

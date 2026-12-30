@@ -30,7 +30,7 @@ export function createItems( { rand = Math.random, tell = () => {}, said = () =>
 	const near = ( list, s, r, f ) => { for ( let i = 0; i < list.length; i ++ ) if ( abs( list[ i ].s - s ) < r ) f( list[ i ], i ); };
 	const add = ( q, late = 0 ) => { const t = { ...q, t: 0, live: LIVES[ q.kind ] }; things.push( t ); if ( things.length > MOST ) things.shift(); for ( ; late > 0; late -= 1 / 60 ) move( t, 1 / 60, [] ); return t; };
 	/** between the walls, or, in a cave, on round it. → did a wall stop it? */
-	const keep = ( t ) => { const r = R.round( t.d ); if ( r ) { t.u = R.across( t.d, t.u ); return false; } const w = R.wall( t.d ) - 0.5; if ( abs( t.u ) <= w ) return false; t.u = sign( t.u ) * w; return true; };
+	const keep = ( t ) => { const r = R.round( t.d ); if ( r ) { t.u = R.across( t.d, t.u ); return false; } const w = R.wall( t.d, t.u ) - 0.5; if ( abs( t.u ) <= w ) return false; t.u = sign( t.u ) * w; return true; };
 	/** what it's after: who it was sent for */
 	const aim = ( t, all ) => all.find( ( q ) => q.id === t.at );
 	function move( t, dt, all ) {

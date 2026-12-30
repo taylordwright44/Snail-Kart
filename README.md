@@ -37,6 +37,8 @@ Some tracks go over the sea, where a kart grows floats and slides more, and thro
 a thumb, forward and back), and each hoop gone through is a boost. Close behind someone their slipstream pulls you along; a second or so of it throws
 you forward.
 
+Some bends have a shortcut over the inside, with nothing on either side to stop a fall: a log in *Snail Trail*, a leap in *Shell Summit* that takes a boost, small caps in *Glowcap Hollow*.
+
 Laps can be on other tracks (the lobby's *Portals*): the first and last are at home, every other one in between is somewhere else,
 picked at random as the race starts.
 
