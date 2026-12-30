@@ -8,7 +8,7 @@
 //   mounds:  [ { s, u, r, h } ]      hills to jump off            springs: [ { s, u, r, up } ]    thrown up at up m/s
 //   shorts:  [ { s, len, us, w, look?, gap?, rise?, caps?, coins? } ]        a way off the road, over the inside of a bend, and a drop on both sides: us: how far across,
 //              at even steps along it (drawn smooth: near them, not through them). A deck ( gap: [ k, k ]: none there, and up by rise before it, and land: how wide where they come down ), or caps: up, and it's small bouncy ones. The wall's open only
-//              where it leaves and comes back ( q.open( s ) )
+//              where it leaves and comes back ( q.open( s ) ); between, a rail on each side holds them ( q.wide( s ): how far from its middle )
 //   rocks:   [ { s, u, r, look? } ]  to go round (look: which of props.js's, if not the place's own)
 //   bouncy:  [ { s, len, up? } ]     no road, only caps ( C.caps: [ { s, u, r, up } ] ), side by side, some missing: up you go, wherever you land
 //   waves:   [ { s, len, every, high, speed } ]                              coming at you
@@ -41,20 +41,23 @@ export function createCourse( T, def ) {
 		const q = { h: 0, w: 2.4, coins: 0, ...d, s: wrap( d.s ), side: sign( d.us[ d.us.length >> 1 ] ) }, l = d.us, n = l.length - 1, p = ( i ) => l[ max( 0, min( n, i ) ) ];
 		q.u = ( s ) => { const x = max( 0, min( n, ( s - q.s ) / q.len * n ) ), i = min( n - 1, floor( x ) ), t = x - i, a = p( i - 1 ), b = p( i ), c = p( i + 1 ), e = p( i + 2 ); return ( ( 1 - t ) ** 3 * a + ( 3 * t ** 3 - 6 * t * t + 4 ) * b + ( - 3 * t ** 3 + 3 * t * t + 3 * t + 1 ) * c + t ** 3 * e ) / 6; };
 		const off = ( s ) => abs( q.u( s ) ) + q.w > base( s ).w; q.from = q.s; while ( ! off( q.from ) ) q.from += 0.5; q.to = q.s + q.len; while ( ! off( q.to ) ) q.to -= 0.5;
-		q.open = ( s ) => base( s ).brink || abs( q.u( s ) ) - q.w < base( s ).wall + 1.6; 
+		const down = q.gap ? q.s + q.len * q.gap[ 1 ] : 0; q.rim = q.caps ? 0.9 * ( q.w + 1 ) : 0;
+		q.wide = ( s ) => q.rim || ( ! q.land || s < q.s + q.len * q.gap[ 0 ] ? q.w : q.land + ( q.w - q.land ) * max( 0, min( 1, ( s - down - 85 ) / 45 ) ) );
+		q.edge = ( s ) => { const b = base( s ); return b.brink ? b.w + 0.7 : b.wall; }; q.open = ( s ) => abs( q.u( s ) ) - q.wide( s ) < q.edge( s ) + 1.6;
+		q.over = ( s ) => !! q.gap && s > q.s + q.len * q.gap[ 0 ] && s < down; 
 		// (which way it points there, against the road, and how sharply it bends in all, + right)
 		q.far = ( s ) => max( 0.35, 1 - base( s ).kr * q.u( s ) ); q.aim = ( s ) => atan2( ( q.u( s + 2 ) - q.u( s - 2 ) ) / 4, q.far( s ) ); q.bend = ( s ) => ( base( s ).kr + ( q.aim( s + 3 ) - q.aim( s - 3 ) ) / 6 ) / q.far( s ); return q;
 
 	} ), short = ( s ) => { for ( const q of shorts ) if ( s >= q.s && s < q.s + q.len ) return q; return null; };
 	for ( const q of shorts ) if ( ! q.caps ) {
 
-		const part = ( s, e, up ) => { const o = {}; tops.push( { s, len: e - s, short: q, look: q.look, kind: DECK, pts: [ [ 0, q.u( s ), 0, q.w ] ], at( x ) { o.u = q.u( x ); o.w = up || ! q.land ? q.w : q.land + ( q.w - q.land ) * max( 0, min( 1, ( x - s - 85 ) / 45 ) ); o.h = 0.04 + ( up ? q.rise * max( 0, 1 - ( e - x ) / 12 ) : 0 ); return o; } } ); };
+		const part = ( s, e, up ) => { const o = {}; tops.push( { s, len: e - s, short: q, look: q.look, kind: DECK, pts: [ [ 0, q.u( s ), 0, q.w ] ], at( x ) { o.u = q.u( x ); o.w = q.wide( x ); o.h = 0.04 + ( up ? q.rise * max( 0, 1 - ( e - x ) / 12 ) : 0 ); return o; } } ); };
 		if ( q.gap ) { part( q.from, q.s + q.len * q.gap[ 0 ], true ); part( q.s + q.len * q.gap[ 1 ], q.to ); } else part( q.from, q.to );
 
 	}
 	// (caps: row after row, every other one half a cap over; what's left out is by where it is, so the same for everyone)
 	const CAP = 5.6, HIGH = 1.1, bouncy = def.bouncy ?? [], caps = bouncy.flatMap( ( q ) => { const l = [], rows = Math.round( ( q.len - 2 * CAP ) / 7.4 ), wide0 = T.at( q.s + q.len / 2 ).wall, n = Math.max( 1, Math.round( wide0 / 4.4 ) ); for ( let i = 0; i <= rows; i ++ ) for ( let j = 0; j <= n - i % 2; j ++ ) { if ( i > 2 && i < rows - 1 && ( i * 7 + j * 5 ) % 11 === 3 ) continue; l.push( { s: q.s + CAP - 1.5 + ( q.len - 2 * CAP + 3 ) * i / rows, u: ( j - ( n - i % 2 ) / 2 ) * 2 * ( wide0 - 2 ) / n, r: CAP, up: q.up ?? 9.5, cap: true } ); } return l; } );
-	for ( const q of shorts ) if ( q.caps ) { const R = q.w + 1, clear = ( s ) => abs( q.u( s ) ) < base( s ).wall + 0.6; let a = q.from, z = q.to; while ( clear( a ) ) a += 0.5; while ( clear( z ) ) z -= 0.5; const n = Math.round( ( z - a ) / ( R * 1.5 ) ); for ( let i = 0; i <= n; i ++ ) { const s = a + ( z - a ) * i / n; caps.push( { s, u: q.u( s ), r: R, up: q.caps, cap: true, short: q } ); } }
+	for ( const q of shorts ) if ( q.caps ) { const R = q.w + 1, clear = ( s ) => abs( q.u( s ) ) + q.rim < base( s ).wall + 0.4; let a = q.from, z = q.to; while ( clear( a ) ) a += 0.5; while ( clear( z ) ) z -= 0.5; const n = Math.round( ( z - a ) / ( R * 1.05 ) ); for ( let i = 0; i <= n; i ++ ) { const s = a + ( z - a ) * i / n; caps.push( { s, u: q.u( s ), r: R, up: q.caps, cap: true, short: q } ); } }
 	const lists = { caps, tops, holes, mounds: def.mounds ?? [], springs: def.springs ?? [], rocks: def.rocks ?? [], hazards: ( def.hazards ?? [] ).map( ( q, id ) => ( { by: 0, len: 0, phase: 0, ...q, id } ) ) };
 	// (in cuts along it: only what's near is looked at)
 	const cuts = Array.from( { length: Math.ceil( L / CUT ) + 1 }, () => ( { caps: [], tops: [], holes: [], mounds: [], springs: [], rocks: [], hazards: [] } ) ), n = cuts.length;
@@ -74,7 +77,7 @@ export function createCourse( T, def ) {
 			s = wrap( s ); const c = near( s ), sea = inside( seas, s ), air = inside( airs, s ); o.kind = sea ? SEA : inside( fields, s ) ? FIELD : ROAD; o.h = 0; o.top = null;
 			if ( air && ! air.w || ( opens.length && abs( u ) > wide( s ) + 0.7 && inside( opens, s ) ) ) o.h = null;
 			else for ( const q of c.holes ) if ( s >= q.s && s < q.s + q.len && abs( du( s, u, q.u ) ) < q.w ) { o.h = null; break; }
-			const way = shorts.length ? short( s ) : null; if ( way && u * way.side > base( s ).wall ) { o.h = null; for ( const m of c.caps ) { const d = hypot( m.s - s, m.u - u ) / m.r; if ( m.short && d < 1 ) o.h = max( o.h ?? - 9, - HIGH * m.r / CAP * d * d ); } }
+			const way = shorts.length ? short( s ) : null; if ( way && u * way.side > way.edge( s ) && ! ( way.open( s ) && s > way.from && s < way.to && u * way.side < abs( way.u( s ) ) ) ) { o.h = null; for ( const m of c.caps ) { const d = hypot( m.s - s, m.u - u ) / m.r; if ( m.short && d < 1 ) o.h = max( o.h ?? - 9, - HIGH * m.r / CAP * d * d ); } }
 			if ( bouncy.length && inside( bouncy, s ) ) { o.h = null; for ( const m of c.caps ) { const d = hypot( m.s - s, m.u - u ) / m.r; if ( d < 1 ) o.h = max( o.h ?? - 9, - HIGH * d * d ); } return o; }
 			if ( o.h === 0 ) { if ( sea ) o.h = swell( s ); for ( const m of c.mounds ) { const d = hypot( m.s - s, du( s, m.u, u ) ) / m.r; if ( d < 1 ) o.h = max( o.h, m.h * ( 0.5 + 0.5 * cos( PI * d ) ) ); } }
 			for ( const q of c.tops ) if ( s >= q.s && s < q.s + q.len ) { const a = q.at( s ); if ( abs( u - a.u ) < a.w + 0.3 && a.h <= h + STEP_UP && ( o.h === null || a.h >= o.h ) ) { o.h = a.h; o.kind = q.ramp ? o.kind === SEA ? ROAD : o.kind : DECK; o.top = q; } }
@@ -85,10 +88,10 @@ export function createCourse( T, def ) {
 		pit( s, u ) { s = wrap( s ); for ( const q of near( s ).holes ) if ( ! q.over && s > q.s + 1.2 && s < q.s + q.len - 0.6 && abs( du( s, u, q.u ) ) < q.w - 0.5 ) return q; return null; },
 		floor: ( s, u = 0, h = Infinity ) => C.surf( s, u, h ).h,
 		/** what's in the way, beside: { u: where it stops, side } or null (the side of a ramp, or of a bridge that's too low to go under) */
-		block( s, u, h, o ) { s = wrap( s ); for ( const q of near( s ).tops ) if ( s >= q.s + 1 && s < q.s + q.len ) { const a = q.at( s ); if ( a.h > h + STEP_UP && ( q.solid || a.h < h + 2.3 ) && abs( u - a.u ) < a.w + SIDES ) { o.side = u < a.u ? - 1 : 1; o.u = a.u + o.side * ( a.w + SIDES ); return o; } } return null; },
+		block( s, u, h, o ) { s = wrap( s ); const way = shorts.length ? short( s ) : null, x = way ? u * way.side : 0; if ( way && h > - 0.5 && x > way.edge( s ) + 1.2 && ! way.open( s ) && ! way.over( s ) ) { const least = abs( way.u( s ) ) - way.wide( s ) + SIDES; if ( x < least ) { o.side = way.side; o.u = way.side * least; return o; } } for ( const q of near( s ).tops ) if ( s >= q.s + 1 && s < q.s + q.len ) { const a = q.at( s ); if ( a.h > h + STEP_UP && ( q.solid || a.h < h + 2.3 ) && abs( u - a.u ) < a.w + SIDES ) { o.side = u < a.u ? - 1 : 1; o.u = a.u + o.side * ( a.w + SIDES ); return o; } } return null; },
 		/** a rock they're in, or null */
 		rock( s, u, h ) { s = wrap( s ); for ( const q of near( s ).rocks ) if ( h < q.r * 1.6 && hypot( q.s - s, du( s, q.u, u ) ) < q.r + SIDES ) return q; return null; },
-		spring( s, u, h ) { s = wrap( s ); if ( h < 0.7 ) { for ( const q of near( s ).springs ) if ( hypot( q.s - s, du( s, q.u, u ) ) < q.r ) return q; for ( const q of near( s ).caps ) if ( hypot( q.s - s, q.u - u ) < q.r ) return q; } return null; },
+		spring( s, u, h ) { s = wrap( s ); if ( h < 0.7 ) { for ( const q of near( s ).springs ) if ( hypot( q.s - s, du( s, q.u, u ) ) < q.r ) return q; for ( const q of near( s ).caps ) if ( ! ( q.short && u * q.short.side < q.short.edge( s ) ) /* (not from the road) */ && hypot( q.s - s, q.u - u ) < q.r ) return q; } return null; },
 		/** where a hazard is at t: { s, u, h, on } */
 		where( q, t = clock.t, o = {} ) {
 
@@ -120,8 +123,19 @@ export function createCourse( T, def ) {
 		}
 	}, spot = {}, firm = {}, block = {}, gap = ( a, b ) => mod( a - b + L / 2, L ) - L / 2;
 	void sign;
+	// (a row of coins is a promise: it goes round holes and rocks, and there's none straight on from its end either. us: how far across each was to be → where it is)
+	const CLEAR = 46, bad = ( s, u, m ) => { s = wrap( s ); if ( inside( def.bouncy ?? [], s ) ) return [ - 1, 0, 1 ].some( ( x ) => C.surf( s, u + x * m, Infinity, {} ).h === null ); if ( C.pits( s, u, m ) && C.surf( s, u, Infinity, {} ).kind !== DECK ) return true; for ( const q of near( s ).rocks ) if ( hypot( q.s - s, du( s, q.u, u ) ) < q.r + m + 0.6 ) return true; return false; };
+	const safe = ( s0, g, us, m = 2.4 ) => {
+
+		const n = us.length, on = n > 1 ? ( us[ n - 1 ] - us[ n - 2 ] ) / g : 0, clear = ( i, u ) => { const s = s0 + i * g, b = base( s ); if ( ! T.round( s ) && abs( u ) > b.wall - 1.8 && abs( u ) > abs( us[ i ] ) ) return false; if ( abs( u - us[ i ] ) > 0.1 && [ - 1.5, 1.5 ].some( ( x ) => C.surf( s, u + x, Infinity, {} ).h === null ) ) return false; for ( let x = - g / 2; x < ( i === n - 1 ? CLEAR : g / 2 ); x += 0.8 ) if ( bad( s + x, x > g / 2 ? u + on * ( x - x * x / 120 ) : u, m ) ) return false; return true; };
+		if ( us.every( ( u, i ) => clear( i, u ) ) ) return us;
+		const M = 28, W = 2 * M + 1, off = ( j ) => ( j - M ) * 0.5, most = Math.ceil( g * 0.3 / 0.5 ), from = []; let cost = null; // (the least far from where it was to be, and never turning sharply)
+		for ( let i = 0; i < n; i ++ ) { const now = new Float64Array( W ).fill( Infinity ), by = new Int16Array( W ); for ( let j = 0; j < W; j ++ ) { if ( ! clear( i, us[ i ] + off( j ) ) ) continue; let c = i ? Infinity : 0; if ( i ) for ( let p = max( 0, j - most ); p <= min( W - 1, j + most ); p ++ ) { const v = cost[ p ] + 3 * ( off( j ) - off( p ) ) ** 2; if ( v < c ) { c = v; by[ j ] = p; } } now[ j ] = c + 0.05 * off( j ) ** 2; } cost = now; from.push( by ); }
+		let j = cost.indexOf( min( ...cost ) ); if ( cost[ j ] === Infinity ) return m > 1 ? safe( s0, g, us, m - 0.5 ) : us; const l = []; for ( let i = n - 1; i >= 0; i -- ) { l[ i ] = us[ i ] + off( j ); j = from[ i ][ j ]; } return l;
+
+	};
 	// ---- coins in rows, boxes side by side: each where it hangs, over whatever's there ( low: under a bridge )
-	C.coins = ( def.coins ?? [] ).flatMap( ( { s, n = 6, gap: g = 3.2, u = 0, u2 = u, h = 0, arc = 0, sway = 0, low } ) => Array.from( { length: n }, ( _, i ) => { const k = n > 1 ? i / ( n - 1 ) : 0, at = wrap( s + i * g ), x = T.across( at, u + ( u2 - u ) * k + sway * sin( k * PI * 2 ) ), f = C.surf( at, x, low ? 1 : Infinity, {} ).h ?? 0; return { s: at, u: x, h: f + 0.8 + h + arc * sin( PI * k ) }; } ) );
+	C.coins = ( def.coins ?? [] ).flatMap( ( { s, n = 6, gap: g = 3.2, u = 0, u2 = u, h = 0, arc = 0, sway = 0, low } ) => safe( s, g, Array.from( { length: n }, ( _, i ) => { const k = n > 1 ? i / ( n - 1 ) : 0; return u + ( u2 - u ) * k + sway * sin( k * PI * 2 ); } ) ).map( ( to, i ) => { const k = n > 1 ? i / ( n - 1 ) : 0, at = wrap( s + i * g ), x = T.across( at, to ), f = C.surf( at, x, low ? 1 : Infinity, {} ).h ?? 0; return { s: at, u: x, h: f + 0.8 + h + arc * sin( PI * k ) }; } ) );
 	for ( const q of shorts ) for ( let i = 0; i < q.coins; i ++ ) { const s = q.from + 4 + ( q.to - q.from - 8 ) * i / ( q.coins - 1 ), u = q.u( s ); C.coins.push( { s: wrap( s ), u, h: ( C.surf( s, u, Infinity, {} ).h ?? 3 ) + ( q.caps ? 1.6 : 0.8 ) } ); }
 	C.boxes = ( def.boxes ?? [] ).flatMap( ( { s, us = [ - 4.5, - 1.5, 1.5, 4.5 ], h = 0, low } ) => us.map( ( u ) => ( { s: wrap( s ), u, h: ( C.surf( s, u, low ? 1 : Infinity, {} ).h ?? 0 ) + 1 + h } ) ) );
 	return C;

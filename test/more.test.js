@@ -101,19 +101,60 @@ test( 'hills: at a racing speed every one throws them, much the same each time; 
 	} }
 
 } );
-test( 'shortcuts: quicker than the road for who keeps to one, and a fall for who does not', () => {
+test( 'shortcuts: quicker than the road for who keeps to one, and clumsy hands keep to one too', () => {
 
 	const found = [ ...TRACKS.keys() ].flatMap( ( n ) => getTrack( n ).shorts.map( ( q ) => ( { W: getTrack( n ), q } ) ) ); assert.ok( found.length >= 3 );
 	for ( const { W, q } of found ) {
 
 		// (chance always one way, or the other: over it, or round by the road)
-		const go = ( take, seed ) => { clock.t = seed * 1.7; const k = newKart( q.s - 75, seed - 1.5 ), drive = createDriver( { skill: 0.9, rand: () => ( take ? 0 : 0.99 ) } ); k.v = 34; let t = 0, off = 0, out = false; while ( k.d < q.s + q.len + 30 && t < 25 ) { if ( q.gap && k.d < q.s + q.len * q.gap[ 0 ] ) k.boost = 4; stepKart( W, k, drive( W, k ) ); clock.t += DT; t += DT; out ||= !! k.out; if ( k.d > q.from + 8 && k.d < q.to - 8 ) off = Math.max( off, Math.abs( k.u - q.u( k.d ) ) ); } return { t, off, out }; };
+		const go = ( take, seed ) => { clock.t = seed * 1.7; const k = newKart( q.s - 75, seed - 1.5 ), drive = createDriver( { skill: 0.9, rand: () => ( take ? 0 : 0.99 ) } ); k.v = 34; let t = 0, off = 0, out = false; while ( k.d < q.s + q.len + 30 && t < 25 ) { stepKart( W, k, drive( W, k ) ); clock.t += DT; t += DT; out ||= !! k.out; if ( k.d > q.from + 8 && k.d < q.to - 8 ) off = Math.max( off, Math.abs( k.u - q.u( k.d ) ) ); } return { t, off, out }; };
 		const cut = [ 0, 1, 2, 3 ].map( ( s ) => go( true, s ) ), road = [ 0, 1, 2, 3 ].map( ( s ) => go( false, s ) ), mean = ( l ) => l.reduce( ( t, r ) => t + r.t, 0 ) / l.length; const on = cut.filter( ( r ) => r.off < 8 );
 		assert.ok( on.length >= 2 && on.every( ( r ) => ! r.out ), `${ W.name }: ${ JSON.stringify( cut ) }` ); assert.ok( road.every( ( r ) => r.off > 8 ), 'the road is the road' ); assert.ok( mean( on ) < mean( road ) - 0.25, `${ W.name }: ${ mean( on ) } for ${ mean( road ) }` );
 		// (no floor beside it, nor beyond the wall; the wall's there again in between)
 		const s = q.s + q.len * 0.62, u = q.u( s ), wide = ( q.land ?? q.w ) + 1.4; assert.equal( W.floor( s, u + wide ), null ); assert.equal( W.floor( s, u - wide ), null ); assert.ok( W.floor( s, u ) !== null );
 		if ( ! q.open( s ) ) assert.equal( W.wall( s, q.side * W.at( s ).w ), W.wall( s ) );
-		if ( q.gap ) { const a = q.s + q.len * q.gap[ 0 ], leap = ( v ) => { const k = newKart( a - 30, q.u( a - 30 ) ); while ( k.d < q.s + q.len * q.gap[ 1 ] + 20 && ! k.out ) { Object.assign( k, { v, w: 0 } ); if ( k.ground ) Object.assign( k, { a: q.aim( k.d ), u: q.u( k.d ) } ); stepKart( W, k, { steer: 0, gas: 1 } ); } return ! k.out; }; assert.ok( ! leap( TOP * 1.09 ), 'not without a boost' ); assert.ok( leap( TOP * 1.28 ), 'with one' ); }
+		// (steering looked at only every quarter second, and wrong by a good deal; in crooked, slow or boosted: no fall, but for a very slow leap)
+		let fell = 0; for ( let n = 0; n < 60; n ++ ) {
+
+			const r = mulberry32( n + 1 ); let at = q.from; while ( Math.abs( q.u( at ) ) < q.edge( at ) - 1 ) at += 1;
+			const k = newKart( at, q.u( at ) + ( r() - 0.5 ) * 3 ); k.v = 28 + 10 * r(); k.a = q.aim( at ) + ( r() - 0.5 ) * 0.5; if ( n % 3 === 0 ) k.boost = 2; let i = { steer: 0, gas: 1 }, t = 0, next = 0;
+			while ( k.d < q.to - 4 && ! k.out && t < 20 ) { if ( t >= next ) { next += 0.25; const e = k.d + 14, want = Math.atan2( q.u( e ) - k.u, 14 * q.far( e ) ); i = { steer: Math.max( - 1, Math.min( 1, ( want - k.a ) * 2.5 + q.bend( e ) * k.v + ( r() - 0.5 ) * 1.2 ) ), gas: 1 }; } stepKart( W, k, i ); t += DT; }
+			if ( k.out || t >= 20 ) { fell ++; if ( process.env.SHOW ) console.log( W.name, n, k.d.toFixed( 0 ), k.u.toFixed( 1 ), 'of', q.u( k.d ).toFixed( 1 ), 'v', k.v.toFixed( 0 ), t.toFixed( 1 ) ); }
+
+		}
+		assert.ok( fell <= 1, `${ W.name }: ${ fell } of 60 fell` );
+		if ( q.gap ) { const a = q.s + q.len * q.gap[ 0 ], k = newKart( a - 30, q.u( a - 30 ) ); while ( k.d < q.s + q.len * q.gap[ 1 ] + 20 && ! k.out ) { Object.assign( k, { v: TOP * 0.83, w: 0 } ); if ( k.ground ) Object.assign( k, { a: q.aim( k.d ), u: q.u( k.d ) } ); stepKart( W, k, { steer: 0, gas: 1 } ); } assert.ok( ! k.out, 'over it well under top speed' ); }
+
+	}
+
+} );
+
+test( 'coins lead nobody astray: along every row, and straight on from its end, there is no hole and no rock', () => {
+
+	for ( let n = 0; n < TRACKS.length; n ++ ) {
+
+		const W = getTrack( n ); let first = 0;
+		for ( const q of W.def.coins ) {
+
+			const N = q.n ?? 6, g = q.gap ?? 3.2, row = W.coins.slice( first, first + N ), end = q.s + ( N - 1 ) * g; first += N;
+			if ( W.mode( W.wrap( q.s ), 0, 0 ) || W.mode( W.wrap( end ), 0, 0 ) || W.def.ramps.some( ( r ) => r.gap && r.s < end + 5 && r.s + r.len + r.gap > q.s ) ) continue;
+			const at = ( s ) => { const f = Math.max( 0, Math.min( N - 1, ( s - q.s ) / g ) ), i = Math.min( N - 2, Math.floor( f ) ); return row[ i ].u + W.across( row[ i ].s, row[ i + 1 ].u - row[ i ].u ) * ( f - i ); };
+			for ( const v of [ 28, 34, 38 ] ) {
+
+				const k = newKart( q.s - 8, at( q.s ) ); k.v = v; k.h = W.surf( k.d, k.u, Infinity, {} ).h ?? 0; let on = null;
+				for ( let t = 0; t < 14 && k.d < end + 30 && ! k.dizzy; t += DT ) {
+
+					if ( ( W.def.bouncy ?? [] ).some( ( b ) => W.wrap( k.d ) > b.s - 8 && W.wrap( k.d ) < b.s + b.len + 8 ) ) break; // (caps: up and down anyway)
+					const e = k.d + 13; let want = 0; if ( e < end + 1 ) want = Math.atan2( W.across( k.d, at( e ) - k.u ), 13 ); else { on ??= Math.atan2( at( end ) - at( end - 13 ), 13 ); want = on * Math.max( 0, 1 - ( k.d - end ) / 60 ); }
+					stepKart( W, k, { steer: Math.max( - 1, Math.min( 1, ( want - k.a ) * 3 + ( W.at( W.wrap( k.d ) ).kr ?? 0 ) * k.v ) ), gas: 1 } );
+					assert.ok( ! k.out && k.h > - 0.35, `${ W.name }: the coins at ${ q.s.toFixed( 0 ) } lead into a hole ${ ( k.d - q.s ).toFixed( 0 ) } m on, at ${ v } m/s` );
+					assert.ok( ! W.rock( W.wrap( k.d ), k.u, k.h ), `${ W.name }: the coins at ${ q.s.toFixed( 0 ) } lead into a rock ${ ( k.d - q.s ).toFixed( 0 ) } m on, at ${ v } m/s` );
+
+				}
+
+			}
+
+		}
 
 	}
 

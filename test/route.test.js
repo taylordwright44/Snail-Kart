@@ -37,3 +37,15 @@ test( 'held upside down: stood still it stays, a hop comes back to the road; no 
 	const up = newKart( 150 ); for ( let i = 0; i < 1200; i ++ ) { stepKart( B, up, { steer: 0, gas: 1 } ); assert.ok( Math.abs( up.u ) <= B.wall( up.d ) - HALF + 0.01 ); } assert.ok( up.d > 300, `${ up.d }` );
 
 } );
+
+test( 'speed pads work on whichever track the lap is on, the same as on their own', () => {
+
+	for ( const [ first, second ] of [ [ 0, 1 ], [ 1, 0 ], [ 3, 1 ], [ 1, 5 ], [ 0, 2 ], [ 0, 4 ], [ 1, 3 ] ] ) {
+
+		const F = getTrack( first ), W = getTrack( second ), way = createRoute( [ F, W ] ), on = ( T, d, u ) => { const k = newKart( d, u ); k.h = T.surf( d, u, Infinity, {} ).h ?? 0; k.v = 30; stepKart( T, k, { steer: 0, gas: 1 } ); return !! k.padded; };
+		let some = 0; for ( const p of W.pads ) { const s = p.s + p.len / 2, u = p.u ?? 0; if ( ! on( W, s, u ) ) continue; some ++; assert.ok( on( way, F.L + s, u ), `${ W.name }, come to from ${ F.name }: the pad at ${ s.toFixed( 0 ) }` ); }
+		assert.ok( some > 2 ); for ( const p of F.pads ) { const s = p.s + p.len / 2; if ( s < W.L && ! W.pad( s, 0, 2 ) ) assert.ok( ! on( way, F.L + s, 0 ), 'and none where only the first has one' ); }
+
+	}
+
+} );

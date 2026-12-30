@@ -5,7 +5,7 @@ import { song } from './render/themes.js';
 import { createEngine } from './render/engine.js';
 import { loadModels } from './render/kart-view.js';
 import { createGame } from './game/game.js';
-import { COLORS, ownColor } from './game/colors.js';
+import { COLORS, hex, ownColor } from './game/colors.js';
 import { known } from './game/characters.js';
 import { clean, point, PRESETS } from './game/tune.js';
 import { createInput } from './game/input.js';
@@ -22,8 +22,8 @@ import { createMusic, MUSIC } from './game/music.js';
 import { U } from './render/shade.js';
 
 const q = new URLSearchParams( location.search ), load = document.querySelector( '#load' ), calm = matchMedia( '(prefers-reduced-motion: reduce)' ).matches; document.title = GAME_NAME;
-const me = { name: q.get( 'name' ) ?? saved( 'name', '' ), color: saved( 'color' ), character: known( q.get( 'character' ) ?? saved( 'character' ) ), tune: clean( saved( 'tune' ) ) }; if ( ! COLORS.includes( me.color ) ) me.color = COLORS[ Math.floor( Math.random() * COLORS.length ) ];
-const look = () => ( { color: me.color, character: me.character, tune: me.tune } ), myName = () => ( me.name || 'Snail' ).slice( 0, 18 ), say = ( t ) => { load.querySelector( 'p' ).textContent = t; };
+const me = { name: q.get( 'name' ) ?? saved( 'name', '' ), color: saved( 'color' ), character: known( q.get( 'character' ) ?? saved( 'character' ) ), fur: hex( saved( 'fur' ) ), tune: clean( saved( 'tune' ) ) }; if ( ! COLORS.includes( me.color ) ) me.color = COLORS[ Math.floor( Math.random() * COLORS.length ) ];
+const look = () => ( { color: me.color, fur: me.fur, character: me.character, tune: me.tune } ), myName = () => ( me.name || 'Snail' ).slice( 0, 18 ), say = ( t ) => { load.querySelector( 'p' ).textContent = t; };
 // (what a ban goes by: made up here, says nothing about anyone)
 let tag = saved( 'tag' ); if ( typeof tag !== 'string' ) save( 'tag', tag = [ ...crypto.getRandomValues( new Uint8Array( 12 ) ) ].map( ( v ) => v.toString( 16 ).padStart( 2, '0' ) ).join( '' ) );
 
@@ -62,6 +62,7 @@ try {
 
 		},
 		color( c ) { me.color = c; save( 'color', c ); online?.setLook( look() ); ui.redraw(); },
+		fur( c ) { me.fur = hex( c ); save( 'fur', me.fur ); online?.setLook( look() ); ui.redraw(); },
 		character( c ) { me.character = known( c ); save( 'character', me.character ); online?.setLook( look() ); ui.redraw(); },
 		tune( v ) { const [ i, by ] = v.split( ',' ).map( Number ); retune( point( me.tune, i, by ) ); }, preset( i ) { retune( clean( PRESETS[ + i ]?.[ 1 ] ) ); },
 		async copy( _, b ) { const url = `${ location.origin }${ location.pathname }?join=${ online.code }`; try { await navigator.clipboard.writeText( url ); b.textContent = 'Copied'; } catch { prompt( 'Invite link:', url ); } },

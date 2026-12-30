@@ -3,6 +3,7 @@
 //   totems, torches: one either side      vines: a gate of branches      head, ruin, falls: off at u      temple: straight on
 //   from s, on m further, where the road turns off      tree: in the middle of the turn that goes round it ( round: m, once about ), its crown over it all; great: a mushroom there instead      snake: its coils round a loop      log: to drive through, from s, len
 //   mouth: the way in through a monkey's      hall: columns and beams from s, len      glows: mushrooms along both edges from s, len, their light on it
+//   smoker: the caterpillar with his hookah, off at u, his face to whoever's coming (caterpillar.js)
 //   spotsOf( T )  → [ { kind, x, z, yaw, k, r, level? } ]     what stands on the ground, and how much room it needs     no graphics made
 //   createSights( root, T, land )  → { update( camera position ) } or null
 import * as THREE from 'three/webgpu';
@@ -11,6 +12,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BITS, KINDS } from './props.js';
 import { mulberry32 } from './noise.js';
 import { U, toon } from './shade.js';
+import { createCaterpillar } from './caterpillar.js';
 
 const { PI } = Math, SEEN = 420;
 export const LOG = 12.5; // m: a hollow log's inside, from its middle
@@ -24,6 +26,7 @@ export function spotsOf( T ) {
 		if ( q.kind === 'totems' ) for ( const d of [ - 1, 1 ] ) spot( d > 0 ? 'totem' : 'totem2', q.s, d * ( T.wall( q.s ) + 3.4 ), { k: 1.15 } );
 		else if ( q.kind === 'head' ) spot( 'head', q.s, q.u, { k: 1.6 } ); else if ( q.kind === 'ruin' ) spot( 'ruin', q.s, q.u, { k: 1.4 } );
 		else if ( q.kind === 'falls' ) { const [ x, , z ] = T.place( q.s, 0, 0 ); spot( 'falls', q.s, q.u, { k: 1.7 } ); const o = out.at( - 1 ); o.yaw = Math.atan2( x - o.x, z - o.z ); }
+		else if ( q.kind === 'smoker' ) { const [ x, , z ] = T.place( q.s - 50, 0, 0 ); spot( 'smoker', q.s, q.u, { r: 7, top: T.at( q.s ).y + 2.4 } ); const o = out.at( - 1 ); o.yaw = Math.atan2( x - o.x, z - o.z ); for ( const k of [ 8, 16, 24 ] ) spot( 'clear', q.s - k, q.u * ( 1 - k / 50 ), { r: 3.5 } ); } // (and nothing in the way of the sight of him)
 		else if ( q.kind === 'log' ) for ( let a = 0; a <= q.len; a += 8 ) spot( 'log', q.s + a, 0, { r: LOG + 2.5 } ); // (nothing grows in it)
 		else if ( q.kind === 'temple' ) { const o = T.at( q.s ), l = Math.hypot( o.f[ 0 ], o.f[ 2 ] ), x = o.x + o.f[ 0 ] / l * q.on, z = o.z + o.f[ 2 ] / l * q.on; out.push( { kind: 'temple', x, z, yaw: Math.atan2( o.x - x, o.z - z ), k: 1.7, r: 40, level: o.y - 3 } ); }
 		else if ( q.kind === 'tree' || q.kind === 'great' ) { let x = 0, z = 0, n = 0; for ( let a = - q.round / 2; a < q.round / 2; a += 2 ) { const p = T.at( q.s + a ); x += p.x; z += p.z; n ++; } x /= n; z /= n; out.push( { kind: q.kind, x, z, yaw: 0, k: 1, r: q.kind === 'great' ? 30 : 34, level: 4, top: T.at( q.s + q.round / 2 ).y } ); }
@@ -51,7 +54,7 @@ export function createSights( root, T, land ) {
 	for ( const q of land.spots ) {
 
 		const y = land.heightAt( q.x, q.z ), m = new THREE.Matrix4().compose( v.set( q.x, y - 0.4, q.z ), q0.setFromEuler( e.set( 0, q.yaw, 0 ) ), s3.setScalar( q.k ) );
-		if ( q.kind === 'log' ) continue; if ( q.kind === 'tree' ) tree( m, q.top - y ); else if ( q.kind === 'great' ) great( m, q.top - y ); else if ( q.kind === 'falls' ) falls( m ); else put( q.kind, m );
+		if ( q.kind === 'log' || q.kind === 'clear' ) continue; if ( q.kind === 'smoker' ) { const c = createCaterpillar( root, { part: BITS.part, x: q.x, y: q.top, z: q.z, yaw: q.yaw, ground: y } ); moves.push( ( _, p ) => { c.group.visible = Math.hypot( p.x - q.x, p.z - q.z ) < 260; if ( c.group.visible ) c.update( p ); } ); continue; } if ( q.kind === 'tree' ) tree( m, q.top - y ); else if ( q.kind === 'great' ) great( m, q.top - y ); else if ( q.kind === 'falls' ) falls( m ); else put( q.kind, m );
 		if ( q.kind === 'temple' ) for ( const d of [ - 1, 1 ] ) torch( new THREE.Matrix4().copy( m ).multiply( M.makeTranslation( d * 4.6, 0, 20.5 ) ), 2.2 );
 
 	}
@@ -178,6 +181,6 @@ export function createSights( root, T, land ) {
 		fires.forEach( ( k, i ) => m.setMatrixAt( i, k ) ); m.computeBoundingSphere(); root.add( m );
 
 	}
-	return { update( p ) { const t = U.time.value; for ( const f of moves ) f( t ); for ( const o of seen ) { const b = o.geometry.boundingSphere; o.visible = v.copy( b.center ).applyMatrix4( o.matrixWorld ).distanceTo( p ) - b.radius < SEEN; } } };
+	return { update( p ) { const t = U.time.value; for ( const f of moves ) f( t, p ); for ( const o of seen ) { const b = o.geometry.boundingSphere; o.visible = v.copy( b.center ).applyMatrix4( o.matrixWorld ).distanceTo( p ) - b.radius < SEEN; } } };
 
 }

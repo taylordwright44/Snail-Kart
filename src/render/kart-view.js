@@ -1,11 +1,11 @@
 // Whoever drives (game/characters.js: public/models/<id>.glb) in a kart made here; the kart's body is its player's colour. On the sea
 // it grows floats, in the air wings, its wheels folded away.
-//   const models = await loadModels( renderer );  const v = createKartView( models, scene );  v.color = '#ff4d5e';  v.character = 'monkey';
+//   const models = await loadModels( renderer );  const v = createKartView( models, scene );  v.color = '#ff4d5e';  v.character = 'monkey';  v.fur = '#34c759' | null (as it is);
 //   v.update( T, { d, u, h, a, vd, w, st, s, l, g, b, mode, e, k, … }, dt )     (e, k: net/pack.js; another flip counted in k: it's flipped here)
 import * as THREE from 'three/webgpu';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { attribute, color, mix, mrt, normalView, positionViewDirection, texture, time, uniform, uv, float, vec3, vec4 } from 'three/tsl';
+import { attribute, color, max, min, smoothstep, mix, mrt, normalView, positionViewDirection, texture, time, uniform, uv, float, vec3, vec4 } from 'three/tsl';
 import { toon } from './shade.js';
 import { loadAll } from './assets.js';
 import { FLIP } from '../game/kart.js';
@@ -56,12 +56,16 @@ function parts() {
 
 }
 
+const NONE = new THREE.Vector4( 0, 0, 0, 0 ); // (three's own starts with a 1 in it: dyed black)
 export async function loadModels( renderer ) {
 
 	const ids = Object.keys( CHARACTERS ), all = await loadAll( renderer, ids ), who = {};
 	all.forEach( ( m, i ) => {
 
-		m.scene.traverse( ( o ) => { if ( o.isMesh ) { o.material = toon( { colorNode: texture( o.material.map, uv() ).rgb, rim: 0.35 } ); o.castShadow = true; o.frustumCulled = false; } } );
+		// (its fur or shell is what's orange and not dark; its face, eyes and ears aren't. As the kart's own: looked up as each is drawn)
+		const [ , bright ] = CHARACTERS[ ids[ i ] ].fur, fur = uniform( new THREE.Vector4() ).onObjectUpdate( ( { object }, self ) => { self.value.copy( object.userData.fur ?? NONE ); } );
+		const dyed = ( c ) => { const hi = max( c.r, c.g, c.b ), lo = min( c.r, c.g, c.b ), is = smoothstep( 0.62, 0.84, hi.sub( lo ).div( hi.add( 0.001 ) ) ).mul( smoothstep( 0.02, 0.09, c.g.sub( c.b ).div( hi.add( 0.001 ) ) ) ).mul( smoothstep( 0.14, 0.26, hi ) ); return mix( c, fur.xyz.mul( hi.div( bright ).min( 1.15 ) ), is.mul( fur.w ) ); };
+		m.scene.traverse( ( o ) => { if ( o.isMesh ) { o.material = toon( { colorNode: dyed( texture( o.material.map, uv() ).rgb ), rim: 0.35 } ); o.castShadow = true; o.frustumCulled = false; } } );
 		who[ ids[ i ] ] = { body: m.scene, clips: m.animations, sat: CHARACTERS[ ids[ i ] ].sits ? sit( m.scene, m.animations ) : null };
 
 	} );
@@ -93,23 +97,23 @@ export function createKartView( models, scene, character ) {
 	const wheels = WHEELS.map( ( [ x, y, z, r ], i ) => { const g = new THREE.Group(), w = new THREE.Mesh( P.wheel, P.mat ); w.userData.paint = paint; w.scale.setScalar( r ); w.castShadow = true; g.position.set( x, y, z ); g.add( w ); tilt.add( g ); return { g, w, x, y, z, r, front: i < 2 }; } );
 	const more = ( g, x, y, z ) => { const m = new THREE.Mesh( g, P.mat ); m.userData.paint = paint; m.castShadow = true; m.position.set( x, y, z ); m.visible = false; tilt.add( m ); return m; }, floats = more( P.floats, 0, 0, 0 ), wings = more( P.wings, 0, 0, 0 ), prop = more( P.prop, 0, 0.62, - 1.62 );
 	const film = new THREE.Mesh( P.ball, P.film ); film.position.y = 0.75; film.visible = false; film.renderOrder = 3; root.add( film );
-	let id = null, who, mixer, idle, cheers, ouch, head, neck, sat, limbs;
+	const fur = new THREE.Vector4( 0, 0, 0, 0 ); let id = null, who, mixer, idle, cheers, ouch, head, neck, sat, limbs;
 	const leave = () => { mixer.stopAllAction(); mixer.uncacheRoot( who ); who.traverse( ( o ) => o.skeleton?.dispose() ); who.removeFromParent(); };
 	const be = ( as ) => {
 
 		as = known( as ); if ( as === id ) return; if ( id ) leave(); id = as;
-		const C = CHARACTERS[ id ], m = models.who[ id ]; who = clone( m.body ); who.scale.setScalar( C.size ); who.position.set( ...C.seat ); sat = m.sat; if ( sat ) who.position.y -= sat.high * C.size; tilt.add( who );
+		const C = CHARACTERS[ id ], m = models.who[ id ]; who = clone( m.body ); who.scale.setScalar( C.size ); who.position.set( ...C.seat ); sat = m.sat; if ( sat ) who.position.y -= sat.high * C.size; tilt.add( who ); who.traverse( ( o ) => { if ( o.isMesh ) o.userData.fur = fur; } );
 		mixer = new THREE.AnimationMixer( who ); const clip = ( n ) => mixer.clipAction( m.clips.find( ( c ) => c.name === n ) ); idle = clip( 'Idle' ); cheers = clip( 'Victory_Cheer' ); ouch = clip( 'Collision_Hit' );
 		idle.play(); idle.time = Math.random() * 2; cheers.play().setEffectiveWeight( 0 ); ouch.setLoop( THREE.LoopOnce ); head = who.getObjectByName( C.head ); neck = who.getObjectByName( C.neck );
 		limbs = sat?.turns.map( ( [ n, q, leg ] ) => [ who.getObjectByName( n ), q, leg ] );
 
 	};
 	be( character );
-	let roll = 0, st = 0, yaw = 0, pitch = 0, squash = 0, sv = 0, joy = 0, wasG = 1, sea = 0, air = 0, high = 0, climb = 0, age = Math.random() * 9, first = true, seen = null, flip = 0, way = 0, spun = 0, blown = 0, gilt = false, blaze = 0; const own = new THREE.Color(), up = new THREE.Vector3( 0, 1, 0 );
+	let roll = 0, st = 0, yaw = 0, pitch = 0, squash = 0, sv = 0, joy = 0, wasG = 1, sea = 0, air = 0, high = 0, climb = 0, age = Math.random() * 9, first = true, seen = null, flip = 0, way = 0, spun = 0, blown = 0, gilt = false, blaze = 0; const own = new THREE.Color(), hue = new THREE.Color(), up = new THREE.Vector3( 0, 1, 0 );
 	return {
 		root, up, pos: root.position, at: null, // (at: the world it's in; game.js puts it there)
 		get character() { return id; }, set character( v ) { be( v ); },
-		set color( c ) { own.set( c ); if ( ! gilt ) paint.tint.copy( own ); }, get visible() { return root.visible; }, set visible( v ) { root.visible = v; },
+		set color( c ) { own.set( c ); if ( ! gilt ) paint.tint.copy( own ); }, set fur( c ) { if ( c ) { hue.set( c ); fur.set( hue.r, hue.g, hue.b, 1 ); } else fur.w = 0; }, get visible() { return root.visible; }, set visible( v ) { root.visible = v; },
 		hit() { ouch.reset().setEffectiveWeight( 1 ).setEffectiveTimeScale( 1.6 ).play(); },
 		update( T, k, dt, cheer = false ) {
 

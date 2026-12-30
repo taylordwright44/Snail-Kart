@@ -43,9 +43,9 @@ export function createDriver( { skill = 1, lane = 0, rand = Math.random } = {} )
 	return ( T, k, wants = null, dt = 1 / 120 ) => {
 
 		const v = max( 4, k.v ), look = 7 + v * 0.5; i.lost = false;
-		// (a shortcut: thought over once, a little before it; with a gap only with the boost for it)
+		// (a shortcut: thought over once, a little before it; with a gap only at speed)
 		const short = ( T.short( k.d + 60 ) ?? T.short( k.d ) ); if ( ! short || k.out || k.mode || k.dizzy ) { cut = null; if ( ! short ) asked = null; }
-		else if ( short !== asked ) { asked = short; cut = rand() < SHORT * skill && ( ! short.gap || k.star || k.boost > ( short.gap[ 0 ] * short.len + 60 ) / 46 ) && ( short.gap || k.boost < 0.6 ) ? short : null; }
+		else if ( short !== asked ) { asked = short; cut = rand() < SHORT * skill && ( short.gap ? k.v > 32 : k.boost < 0.6 ) ? short : null; }
 		if ( cut ) { // (toward it as the road goes, then along it; not on it by where it leaves the road: they stay on the road)
 
 			const s = T.wrap( k.d ), off = abs( k.u - cut.u( s ) ); if ( s > cut.to - 2 || s > cut.s && s < cut.from + 12 && off > 2.6 + 0.16 * max( 0, cut.from + 12 - s ) ) cut = null;

@@ -115,7 +115,7 @@ export function stepKart( T, k, i, dt = DT ) {
 	if ( k.ground || fly || k.light ) { const was = k.w; k.w *= exp( - ( k.slide ? SLIDE : GRIP * ( sea ? WET : fly ? FLY : 1 ) ) * ( k.knock ? 0.35 : 1 ) * ( 1 - ( 1 - ICE * k.tune.hold ) * ( sf.top ? 0 : T.ice( k.d ) ) ) * ( k.slime ? 0.25 : 1 ) * dt ); if ( k.v > 0 ) k.v = sqrt( k.v * k.v + ( was * was - k.w * k.w ) * 0.92 ); }
 
 	// ---- going
-	k.boost = max( 0, k.boost - dt ); k.padded = ( k.ground || ( ! fly && ! k.sunk && k.h - ( sf.h ?? 9 ) < 0.9 ) ) && ! sf.top && T.pad( k.s, k.u, HALF ) && ! k.dizzy; /* (a wheel on it will do, and so will a drift's hop over it) */ if ( k.padded ) give( k, 1.6 );
+	k.boost = max( 0, k.boost - dt ); k.padded = ( k.ground || ( ! fly && ! k.sunk && k.h - ( sf.h ?? 9 ) < 0.9 ) ) && ! sf.top && T.pad( k.d, k.u, HALF ) && ! k.dizzy; /* (a wheel on it will do, and so will a drift's hop over it) */ if ( k.padded ) give( k, 1.6 );
 	const top = TOP * k.pace * k.tune.speed * ( k.star ? 1.3 : k.boost ? FAST * k.tune.fast : verge ? k.tune.rough : 1 + TOW.more * k.tow ) * ( 1 + RICH( k.coins ) ) * ( k.slime ? 0.6 : 1 ), gas = fly ? 1 : i.gas;
 	if ( k.dizzy ) { if ( k.ground && k.v > k.crawl ) k.v = max( k.crawl, k.v - 15 * dt ); else if ( k.v < 0 ) k.v = min( 0, k.v + 16 * dt ); } else if ( on ) {
 

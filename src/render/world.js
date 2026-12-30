@@ -109,7 +109,7 @@ export function createWorld( scene, T, theme ) {
 	if ( theme.lume ) {
 
 		const g = geo.attributes.glow.array, near = ( A, v ) => { let i = 0; while ( i < A.length - 1 && A[ i ] < v ) i ++; return i; };
-		for ( const { kind, list } of squares.values() ) { const l = theme.shines?.[ kind ]; if ( ! l ) continue; for ( const o of list ) { const R = l[ 0 ] * o.k; cc.set( l[ 2 ] ?? o.tint ); for ( let i = near( X, o.x - R ); i < X.length && X[ i ] < o.x + R; i ++ ) for ( let j = near( Z, o.z - R ); j < Z.length && Z[ j ] < o.z + R; j ++ ) { const f = l[ 1 ] * Math.max( 0, 1 - Math.hypot( X[ i ] - o.x, Z[ j ] - o.z ) / R ) ** 1.5, k = ( i * Z.length + j ) * 3; g[ k ] += cc.r * f; g[ k + 1 ] += cc.g * f; g[ k + 2 ] += cc.b * f; } } }
+		for ( const { kind, list } of [ ...squares.values(), { kind: 'smoker', list: land.spots.filter( ( o ) => o.kind === 'smoker' ) } ] ) { const l = kind === 'smoker' ? [ 16, 0.9, 0xff6ad0 ] : theme.shines?.[ kind ]; if ( ! l ) continue; for ( const o of list ) { const R = l[ 0 ] * o.k; cc.set( l[ 2 ] ?? o.tint ); for ( let i = near( X, o.x - R ); i < X.length && X[ i ] < o.x + R; i ++ ) for ( let j = near( Z, o.z - R ); j < Z.length && Z[ j ] < o.z + R; j ++ ) { const f = l[ 1 ] * Math.max( 0, 1 - Math.hypot( X[ i ] - o.x, Z[ j ] - o.z ) / R ) ** 1.5, k = ( i * Z.length + j ) * 3; g[ k ] += cc.r * f; g[ k + 1 ] += cc.g * f; g[ k + 2 ] += cc.b * f; } } }
 
 	}
 	for ( const { kind, list } of squares.values() ) {

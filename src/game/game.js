@@ -14,7 +14,7 @@ import { createRoute } from './route.js';
 import { newKart, stepKart, createDriver, bump, draft, give, putBack, TOW, lapOf, speedAlong, speedOver, DT, TOP } from './kart.js';
 import { createRace, ranked, READY, SPEEDS } from './race.js';
 import { createRev } from './rev.js';
-import { COLORS } from './colors.js';
+import { COLORS, hex } from './colors.js';
 import { CHARACTERS } from './characters.js';
 import { sound } from './audio.js';
 import { createItems } from './items.js';
@@ -180,14 +180,14 @@ export function createGame( { engine, models, input, me } ) {
 		wrong = racing && done === null && my.vd < - 2 ? wrong + dt : 0;
 
 		// ---- everyone drawn
-		const rise = rising( k ); mine.color = me.color; mine.character = me.character; mine.visible = ! k.ghost || Math.floor( now / 90 ) % 2 === 0; const from = mine.at; dwell( mine, my.d ); if ( from && from !== mine.at && ! cam.snap && racing ) crossed( from, mine.at );
+		const rise = rising( k ); mine.color = me.color; mine.character = me.character; mine.fur = me.fur; mine.visible = ! k.ghost || Math.floor( now / 90 ) % 2 === 0; const from = mine.at; dwell( mine, my.d ); if ( from && from !== mine.at && ! cam.snap && racing ) crossed( from, mine.at );
 		mine.update( R, { ...my, rise }, dt, title ? Math.sin( now / 2600 ) > 0.5 : done !== null );
 		for ( const b of bots ) { const q = b.k, m = b.pd === undefined || Math.abs( q.d - b.pd ) > 3 ? poseOf( q ) : poseOf( q, mix( b.pd, q.d ), q.u - R.across( q.d, q.u - b.pu ) * ( 1 - f ), mix( b.ph, q.h ), turn( b.pa, q.a ) ); dwell( b.view, m.d ); b.view.update( R, { ...m, rise: rising( q ) }, dt, b.done !== null ); }
 		if ( net ) {
 
 			net.frame( now, dt, M.clock(), { ...poseOf( k ), n: S.n & 65535, t: M.clock() }, R );
 			for ( const [ id, v ] of views ) if ( ! net.others.has( id ) ) { v.dispose(); views.delete( id ); }
-			for ( const q of net.others.values() ) { let v = views.get( q.id ); if ( ! v ) views.set( q.id, v = createKartView( models, scene ) ); v.visible = !! q.shown; if ( ! q.shown ) continue; v.character = q.character; v.color = /^#[0-9a-f]{6}$/i.test( q.color ?? '' ) ? q.color : '#cccccc'; dwell( v, q.shown.d ); v.update( R, { ...q.st, ...q.shown }, dt, S.players[ q.id ]?.done != null ); }
+			for ( const q of net.others.values() ) { let v = views.get( q.id ); if ( ! v ) views.set( q.id, v = createKartView( models, scene ) ); v.visible = !! q.shown; if ( ! q.shown ) continue; v.character = q.character; v.color = hex( q.color ) ?? '#cccccc'; v.fur = hex( q.fur ); dwell( v, q.shown.d ); v.update( R, { ...q.st, ...q.shown }, dt, S.players[ q.id ]?.done != null ); }
 
 		}
 		// ---- sparks, flames, dust

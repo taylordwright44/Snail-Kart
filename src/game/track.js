@@ -108,8 +108,8 @@ export function createTrack( def ) {
 		leg: () => one, lap: ( d ) => floor( d / L ) + 1,
 		/** how far a is ahead of b, m, whichever lap they're on; no number if they're not on the same road */
 		gap: ( a, b ) => ( ( a - b ) % L + L * 1.5 ) % L - L / 2,
-		/** (u: for whoever is there: past the wall, or where it's open, out over a shortcut and a little beyond) */
-		wall( s, u ) { const b = T.at( s ).wall, q = u === undefined ? null : T.short( s ); if ( ! q || u * q.side <= 0 ) return b; s = wrap( s ); return q.open( s ) || abs( u ) > b + 1.2 ? max( b, abs( q.u( s ) ) + ( q.land ?? q.w ) + 3 ) : b; },
+		/** (u: for whoever is there: past the wall, or where it's open, out over a shortcut, to its rail) */
+		wall( s, u ) { const b = T.at( s ).wall, q = u === undefined ? null : T.short( s ); if ( ! q || u * q.side <= 0 ) return b; s = wrap( s ); return q.open( s ) || abs( u ) > q.edge( s ) + 1.2 ? max( b, abs( q.u( s ) ) + ( q.over( s ) ? q.land : q.wide( s ) ) ) : b; },
 		/** is there a pad there, or within r? */
 		pad( s, u, r = 0 ) { s = wrap( s ); return pads.some( ( p ) => s >= p.s - r && s < p.s + p.len + r && ( p.u === undefined || abs( T.across( s, u - p.u ) ) < ( p.w ?? 1.6 ) + r ) ); },
 		/** how slippery, 0 … 1 */

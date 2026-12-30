@@ -49,13 +49,52 @@ export function createCourseView( scene, T, theme ) {
 
 	// ---- bridges and narrow ramps: planks, a kerb along each edge, sides and an underside, posts down to what's under them
 	const plank = fract( uv().y.div( 1.3 ) ), deckMat = toon( { side: THREE.DoubleSide, colorNode: mix( mix( U.plankA, U.plankB, step( 0.5, fract( uv().y.div( 2.6 ) ) ) ), U.plankA.mul( 0.4 ), step( 0.94, plank ) ) } ), kerbMat = toon( { side: THREE.DoubleSide, colorNode: mix( U.rail, vec3( 1, 0.98, 0.93 ), step( 0.5, fract( uv().y.div( 4 ) ) ) ) } );
+	// ---- shortcuts: a sign over where each leaves the road, arrows on the road to it, and rails (a deck has kerbs) as far as they hold
+	if ( T.shorts.length ) {
+
+		const pic = document.createElement( 'canvas' ); pic.width = 1024; pic.height = 256; const c = pic.getContext( '2d' ); c.fillStyle = '#ffc21f'; c.fillRect( 0, 0, 1024, 256 ); c.fillStyle = '#14213d'; c.fillRect( 16, 16, 992, 224 ); c.fillStyle = '#ffc21f'; c.font = '900 150px "Arial Rounded MT Bold", Nunito, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText( 'SHORTCUT', 512, 136, 900 );
+		const tex = pictureOf( pic ); tex.anisotropy = 4; const lit = ( m, n, k ) => { m.emissiveNode = m.emissiveNode.add( n.mul( k ) ); return m; }, face = lit( toon( { colorNode: texture( tex, uv() ).rgb, rim: 0 } ), texture( tex, uv() ).rgb, 0.45 ), gold = lit( toon( { color: 0xffc21f } ), color( 0xffc21f ), 0.35 ), dark = toon( { color: 0x14213d } ), red = lit( toon( { color: 0xf25c54 } ), color( 0xf25c54 ), 0.3 );
+		for ( const q of T.shorts ) {
+
+			// (the sign: square on to the way in, its posts off the road)
+			let at = q.from; while ( Math.abs( q.u( at ) ) - q.wide( at ) - 1.6 < T.at( at ).w && at < q.to ) at += 1;
+			const a = T.place( at - 3, q.u( at - 3 ), 0 ), b = T.place( at + 3, q.u( at + 3 ), 0 ), [ x, y, z ] = T.place( at, q.u( at ), 0 ), half = q.wide( at ) + 1.6, G = new THREE.Group(), mesh = ( g, m ) => { const o = new THREE.Mesh( g, m ); o.castShadow = true; G.add( o ); };
+			for ( const d of [ - 1, 1 ] ) { mesh( new THREE.CylinderGeometry( 0.32, 0.42, 9, 12 ).translate( d * half, 2.4, 0 ), gold ); mesh( new THREE.SphereGeometry( 0.65, 14, 10 ).translate( d * half, 7.2, 0 ), red ); }
+			mesh( new THREE.BoxGeometry( half * 2, half * 0.5, 0.3 ).translate( 0, 5.6, 0 ), [ dark, dark, gold, gold, face, face ] );
+			G.position.set( x, y, z ); G.rotation.y = Math.atan2( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ) + Math.PI; root.add( G );
+			// (arrows, along the way in; so far before it too)
+			const arrows = quads(); for ( let i = 0; i < 8; i ++ ) { const s = at - 9 - i * 9, pt = ( ds, du ) => T.place( s + ds, q.u( s + ds ) + du, 0.09 ), n = T.at( s ).n; for ( const d of [ - 1, 1 ] ) arrows.quad( ...( d > 0 ? [ pt( 2.6, 0 ), pt( 0, 2.1 ), pt( 4.4, 0 ), pt( 1.8, 2.1 ) ] : [ pt( 0, - 2.1 ), pt( 2.6, 0 ), pt( 1.8, - 2.1 ), pt( 4.4, 0 ) ] ), n, [ 0, 0, 1, 0, 0, 1, 1, 1 ] ); }
+			const paint = lit( toon( { side: THREE.DoubleSide, rim: 0, color: 0xffc21f } ), color( 0xffc21f ), 0.4 ); add( arrows.make(), paint, false );
+			if ( ! q.look && ! q.caps ) continue;
+			const bars = quads(), posts = [];
+			for ( const d of [ - 1, 1 ] ) {
+
+				let was = null; const out = d === q.side;
+				for ( let s = q.from; s <= q.to; s += 1 ) {
+
+					const u = q.u( s ) + d * ( q.wide( s ) + 0.15 ), on = Math.abs( u ) > q.edge( s ) + ( out ? 0 : 0.6 ) && ( out || ! q.open( s ) ); if ( ! on ) { was = null; continue; }
+					const o = T.at( s ), p = [ [ - 0.16, 0.62 ], [ 0.16, 0.62 ], [ 0.16, 0.94 ], [ - 0.16, 0.94 ] ].map( ( [ x, y ] ) => T.place( s, u + x, y ) );
+					if ( was ) for ( let j = 0; j < 4; j ++ ) { const k = ( j + 1 ) % 4, n = j % 2 ? o.r.map( ( v ) => ( j === 1 ? v : - v ) ) : o.n.map( ( v ) => ( j ? v : - v ) ); bars.quad( was[ j ], was[ k ], p[ j ], p[ k ], n, [ 0, s, 1, s, 0, s, 1, s ] ); }
+					if ( Math.round( s - q.from ) % 5 === 0 ) { const m = new THREE.Object3D(); stand( T, m, s, u, 0 ); m.updateMatrix(); posts.push( rod( 0.2, 0.24, 1.9, 0, 0, 0, q.caps ? 0xffeedd : 0x7a4a2b, 8 ).applyMatrix4( m.matrix ) ); }
+					was = p;
+
+				}
+
+			}
+			const stripe = mix( color( 0xffc21f ), vec3( 1, 0.98, 0.93 ), step( 0.5, fract( uv().y.div( 4 ) ) ) ); add( bars.make(), lit( toon( { side: THREE.DoubleSide, colorNode: stripe } ), stripe, q.caps ? 0.35 : 0.1 ) ); if ( posts.length ) add( mergeGeometries( posts ), painted() );
+
+		}
+
+	}
+	// (what's over the road of a way that leaves it isn't drawn: { u, w } of the rest)
+	const beyond = ( q, s, { u, w } ) => { const e = q.edge( s ) - 0.02, a = Math.min( u * q.side + w - 0.1, Math.max( u * q.side - w, e - 3 ) ), b = u * q.side + w; return { u: q.side * ( a + b ) / 2, w: ( b - a ) / 2 }; };
 	// (a fallen tree: worn flat along its top, bark round the rest, its cut ends)
 	const log = ( q ) => {
 
 		const bark = quads(), wood = quads(), ends = quads(), N = 9, n = Math.ceil( q.len ); let was = null;
 		for ( let i = 0; i <= n; i ++ ) {
 
-			const s = q.s + q.len * i / n, { u, w, h } = q.at( s ), o = T.at( s ), R = w * 1.04 + 0.12 * Math.sin( i * 0.7 ), ring = Array.from( { length: N + 1 }, ( _, j ) => { const a = Math.PI * j / N; return T.place( s, u - Math.cos( a ) * ( j % N ? R : w ), h - ( j % N ? 0.25 + Math.sin( a ) * R * 0.95 : - 0.02 ) ); } ), now = { s, ring, mid: T.place( s, u, h - 1 ) };
+			const s = q.s + q.len * i / n, { h } = q.at( s ), { u, w } = beyond( q.short, s, q.at( s ) ), o = T.at( s ), R = w * 1.04 + 0.12 * Math.sin( i * 0.7 ), ring = Array.from( { length: N + 1 }, ( _, j ) => { const a = Math.PI * j / N; return T.place( s, u - Math.cos( a ) * ( j % N ? R : w ), h - ( j % N ? 0.25 + Math.sin( a ) * R * 0.95 : - 0.02 ) ); } ), now = { s, ring, mid: T.place( s, u, h - 1 ) };
 			if ( was ) { wood.quad( was.ring[ 0 ], was.ring[ N ], ring[ 0 ], ring[ N ], o.n, [ - w, was.s, w, was.s, - w, s, w, s ] ); for ( let j = 0; j < N; j ++ ) { const a = Math.PI * ( j + 0.5 ) / N; bark.quad( was.ring[ j ], was.ring[ j + 1 ], ring[ j ], ring[ j + 1 ], o.r.map( ( c, m ) => - Math.cos( a ) * c - Math.sin( a ) * o.n[ m ] ), [ j, was.s, j + 1, was.s, j, s, j + 1, s ] ); } }
 			if ( i === 0 || i === n ) for ( let j = 0; j < N; j ++ ) ends.quad( now.mid, now.mid, ring[ j ], ring[ j + 1 ], o.f.map( ( c ) => ( i ? c : - c ) ), [ 0, 0, 0, 0, 0, 1, 0, 1 ] );
 			was = now;
