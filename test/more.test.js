@@ -91,3 +91,13 @@ test( 'a boost pad: with a wheel on it, or hopping over it, whichever way up the
 	for ( const p of C.pads ) { const u = p.u ?? 0; assert.ok( over( p, u ) ); assert.ok( over( p, u, { h: 0.3, vh: 1.5, ground: false } ), 'hopping' ); assert.ok( ! over( p, u, { h: 6, vh: 3, ground: false } ), 'high over it' ); if ( p.w ) { const d = - Math.sign( u ); assert.ok( over( p, u + d * ( p.w + 0.6 ) ) ); assert.ok( ! over( p, u + d * ( p.w + 1.8 ) ) ); } }
 
 } );
+test( 'hills: at a racing speed every one throws them, much the same each time; slowly, none does', () => {
+
+	for ( const n of TRACKS.keys() ) { const W = getTrack( n ); for ( const m of W.mounds.filter( ( m ) => ! W.mounds.some( ( o ) => o !== m && Math.hypot( o.s - m.s, o.u - m.u ) < o.r + m.r ) ) ) {
+
+		const air = ( v, by ) => { const k = newKart( m.s - m.r - 1 + by, m.u ); let t = 0; while ( k.d < m.s + m.r + 6 ) { Object.assign( k, { v, a: 0, w: 0, u: m.u, dizzy: 0 } ); stepKart( W, k, { steer: 0, gas: 1 } ); if ( ! k.ground ) t += DT; } return t; };
+		const l = [ 33, 36, 40 ].flatMap( ( v ) => [ 0, 0.1, 0.2 ].map( ( by ) => air( v, by ) ) ); assert.ok( Math.min( ...l ) > 0.45, `${ W.name } ${ m.s }: ${ l }` ); assert.ok( Math.max( ...l ) - Math.min( ...l ) < 0.25, `${ W.name } ${ m.s }: ${ l }` ); assert.equal( air( 12, 0 ), 0 );
+
+	} }
+
+} );

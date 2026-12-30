@@ -47,7 +47,7 @@ export const TRACKS = [
 			{ go: 150, turn: - 170, w: 9, coins: [ { s: 30, n: 26, u: - 5 } ] },
 			{ go: 60, w: 32, field: true, boxes: [ { s: 48, us: [ - 18, - 11, - 4, 4, 11, 18 ] } ] },
 			{ go: 230, w: 32, turn: - 20, field: true, springs: [ { s: 34, u: 0, r: 3, up: 18 }, { s: 84, u: - 16, r: 3, up: 18 }, { s: 96, u: 15, r: 3, up: 18 }, { s: 146, u: 2, r: 3, up: 20 } ], mounds: [ { s: 128, u: - 20, r: 15, h: 3.4 }, { s: 190, u: 16, r: 17, h: 4 } ],
-				rocks: [ [ 20, 14 ], [ 24, - 15 ], [ 62, 7 ], [ 66, - 26 ], [ 112, 0 ], [ 120, 27 ], [ 160, - 8 ], [ 176, - 24 ], [ 206, - 6 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.8 } ) ), coins: [ { s: 38, n: 10, u: 0, arc: 8, gap: 3.8 }, { s: 88, n: 10, u: - 16, arc: 8, gap: 3.8 }, { s: 100, n: 10, u: 15, arc: 8, gap: 3.8 }, { s: 150, n: 10, u: 2, arc: 9, gap: 4 } ], hazards: [ { kind: 'cross', s: 74, u: 0, by: 18, every: 7, r: 1.7 }, { kind: 'cross', s: 200, u: 0, by: 14, every: 6, r: 1.7 } ] },
+				rocks: [ [ 20, 14 ], [ 24, - 15 ], [ 62, 7 ], [ 66, - 26 ], [ 112, 0 ], [ 120, 27 ], [ 160, - 8 ], [ 176, - 27 ], [ 206, - 6 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.8 } ) ), coins: [ { s: 38, n: 10, u: 0, arc: 8, gap: 3.8 }, { s: 88, n: 10, u: - 16, arc: 8, gap: 3.8 }, { s: 100, n: 10, u: 15, arc: 8, gap: 3.8 }, { s: 150, n: 10, u: 2, arc: 9, gap: 4 } ], hazards: [ { kind: 'cross', s: 74, u: 0, by: 18, every: 7, r: 1.7 }, { kind: 'cross', s: 200, u: 0, by: 14, every: 6, r: 1.7 } ] },
 			{ go: 60, w: 9, field: true },
 			{ go: 65, turn: - 70, w: 9, y: 1.5, pads: [ { s: 58, len: 7 } ] },
 			{ go: 70, turn: -65, w: 9, coins: [ { s: 16, n: 9, u: -5 } ] },
@@ -91,7 +91,7 @@ export const TRACKS = [
 			{ go: 65, turn: -60, w: 9 },
 			{ go: 140, y: 3, w: 9, boxes: [ { s: 60 } ], hazards: [ { kind: 'stomp', s: 100, u: - 4, r: 2.4, every: 3.2 }, { kind: 'stomp', s: 100, u: 4, r: 2.4, every: 3.2, phase: 0.5 } ] },
 			{ go: 60, w: 30, field: true, ice: true },
-			{ go: 260, turn: 20, w: 30, field: true, ice: true, rocks: [ [ 20, - 8 ], [ 36, 12 ], [ 70, 0 ], [ 84, - 20 ], [ 88, 22 ], [ 126, 9 ], [ 134, - 9 ], [ 170, 24 ], [ 178, - 2 ], [ 214, 12 ], [ 220, - 16 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.7 } ) ), hazards: [ { kind: 'stomp', s: 52, u: 5, r: 2.4, every: 3.4 }, { kind: 'stomp', s: 104, u: - 5, r: 2.4, every: 3.4, phase: 0.4 }, { kind: 'stomp', s: 152, u: 6, r: 2.4, every: 3.1, phase: 0.2 }, { kind: 'stomp', s: 196, u: 1, r: 2.4, every: 3.4, phase: 0.7 } ], mounds: [ { s: 110, u: 21, r: 15, h: 3.6 }, { s: 196, u: - 14, r: 13, h: 3.2 } ], coins: [ { s: 54, n: 7, u: - 14 }, { s: 98, n: 9, u: 21 }, { s: 186, n: 8, u: - 14 } ], boxes: [ { s: 142, us: [ - 18, - 6, 2, 16 ] } ] },
+			{ go: 260, turn: 20, w: 30, field: true, ice: true, rocks: [ [ 20, - 8 ], [ 36, 12 ], [ 70, 0 ], [ 84, - 20 ], [ 88, 22 ], [ 126, 9 ], [ 134, - 9 ], [ 170, 24 ], [ 178, - 2 ], [ 214, 12 ], [ 220, - 21 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.7 } ) ), hazards: [ { kind: 'stomp', s: 52, u: 5, r: 2.4, every: 3.4 }, { kind: 'stomp', s: 104, u: - 5, r: 2.4, every: 3.4, phase: 0.4 }, { kind: 'stomp', s: 152, u: 6, r: 2.4, every: 3.1, phase: 0.2 }, { kind: 'stomp', s: 196, u: 1, r: 2.4, every: 3.4, phase: 0.7 } ], mounds: [ { s: 110, u: 21, r: 15, h: 3.6 }, { s: 196, u: - 14, r: 13, h: 3.2 } ], coins: [ { s: 54, n: 7, u: - 14 }, { s: 98, n: 9, u: 21 }, { s: 186, n: 8, u: - 14 } ], boxes: [ { s: 142, us: [ - 18, - 6, 2, 16 ] } ] },
 			{ go: 60, w: 9, field: true, ice: true, holes: [ { s: 6, len: 8, u: - 14, w: 5 }, { s: 6, len: 8, u: 14, w: 5 } ] },
 			{ go: 110, turn: - 110, w: 9, coins: [ { s: 20, n: 20, u: - 5.5 } ] },
 			{ go: 60, w: 9, boxes: [ { s: 30 } ] },
@@ -107,7 +107,7 @@ export const TRACKS = [
 			{ go: 75, turn: - 80, w: 9, coins: [ { s: 16, n: 12, u: - 5 } ] },
 			{ go: 135, turn: 150, w: 9, coins: [ { s: 30, n: 22, u: 5 } ] },
 			{ go: 60, w: 30, field: true, boxes: [ { s: 50, us: [ - 18, - 11, - 4, 4, 11, 18 ] } ] },
-			{ go: 210, w: 30, turn: 10, field: true, y: 2, mounds: [ { s: 34, u: 0, r: 17, h: 3.6 }, { s: 84, u: - 16, r: 17, h: 4 }, { s: 96, u: 17, r: 16, h: 3.6 }, { s: 150, u: 2, r: 18, h: 4.2 } ], rocks: [ [ 10, 20 ], [ 18, - 24 ], [ 60, 6 ], [ 66, - 5 ], [ 122, 0 ], [ 126, 26 ], [ 130, - 25 ], [ 184, - 14 ], [ 186, 15 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.3 } ) ), hazards: [ { kind: 'cross', s: 60, u: 16, by: 8, every: 6, r: 1.5 }, { kind: 'cross', s: 112, u: - 12, by: 9, every: 6, r: 1.5 }, { kind: 'cross', s: 176, u: 0, by: 9, every: 5, r: 1.5 } ], coins: [ { s: 22, n: 9, u: 0, arc: 2 }, { s: 74, n: 8, u: - 16, arc: 2 }, { s: 86, n: 8, u: 17, arc: 2 }, { s: 140, n: 9, u: 2, arc: 2 } ] },
+			{ go: 210, w: 30, turn: 10, field: true, y: 2, mounds: [ { s: 34, u: 0, r: 17, h: 3.6 }, { s: 84, u: - 16, r: 17, h: 4 }, { s: 96, u: 17, r: 16, h: 3.6 }, { s: 150, u: 2, r: 18, h: 4.2 } ], rocks: [ [ 10, 20 ], [ 18, - 24 ], [ 60, 8 ], [ 66, - 7 ], [ 122, 0 ], [ 126, 26 ], [ 130, - 25 ], [ 184, - 14 ], [ 186, 15 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.3 } ) ), hazards: [ { kind: 'cross', s: 60, u: 16, by: 8, every: 6, r: 1.5 }, { kind: 'cross', s: 112, u: - 12, by: 9, every: 6, r: 1.5 }, { kind: 'cross', s: 176, u: 0, by: 9, every: 5, r: 1.5 } ], coins: [ { s: 22, n: 9, u: 0, arc: 2 }, { s: 74, n: 8, u: - 16, arc: 2 }, { s: 86, n: 8, u: 17, arc: 2 }, { s: 140, n: 9, u: 2, arc: 2 } ] },
 			{ go: 80, w: 26, y: 0, sea: true, field: false, boxes: [ { s: 66, us: [ - 20, - 14, - 8, 3, 9, 15, 21 ], h: 0.5 } ] },
 			// (three ways: the bridge on the left, wings up the middle, the waves everywhere)
 			{ go: 620, w: 28, turn: 60, sea: true, waves: [ { s: 20, len: 580, every: 70, high: 1.7, speed: 6 } ],
@@ -144,7 +144,7 @@ export const TRACKS = [
 			// (the great trees: any way you like between them)
 			{ go: 60, w: 30, field: true, boxes: [ { s: 50, us: [ - 18, - 11, - 4, 4, 11, 18 ] } ] },
 			{ go: 280, turn: 20, w: 30, field: true, mounds: [ { s: 62, u: 1, r: 16, h: 3.4 }, { s: 150, u: - 17, r: 17, h: 4.2 }, { s: 214, u: 14, r: 17, h: 4 } ],
-				rocks: [ [ 14, - 9 ], [ 20, 12 ], [ 40, - 24 ], [ 44, 24 ], [ 86, - 14 ], [ 92, 13 ], [ 106, 1 ], [ 122, 25 ], [ 128, - 4 ], [ 140, 11 ], [ 172, - 1 ], [ 176, 21 ], [ 186, - 25 ], [ 198, - 9 ], [ 236, - 3 ], [ 240, - 20 ], [ 250, 9 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.5 } ) ),
+				rocks: [ [ 14, - 9 ], [ 20, 12 ], [ 40, - 24 ], [ 44, 24 ], [ 86, - 14 ], [ 92, 13 ], [ 106, 8 ], [ 122, 25 ], [ 128, - 4 ], [ 140, 11 ], [ 172, - 1 ], [ 176, 21 ], [ 186, - 25 ], [ 198, - 9 ], [ 236, - 3 ], [ 240, - 20 ], [ 250, 7 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.5 } ) ),
 				springs: [ { s: 96, u: - 26, r: 2.6, up: 18 }, { s: 118, u: 13, r: 2.6, up: 18 }, { s: 204, u: - 18, r: 2.6, up: 18 } ],
 				hazards: [ { kind: 'cross', s: 32, u: 2, by: 13, every: 6, r: 1.5 }, { kind: 'cross', s: 112, u: - 12, by: 9, every: 5.4, r: 1.5 }, { kind: 'cross', s: 190, u: 6, by: 12, every: 6.4, r: 1.5, phase: 0.4 }, { kind: 'cross', s: 262, u: 0, by: 12, every: 6, r: 1.5 } ],
 				coins: [ { s: 48, n: 10, u: 1, arc: 3 }, { s: 98, n: 10, u: - 26, u2: - 20, arc: 7, gap: 3.6 }, { s: 120, n: 10, u: 13, u2: 15, arc: 7, gap: 3.6 }, { s: 138, n: 8, u: - 17, arc: 2 }, { s: 206, n: 9, u: - 18, u2: - 12, arc: 7, gap: 3.6 } ], sights: [ { kind: 'head', s: 76, u: 44 }, { kind: 'ruin', s: 160, u: - 46 }, { kind: 'head', s: 236, u: - 45 } ] },
@@ -190,7 +190,7 @@ export const TRACKS = [
 			// (the meadow)
 			{ go: 60, w: 30, field: true, boxes: [ { s: 54, us: [ - 18, - 11, - 4, 4, 11, 18 ] } ] },
 			{ go: 330, turn: 45, w: 30, field: true, mounds: [ { s: 58, u: 6, r: 17, h: 4 }, { s: 120, u: - 15, r: 17, h: 4.4 }, { s: 196, u: 12, r: 18, h: 4.6 }, { s: 266, u: - 8, r: 17, h: 4.2 } ],
-				rocks: [ [ 18, - 12 ], [ 24, 19 ], [ 44, - 23 ], [ 82, - 8 ], [ 90, 22 ], [ 96, 4 ], [ 142, 8 ], [ 150, 24 ], [ 158, - 4 ], [ 168, - 24 ], [ 214, - 12 ], [ 226, - 25 ], [ 236, 6 ], [ 244, 22 ], [ 292, 10 ], [ 300, - 20 ], [ 310, 1 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.5 } ) ),
+				rocks: [ [ 18, - 12 ], [ 24, 19 ], [ 44, - 23 ], [ 82, - 8 ], [ 90, 22 ], [ 96, - 1 ], [ 142, 8 ], [ 150, 24 ], [ 158, - 4 ], [ 168, - 24 ], [ 214, - 12 ], [ 226, - 25 ], [ 236, 4 ], [ 244, 22 ], [ 292, 10 ], [ 300, - 20 ], [ 310, 1 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.5 } ) ),
 				springs: [ { s: 70, u: - 18, r: 2.8, up: 19 }, { s: 132, u: 19, r: 2.8, up: 19 }, { s: 206, u: - 15, r: 2.8, up: 19 }, { s: 278, u: 17, r: 2.8, up: 19 } ],
 				hazards: [ { kind: 'cross', s: 34, u: 0, by: 14, every: 7, r: 1.6 }, { kind: 'cross', s: 104, u: 10, by: 11, every: 6, r: 1.6, phase: 0.4 }, { kind: 'cross', s: 182, u: - 8, by: 13, every: 6.4, r: 1.6 }, { kind: 'cross', s: 252, u: 8, by: 14, every: 7, r: 1.6, phase: 0.6 } ],
 				coins: [ { s: 44, n: 10, u: 6, arc: 3 }, { s: 72, n: 10, u: - 18, u2: - 12, arc: 7, gap: 3.6 }, { s: 134, n: 10, u: 19, u2: 12, arc: 7, gap: 3.6 }, { s: 208, n: 10, u: - 15, u2: - 8, arc: 7, gap: 3.6 }, { s: 252, n: 9, u: - 8, arc: 3 } ] },
@@ -213,7 +213,7 @@ export const TRACKS = [
 			// (the bog: puffballs)
 			{ go: 60, w: 30, field: true, y: 4, boxes: [ { s: 50, us: [ - 18, - 11, - 4, 4, 11, 18 ] } ] },
 			{ go: 260, turn: 60, w: 30, field: true, y: 3, mounds: [ { s: 50, u: - 10, r: 18, h: 5 }, { s: 130, u: 10, r: 20, h: 6 }, { s: 210, u: - 9, r: 17, h: 4.4 } ],
-				rocks: [ [ 20, 14 ], [ 30, - 22 ], [ 76, 12 ], [ 84, - 6 ], [ 92, 25 ], [ 100, - 22 ], [ 158, - 14 ], [ 166, 4 ], [ 176, 22 ], [ 184, - 25 ], [ 232, 12 ], [ 240, - 2 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.5 } ) ), springs: [ { s: 64, u: 18, r: 2.8, up: 19 }, { s: 146, u: - 17, r: 2.8, up: 19 }, { s: 220, u: 17, r: 2.8, up: 19 } ],
+				rocks: [ [ 20, 14 ], [ 30, - 22 ], [ 76, 12 ], [ 84, - 3 ], [ 92, 25 ], [ 100, - 22 ], [ 158, - 14 ], [ 166, 2 ], [ 176, 22 ], [ 184, - 25 ], [ 232, 12 ], [ 240, - 2 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.5 } ) ), springs: [ { s: 64, u: 18, r: 2.8, up: 19 }, { s: 146, u: - 17, r: 2.8, up: 19 }, { s: 220, u: 17, r: 2.8, up: 19 } ],
 				hazards: [ { kind: 'roll', s: 40, u: 18, by: 6, every: 6, r: 1.9 }, { kind: 'cross', s: 108, u: 0, by: 14, every: 7, r: 1.6 }, { kind: 'cross', s: 194, u: 4, by: 14, every: 6.4, r: 1.6, phase: 0.5 } ],
 				coins: [ { s: 36, n: 9, u: - 10, arc: 3 }, { s: 66, n: 10, u: 18, u2: 14, arc: 7, gap: 3.6 }, { s: 114, n: 11, u: 10, arc: 4 }, { s: 148, n: 10, u: - 17, u2: - 12, arc: 7, gap: 3.6 } ] },
 			{ go: 110, w: 8, field: true, y: 4 },
@@ -225,7 +225,7 @@ export const TRACKS = [
 			{ go: 90, turn: 90, w: 9, coins: [ { s: 18, n: 16, u: 5 } ] },
 			// (the mossy humps)
 			{ go: 50, w: 22, field: true },
-			{ go: 262, w: 22, field: true, mounds: [ [ 26, - 8 ], [ 34, 11 ], [ 74, 3 ], [ 82, - 15 ], [ 116, 12 ], [ 122, - 6 ], [ 164, 0 ], [ 170, 16 ], [ 204, - 11 ], [ 212, 8 ] ].map( ( [ s, u ], i ) => ( { s, u, r: 11, h: 2.6 + 0.3 * ( i % 3 ) } ) ), springs: [ { s: 96, u: - 1, r: 2.8, up: 19 }, { s: 144, u: - 14, r: 2.8, up: 19 } ], rocks: [ [ 54, - 2 ], [ 56, 17 ], [ 100, 18 ], [ 142, 7 ], [ 186, - 2 ], [ 188, - 18 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.4 } ) ), coins: [ { s: 60, n: 9, u: 3, arc: 2 }, { s: 98, n: 10, u: - 1, u2: 2, arc: 7, gap: 3.6 }, { s: 150, n: 9, u: 0, arc: 2 } ], hazards: [ { kind: 'cross', s: 58, u: 6, by: 10, every: 6, r: 1.6 }, { kind: 'cross', s: 190, u: 2, by: 12, every: 6, r: 1.6, phase: 0.5 } ] },
+			{ go: 262, w: 22, field: true, mounds: [ [ 26, - 8 ], [ 34, 11 ], [ 74, 3 ], [ 82, - 15 ], [ 116, 12 ], [ 122, - 6 ], [ 164, 0 ], [ 170, 16 ], [ 204, - 11 ], [ 212, 8 ] ].map( ( [ s, u ], i ) => ( { s, u, r: 11, h: 2.6 + 0.3 * ( i % 3 ) } ) ), springs: [ { s: 96, u: - 1, r: 2.8, up: 19 }, { s: 144, u: - 14, r: 2.8, up: 19 } ], rocks: [ [ 54, 0 ], [ 56, 19 ], [ 100, 18 ], [ 142, 4 ], [ 186, - 7 ], [ 188, - 18 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.4 } ) ), coins: [ { s: 60, n: 9, u: 3, arc: 2 }, { s: 98, n: 10, u: - 1, u2: 2, arc: 7, gap: 3.6 }, { s: 150, n: 9, u: 0, arc: 2 } ], hazards: [ { kind: 'cross', s: 58, u: 6, by: 10, every: 6, r: 1.6 }, { kind: 'cross', s: 190, u: 2, by: 12, every: 6, r: 1.6, phase: 0.5 } ] },
 			{ go: 50, w: 9, field: true },
 			{ go: 85, turn: - 90, w: 9, coins: [ { s: 16, n: 15, u: - 5 } ] },
 			{ free: true, w: 9 }

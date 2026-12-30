@@ -15,7 +15,7 @@ const { abs, min, max, sign, hypot } = Math;
 export const ITEMS = {
 	dash: { name: 'Turbo Fizz' }, dash3: { name: 'Triple Fizz', uses: 3 }, shell: { name: 'Snail Shell' }, seeker: { name: 'Homing Shell' }, banana: { name: 'Banana Peel' }, mine: { name: 'Mine' }, slime: { name: 'Slime' }, bubble: { name: 'Bubble' }, star: { name: 'Golden Shell' }, decoy: { name: 'Guard Shell' }, salt: { name: 'Salt Missile' }
 };
-export const COIN_BACK = 3, BOX_BACK = 1, ROLL = 1.1, SLOTS = 2; // s (soon back: or whoever's last would never have any)
+export const COIN_BACK = 0.6, BOX_BACK = 1, ROLL = 1.1, SLOTS = 2; // s (soon back: a line of them taken by one is there again for whoever's 20 m behind)
 const LIVES = { shell: 7, seeker: 10, banana: 60, mine: 60, slime: 40, decoy: 20, salt: 60 }, REACH = { shell: 1.7, seeker: 1.7, banana: 1.5, mine: 1.8, slime: 2.6, salt: 2 }, MOST = 60, ROUND = 2.4, SPIN = 3.4, GUARDS = 3.4, BLAST = 6, CHAIN = 4, HIGH = 7; // m, rad/s: a guard snail's way round its kart; m: from the kart, what it takes // (m: how far round it a salt missile tells; how high it comes)
 // what stops what's thrown, m to each side: a banana, or a shell thrown behind, stops a shell; a guard snail ( 'decoy' ) goes round its kart and takes the first thing that comes at it, from anywhere
 const STOPS = { banana: 1.6, mine: 1.6, shell: 1.6 }, HOMES = { seeker: true, salt: true };

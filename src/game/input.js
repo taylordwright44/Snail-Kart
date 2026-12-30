@@ -1,6 +1,7 @@
 // What the player asks of the kart: keys, a gamepad, or thumbs (the left half of the screen steers; buttons drift and brake).
 // The left mouse button uses the item, as E does.
 //   input.read()  → { steer (−1 … 1, + right), gas, brake, drift, item, swap, look (behind), lift (−1 … 1: flying, down or up: forward and back, by any of them) } 
+//   input.invert = true | false   flying: forward and up to dive, back and down to climb
 //   input.flying = true | false   as it takes off and lands: a key held since before doesn't count for its other meaning till it's pressed again
 //      input.touch  played with thumbs?
 //   input.hold( 'drift' | 'brake' | 'item' | 'swap' | 'look', on )    from a button on the screen    input.active = false  while a menu's open: nothing's pressed
@@ -19,7 +20,7 @@ export function createInput( el ) {
 	// (no right click's menu, anywhere but where there's text to paste)
 	addEventListener( 'contextmenu', ( e ) => { if ( ! e.target?.closest?.( 'input, textarea' ) ) e.preventDefault(); } );
 	const api = {
-		keys, active: true, hold( k, on ) { held[ k ] = on; }, get touch() { return phone.matches || touched; }, get using() { return using; }, set flying( v ) { if ( v === flying ) return; flying = v; stale.clear(); for ( const c of v ? [ ...UPS, ...DOWNS ] : DOWNS ) if ( keys.has( c ) ) stale.add( c ); }, set sticks( v ) { stick.hidden = ! ( v && api.touch ); if ( stick.hidden && thumb.id !== null ) letGo(); },
+		keys, active: true, invert: false, hold( k, on ) { held[ k ] = on; }, get touch() { return phone.matches || touched; }, get using() { return using; }, set flying( v ) { if ( v === flying ) return; flying = v; stale.clear(); for ( const c of v ? [ ...UPS, ...DOWNS ] : DOWNS ) if ( keys.has( c ) ) stale.add( c ); }, set sticks( v ) { stick.hidden = ! ( v && api.touch ); if ( stick.hidden && thumb.id !== null ) letGo(); },
 		read() {
 
 			const shot = click || down; click = false; // (a click, however short, is seen once)
@@ -28,7 +29,7 @@ export function createInput( el ) {
 			for ( const p of navigator.getGamepads?.() ?? [] ) if ( p?.connected && p.axes.length > 1 ) { const b = ( i ) => p.buttons[ i ]?.value ?? 0, x = p.axes[ 0 ]; if ( p.buttons.some( ( q ) => q.pressed ) || Math.abs( x ) > 0.35 ) using = 'pad'; if ( Math.abs( x ) > 0.12 ) steer += Math.sign( x ) * ( Math.abs( x ) - 0.12 ) / 0.88; steer += ( b( 15 ) > 0.5 ) - ( b( 14 ) > 0.5 ); const y = p.axes[ 1 ]; if ( Math.abs( y ) > 0.2 ) lift -= Math.sign( y ) * ( Math.abs( y ) - 0.2 ) / 0.8; lift += ( b( 12 ) > 0.5 ) - ( b( 13 ) > 0.5 ); gas = Math.max( gas, b( 7 ), b( 0 ) ); brake ||= b( 6 ) > 0.3 || b( 1 ) > 0.5; drift ||= b( 5 ) > 0.5 || b( 4 ) > 0.5 || b( 2 ) > 0.5; item ||= b( 3 ) > 0.5; swap ||= b( 11 ) > 0.5; look ||= ( p.axes[ 3 ] ?? 0 ) > 0.6; }
 			// (thumbs: it goes by itself)
 			if ( api.touch ) { steer += Math.sign( thumb.x ) * Math.abs( thumb.x ) ** 1.3; lift -= Math.sign( thumb.y ) * Math.max( 0, Math.abs( thumb.y ) - 0.15 ) / 0.85; brake ||= !! held.brake; gas = Math.max( gas, brake ? 0 : 1 ); drift ||= !! held.drift; item ||= !! held.item; swap ||= !! held.swap; look ||= !! held.look; }
-			return { steer: Math.max( - 1, Math.min( 1, steer ) ), gas, brake, drift, item, swap, look, lift: Math.max( - 1, Math.min( 1, lift ) ) };
+			return { steer: Math.max( - 1, Math.min( 1, steer ) ), gas, brake, drift, item, swap, look, lift: Math.max( - 1, Math.min( 1, api.invert ? - lift : lift ) ) };
 
 		}
 	};

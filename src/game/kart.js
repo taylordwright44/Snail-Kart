@@ -20,6 +20,7 @@ const ACC = 19, BRAKE = 36, BACK = 9, GRIP = 10, SLIDE = 5.5, ICE = 0.3, WET = 0
 export const LEVELS = [ 0.75, 1.7, 2.9 ], GIVES = [ 1, 1.75, 2.8 ]; // s: of drifting for a blue, an orange, a pink spark; of boost, each gives
 export const FAST = 1.36; // (a boost: this much over the top)
 const KEEPS = { salt: 0.5, else: 0.74 }, CRAWL = { salt: 9, else: 14 }; // hit: how much of its speed it keeps at once; m/s: it slides on, slowing to this and no slower
+const CREST = 5, STICK = 0.03; // m/s: over a hill they stay down till it rises no faster than this, so every hill throws them alike; how much faster than they'd fall it has to drop away
 export const LINK = 0.4, KEPT = 0.85; // s: from letting go to drifting the other way, for it to count as one drift; how much of its charge is kept
 export const FLIP = 0.42, FLIPS = ( n ) => min( 3, 0.55 + 0.6 * n ); // s: a flip; of boost for n of them landed
 const ASIDE = 13; // m/s: across, at most, in a flip to the side
@@ -174,7 +175,8 @@ export function stepKart( T, k, i, dt = DT ) {
 	} else if ( k.ground ) {
 
 		const on2 = k.h + ( k.vh + min( lift, 0 ) * dt ) * dt; if ( lift > 0 && next !== null ) { k.ground = false; k.vh = 0; k.h = next; }
-		else if ( next === null || on2 > next + 0.015 ) { k.ground = false; if ( next === null ) k.vh = max( 0, k.vh ); k.big = k.vh > 3.9; }
+		else if ( next > 0.2 && ! sea && ! sf.top && ! k.soft && ! k.dizzy && k.vh <= CREST + 1 && k.vh > 0 && k.vh + lift * dt > ( next - k.h ) / dt + STICK * dt * 120 ) { k.ground = false; k.vh += lift * dt; k.h += k.vh * dt; k.big = true; } // (over a hill's top faster than it can be held to it)
+		else if ( next === null || on2 > next + ( k.soft && next > 0.2 ? 0.2 : 0.015 ) ) { k.ground = false; if ( next === null ) k.vh = max( 0, k.vh ); k.big = k.vh > 3.9; }
 		else { const v = next - k.h > 0.3 ? 0 : ( next - k.h ) / dt; k.vh = v > k.vh ? min( v, k.vh + 110 * dt, 14 ) : max( v, - 20 ); k.h = next; k.air = 0; }
 
 	}

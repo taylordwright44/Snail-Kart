@@ -33,7 +33,7 @@ Karts shove: run into someone harder than they run into you, and they're thrown 
 acceleration, power (how hard it shoves, how soon it shakes a hit off, its grip on grass and ice), boost and handling.
 Run into someone and you bounce apart: whoever had more behind it, by power and by speed, gets a short boost, the other is slowed. Drive into a hole and you're in it; hop (Space) at its edge at speed and you're over. Mind the holes, the edges with no wall, and whatever lives there.
 
-Some tracks go over the sea, where a kart grows floats and slides more, and through the air, where it grows wings: W climbs, S dives (a stick or
+Some tracks go over the sea, where a kart grows floats and slides more, and through the air, where it grows wings: W climbs, S dives, or the other way about (the menu's *Flying up and down*) (a stick or
 a thumb, forward and back), and each hoop gone through is a boost. Close behind someone their slipstream pulls you along; a second or so of it throws
 you forward.
 
