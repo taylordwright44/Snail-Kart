@@ -256,3 +256,25 @@ svg.with { width: 19px; height: 19px; flex: none; vertical-align: -4px; --cut: v
 #mlist:empty { display: none; } #mlist { max-height: 230px; overflow: hidden auto; scrollbar-width: thin; }
 body:not(.touch) #talk { right: 236px; bottom: 20px; } /* (beside the speed) */
 body:not(.touch) #hud:not([hidden]) ~ #chat { bottom: 190px; } /* (over the coins and the place) */
+
+/* ---- open games */
+#title .go button:nth-child(n+3) { font-weight: 800; }
+#finder { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20, 33, 61, .45); z-index: 4; } #finder[hidden] { display: none; }
+#finder .card { width: min(560px, calc(100vw - 24px)); display: flex; flex-direction: column; } #finder .card > * { flex: none; } #finder p { opacity: .85; } #finder input { width: 100%; }
+#finder ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; align-content: start; max-height: 380px; overflow: hidden auto; scrollbar-width: thin; }
+#finder .card > ul { flex: 0 1 auto; min-height: 0; }
+#finder li { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px auto; align-items: center; gap: 12px; background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 7px 8px 7px 12px; } #finder li div { min-width: 0; }
+#finder li b, #finder li small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #finder li small { font-size: 13px; opacity: .8; } #finder li span { font-size: 13px; } #finder li .n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 800; } #finder li .busy { opacity: .7; }
+#finder li button { box-shadow: none; padding: 7px 13px; } #finder .go { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#lobby label.row input { width: 160px; padding: 5px 9px; font-size: 14px; }
+@media (max-width: 480px) { #finder li { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; } #finder li span:not(.n) { display: none; } }
+@media (max-height: 480px) { #finder .card { gap: 8px; padding: 10px 14px; } #finder h2 { font-size: 17px; } #finder input { padding: 5px 10px; } #finder p { font-size: 13px; } #finder .go .big { padding: 7px 12px; font-size: 16px; } #title .go { gap: 7px 10px; } #title .go button { padding: 6px 10px; } }
+@media (max-height: 340px) { #title { gap: 6px; } #title h1 { font-size: 34px; } }
+/* (the title where there's little height: its name on one line; on a phone on its side, wider and in fewer rows) */
+@media (max-height: 780px) and (min-width: 801px) { #title { gap: 13px; } #title h1 { font-size: 66px; -webkit-text-stroke-width: 9px; } #title h1 br { display: none; } }
+@media (max-height: 480px) {
+	#title { width: min(400px, calc(100vw - 32px)); gap: 8px; } #title h1 { font-size: 38px; -webkit-text-stroke-width: 7px; } #title .who { grid-template-columns: minmax(0, 1fr) auto; } #title .who .tuner { grid-row: 2; grid-column: 1 / -1; margin-right: 200px; padding: 5px 8px; } #title .tuner small { display: none; }
+	#title .swatches { grid-row: 3; grid-column: 1 / -1; grid-template-columns: repeat(12, 1fr); gap: 4px; } #title .swatches > button { width: 28px; height: 28px; } #title .swatches .seg { bottom: calc(100% + 8px); }
+	#title .go { grid-template-columns: repeat(4, 1fr); gap: 6px; } #title .go button { font-size: 13.5px; padding: 9px 2px; }
+}
+@media (max-height: 340px) { #title { gap: 6px; } #title h1 { font-size: 32px; } }

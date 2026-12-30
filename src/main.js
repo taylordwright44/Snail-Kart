@@ -15,6 +15,9 @@ import { createUI } from './ui/ui.js';
 import { Session } from './net/session.js';
 import { NetlibTransport, LoopbackTransport } from './net/transport.js';
 import { link } from './net/link.js';
+import { createFinder, lobbies, quickest, VERSION } from './net/lobbies.js';
+import { TRACKS } from './game/tracks.js';
+import { SPEEDS } from './game/race.js';
 import { createVoice } from './net/voice.js';
 import { GAME_NAME, saved, save } from './game/name.js';
 import { unlock, setVolume, loudness } from './game/audio.js';
@@ -41,7 +44,7 @@ try {
 		// (someone had my colour: the host gave me another, for this game; the one I like stays saved)
 		const mine = s.member( s.me )?.look?.color, other = COLORS.includes( mine ) && mine !== me.color; if ( other ) { me.color = mine; ui.redraw(); }
 		voice = createVoice( { transport: s.t, session: s } ); voice.volume = saved( 'voices', 1 ); voice.input = saved( 'mic', 'ptt' );
-		s.on( 'chat', ( id, text ) => { const o = G.net?.others.get( id ); ui.say( o?.name ?? '?', text, o?.color ); } ); s.on( 'request', ( id, r ) => ui.ask( r.name, () => s.accept( id ), () => s.deny( id ) ) );
+		s.on( 'chat', ( id, text ) => { if ( voice?.muted( id ) ) return; const o = G.net?.others.get( id ); ui.say( o?.name ?? '?', text, o?.color ); } ); s.on( 'request', ( id, r ) => ui.ask( r.name, () => s.accept( id ), () => s.deny( id ) ) );
 		s.on( 'owner', ( id ) => { ui.clearAsks(); ui.say( '', id === s.me ? 'You\'re the host now' : `${ s.member( id )?.name ?? 'Someone else' } is the host now` ); } );
 		s.on( 'ended', ( why ) => { online = null; voice?.close(); voice = null; G.stopped(); ui.over( why[ 0 ].toUpperCase() + why.slice( 1 ) + '.' ); } );
 		let known = new Map( s.members.map( ( m ) => [ m.id, m.name ] ) );
@@ -52,22 +55,53 @@ try {
 	const failed = ( e ) => { ui.status( e?.message ? e.message[ 0 ].toUpperCase() + e.message.slice( 1 ) + '.' : 'Something went wrong.' ); ui.busy( false ); };
 	const retune = ( l ) => { me.tune = l; save( 'tune', l ); online?.setLook( look() ); };
 	const opts = ( o ) => G.act( { type: 'opts', opts: o } );
+	const open = async ( pub ) => { enter( await Session.host( { transport: transport(), name: myName(), look: look(), tag, seed: 0, config: { public: pub, voice: pub ? false : saved( 'voice', true ) } } ) ); advertise(); };
+	// into someone's game. patient: the host may be asked first; otherwise there's an answer soon, or nobody's there
+	const reach = async ( code, patient ) => {
+
+		const t = transport(); let s; try { s = await Session.join( { transport: t, code, name: myName(), look: look(), tag } ); } catch ( e ) { t.close(); throw e; }
+		ui.status( 'Waiting to be let in…' );
+		await new Promise( ( done, fail ) => {
+
+			const no = ( why ) => { clearTimeout( timer ); s.finish( why ); t.close(); fail( new Error( why ) ); }, timer = patient ? 0 : setTimeout( () => no( 'that game isn\'t answering' ), 10000 );
+			s.on( 'denied', no ); s.on( 'ended', ( why ) => { if ( online !== s ) no( why ); } ); s.on( 'welcome', ( w ) => { clearTimeout( timer ); G.M.stop(); G.M.apply( w.snap, true ); enter( s ); done(); } );
+
+		} );
+
+	};
+	// ---- open games: what mine says of itself, and the list of the others'
+	const room = () => saved( 'room', '' ) || ( me.name ? `${ myName() }'s game` : 'Open game' );
+	const advertise = () => { if ( ! online?.isOwner ) return; const S = state(); online.advertise( { v: VERSION, name: room(), host: myName(), ...{ where: TRACKS[ S.opts.track ].name, how: `${ SPEEDS[ S.opts.speed ][ 0 ] } · ${ S.opts.laps } lap${ S.opts.laps > 1 ? 's' : '' }` }, busy: S.phase !== 'lobby', ask: ! online.autoAccept } ); };
+	setInterval( advertise, 1000 );
+	let seen = []; const finder = createFinder( { transport, show: ( r ) => { seen = r?.games ?? []; ui.finder.show( r ); } } );
 	const ui = createUI( { me, on: {
 		online: () => !! online, voice: () => voice, solo() { G.play( null ); },
-		async host() { ui.busy( true ); ui.status( 'Making a game…' ); try { enter( await Session.host( { transport: transport(), name: myName(), look: look(), tag, seed: 0, config: { voice: saved( 'voice', true ) } } ) ); } catch ( e ) { failed( e ); } },
-		async join( code ) {
+		async host() { ui.busy( true ); ui.status( 'Making a game…' ); try { await open( false ); } catch ( e ) { failed( e ); } },
+		async join( code ) { if ( ! code.trim() ) { ui.status( 'Type the code your friend gave you.' ); return; } ui.busy( true ); ui.status( 'Joining…' ); try { await reach( code, true ); } catch ( e ) { failed( e ); } },
+		// ---- open games
+		find( v ) { if ( v ) finder.open(); else finder.close(); }, nofind() { ui.finder.close(); },
+		async joinGame( code ) { const g = seen.find( ( x ) => x.code === code ); ui.finder.close(); ui.busy( true ); ui.status( 'Joining…' ); try { await reach( code, g?.ask ); } catch ( e ) { failed( e ); } },
+		async quick() {
 
-			if ( ! code.trim() ) { ui.status( 'Type the code your friend gave you.' ); return; } ui.busy( true ); ui.status( 'Joining…' );
-			try { const s = await Session.join( { transport: transport(), code, name: myName(), look: look(), tag } ); ui.status( 'Waiting to be let in…' ); s.on( 'denied', ( why ) => failed( new Error( why ) ) ); s.on( 'ended', ( why ) => { if ( ! online ) failed( new Error( why ) ); } ); s.on( 'welcome', ( w ) => { G.M.stop(); G.M.apply( w.snap, true ); enter( s ); } ); } catch ( e ) { failed( e ); }
+			ui.finder.close(); ui.busy( true ); ui.status( 'Looking for a race…' ); const t = transport();
+			try {
+
+				const { games } = await lobbies( t ).finally( () => t.close() );
+				for ( const g of quickest( games ) ) { ui.status( 'Joining…' ); try { await reach( g.code ); return; } catch { /* (gone, or full by now: the next) */ } }
+				ui.status( 'Starting one…' ); await open( true ); ui.say( '', 'No open games just now, so this is one: others can find it and join.' );
+
+			} catch ( e ) { failed( e ); }
 
 		},
+		pub() { const v = ! online.config.public; online.setConfig( { public: v, voice: v ? false : saved( 'voice', true ) } ); advertise(); ui.say( '', v ? 'Anyone can find this game now. Voice chat is off: the switch turns it on' : 'Only those with the code can join now' ); },
+		room( v ) { save( 'room', v.trim().slice( 0, 24 ) ); advertise(); },
 		color( c ) { me.color = c; save( 'color', c ); online?.setLook( look() ); ui.redraw(); },
 		fur( c ) { me.fur = hex( c ); save( 'fur', me.fur ); online?.setLook( look() ); ui.redraw(); },
 		character( c ) { me.character = known( c ); save( 'character', me.character ); online?.setLook( look() ); ui.redraw(); },
 		tune( v ) { const [ i, by ] = v.split( ',' ).map( Number ); retune( point( me.tune, i, by ) ); }, preset( i ) { retune( clean( PRESETS[ + i ]?.[ 1 ] ) ); },
 		async copy( _, b ) { const url = `${ location.origin }${ location.pathname }?join=${ online.code }`; try { await navigator.clipboard.writeText( url ); b.textContent = 'Copied'; } catch { prompt( 'Invite link:', url ); } },
 		kick( id ) { online?.kick( id ); }, ban( id ) { online?.kick( id, true ); }, unban( t ) { online?.unban( t ); }, end() { ui.menu( false ); online?.end(); }, pass( id ) { online?.passHost( id ); }, mute( id ) { voice?.mute( id ); }, talk( v ) { voice?.talk( v ); },
-		voiceOn() { const v = online.config.voice === false; online.setConfig( { voice: v } ); save( 'voice', v ); }, auto() { online.autoAccept = ! online.autoAccept; online.setConfig( { ask: ! online.autoAccept } ); },
+		voiceOn() { const v = online.config.voice === false; online.setConfig( { voice: v } ); if ( ! online.config.public ) save( 'voice', v ); }, auto() { online.autoAccept = ! online.autoAccept; online.setConfig( { ask: ! online.autoAccept } ); },
 		mic( v ) { if ( voice ) voice.input = v; save( 'mic', v ); }, voices( v ) { if ( voice ) voice.volume = v; save( 'voices', v ); },
 		track( i ) { opts( { track: + i } ); }, laps( n ) { opts( { laps: + n } ); }, speed( i ) { opts( { speed: + i } ); }, portals() { opts( { portals: ! state().opts.portals } ); }, collide() { opts( { collide: ! state().opts.collide } ); }, start() { G.act( { type: 'start' } ); }, reset() { G.reset(); },
 		again() { G.act( { type: 'lobby' } ); G.act( { type: 'start' } ); ui.menu( false ); }, lobby() { G.act( { type: 'lobby' } ); ui.menu( false ); }, resume() { ui.menu( false ); },
