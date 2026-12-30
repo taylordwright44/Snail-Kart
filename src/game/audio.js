@@ -108,6 +108,8 @@ export const sound = {
 	/** a crossing's bell, and a train's whistle; near: 0 … 1 */
 	bell( near ) { tone( 1480, 1440, 0.3, { gain: 0.2 * near } ); tone( 2210, 2180, 0.18, { type: 'sine', gain: 0.1 * near } ); },
 	whistle( near ) { for ( const [ at, t ] of [ [ 0, 0.35 ], [ 0.45, 0.8 ] ] ) for ( const f of [ 466, 587, 698 ] ) tone( f * 0.97, f, t, { type: 'sawtooth', gain: 0.05 * near, at } ); },
+	/** a bomb let go, near by */
+	falls( near ) { tone( 1500, 420, 1.35, { type: 'sine', gain: 0.05 * near } ); },
 	/** a puffball bursting near by; a lamp touched */
 	puff( near ) { tone( 260, 60, 0.28, { type: 'sine', gain: 0.4 * near } ); tone( 1400, 300, 0.12, { gain: 0.08 * near } ); },
 	lamp() { [ 988, 1319, 1760 ].forEach( ( f, i ) => tone( f, f, 0.3, { type: 'sine', gain: 0.1, at: i * 0.05 } ) ); },

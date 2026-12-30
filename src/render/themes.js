@@ -10,7 +10,7 @@ export const THEMES = {
 		tiles: { side: 0xa8602c, sideB: 0xc98042, wall: 0x2f7fe8, rail: 0xffd23f }
 	},
 	bay: { // (islands in a warm sea)
-		sun: [ 0.45, 0.72, - 0.36 ], sunCol: 0xfff3d2, strength: 3.1, zenith: 0x1b72e8, horizon: 0xbdeeff, golden: 0.04, cover: 0.47, haze: 620, fill: [ 0xaee4ff, 0x8a8a5a, 1.45 ], song: 'sky',
+		sun: [ 0.45, 0.72, - 0.36 ], sunCol: 0xfff3d2, strength: 3.1, zenith: 0x1b72e8, horizon: 0xbdeeff, golden: 0.04, cover: 0.47, haze: 620, fill: [ 0xaee4ff, 0x8a8a5a, 1.45 ],
 		ground: 0x62bd45, rock: 0xb58a62, cap: 0x86d060, capAt: 120, grass: 0x52ab3a, many: 420,
 		trees: [ 'palm', 'palm', 'palm', 'palm', 'fern', 'bush', 'rock', 'parasol', 'conch', 'bloom' ],
 		sizes: { palm: [ 2, 1, 1.9 ], fern: [ 1.6, 0.8, 1.3 ], bush: [ 1.2, 0.9, 1.8 ], rock: [ 3.4, 0.5, 1.1 ], parasol: [ 2.8, 0.9, 1.2 ], conch: [ 1.9, 0.8, 1.9 ], bloom: [ 1.1, 0.9, 1.7 ] },
@@ -80,8 +80,8 @@ export const THEMES = {
 	},
 	sky: { // (no land either: a sea of clouds far below, and balloons)
 		sun: [ 0.45, 0.62, 0.4 ], sunCol: 0xfff3da, strength: 3, zenith: 0x1f78e0, horizon: 0xd6f0ff, golden: 0, cover: 0.5, haze: 900, fill: [ 0xc6e2ff, 0xbcd0f0, 1.6 ],
-		ground: 0xffffff, rock: 0xffffff, cap: 0xffffff, capAt: 90, grass: 0xffffff, blades: 0, land: 'sky', trees: [], leaves: [ 0xffffff ], pines: [ 0xffffff ],
-		tiles: { tileA: 0x38a4f0, tileB: 0xf2fbff, moveA: 0xff9d2e, moveB: 0xffe9bd, side: 0x3f6fc4, sideB: 0x5a8ade, rail: 0xffc93d, wall: 0xf4583e, bumper: 0xffffff, stem: 0xfff6e6, pad: 0xff5a4a, padB: 0xffe9d0, boost: 0xf2392f, boostB: 0xffe14a }
+		ground: 0xffffff, rock: 0xffffff, cap: 0xffffff, capAt: 90, grass: 0xffffff, blades: 0, land: 'sky', trees: [], sizes: {}, tints: {}, leaves: [ 0xf4583e, 0x2f7fe8, 0x8f4dff, 0x21b8a6, 0xff5fa2, 0xff8a1f ], pines: [ 0xffffff ],
+		tiles: { road: 0x7f8db0, roadB: 0x8c9abb, tileA: 0x38a4f0, tileB: 0xf2fbff, moveA: 0xff9d2e, moveB: 0xffe9bd, side: 0x3f6fc4, sideB: 0x5a8ade, rail: 0xffc93d, wall: 0xf4583e, bumper: 0xffffff, stem: 0xfff6e6, pad: 0xff5a4a, padB: 0xffe9d0, boost: 0xf2392f, boostB: 0xffe14a }
 	},
 	casino: { // (a city of neon by night, no land: its towers stand about the stage)
 		sun: [ 0.4, 0.68, - 0.3 ], sunCol: 0xffe2c4, strength: 2.7, zenith: 0x0d0628, horizon: 0x5a1a78, golden: 0, cover: - 1, haze: 700, stars: 0.6, fill: [ 0xc7a4ff, 0x9a4f9c, 1.75 ],

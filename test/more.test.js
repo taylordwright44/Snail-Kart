@@ -159,3 +159,16 @@ test( 'coins lead nobody astray: along every row, and straight on from its end, 
 	}
 
 } );
+test( 'a blimp: its bombs land where they were let go from under it, hit who stands there as they go off, and no one before or after', () => {
+
+	const T = getTrack( TRACKS.findIndex( ( q ) => q.blimps?.length ) ), bombs = T.hazards.filter( ( q ) => q.kind === 'bomb' ); assert.ok( bombs.length > 20 );
+	for ( const q of bombs ) { let n = 0; for ( let t = 0; t < q.every; t += 0.05 ) { clock.t = t; const o = T.where( q, t, {} ), hit = T.danger( q.s, q.u, T.floor( q.s, q.u ) ?? 0 ); if ( o.on ) { n ++; assert.ok( hit, `${ q.s } at ${ t }` ); } } assert.ok( n >= 5 && n <= 9, `${ n }` ); }
+	clock.t = 0;
+
+} );
+test( 'a stream of wind carries a plane along its middle, fast, and lets it out if it steers away', () => {
+
+	const T = getTrack( TRACKS.findIndex( ( q ) => q.winds?.length ) ), q = T.winds[ 0 ], go = ( steer ) => { const w = T.wind( q.s + 2, {} ), k = newKart( q.s + 2, w.u ); Object.assign( k, { h: w.h, v: 36, ground: false, wings: true } ); let blown = 0, n = 0; while ( k.d < q.s + q.len - 4 && n < 1200 ) { stepKart( T, k, { steer, gas: 1, lift: 0 } ); n ++; if ( k.blown ) blown ++; } return { share: blown / n, v: k.v }; };
+	const along = go( 0 ), away = go( 1 ); assert.ok( along.share > 0.7 && along.v > 40, JSON.stringify( along ) ); assert.ok( away.share < along.share - 0.2, JSON.stringify( [ along, away ] ) );
+
+} );

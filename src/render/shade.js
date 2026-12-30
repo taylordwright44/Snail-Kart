@@ -7,7 +7,7 @@ const C = ( v ) => uniform( new THREE.Color( v ) );
 /** what a theme sets (themes.js) */
 export const U = {
 	sunDir: uniform( new THREE.Vector3( 0.4, 0.7, 0.3 ).normalize() ), sunCol: C( 0xfff0d0 ), zenith: C( 0x3f86d6 ), horizon: C( 0xcfe6f2 ),
-	golden: uniform( 0 ), cover: uniform( 0.5 ), time: uniform( 0 ), haze: uniform( 420 ), mottle: uniform( 1 ), stars: uniform( 0 ), aurora: uniform( 0 ), moon: uniform( 0 ), lume: uniform( 0 ), blocks: uniform( 0 ), // (blocks: walls of cut stone; moon: how wide, rad; lume: how much what glows does)
+	golden: uniform( 0 ), cover: uniform( 0.5 ), time: uniform( 0 ), haze: uniform( 420 ), mottle: uniform( 1 ), cool: uniform( 0 ), stars: uniform( 0 ), aurora: uniform( 0 ), moon: uniform( 0 ), lume: uniform( 0 ), blocks: uniform( 0 ), // (blocks: walls of cut stone; moon: how wide, rad; lume: how much what glows does; cool: ground that's cloud, 1: its mottle's blue)
 	tileA: C( 0xffffff ), tileB: C( 0xffffff ), moveA: C( 0xffffff ), moveB: C( 0xffffff ), side: C( 0xffffff ), sideB: C( 0xffffff ), boost: C( 0xffffff ), boostB: C( 0xffffff ), rail: C( 0xffffff ), wall: C( 0xffffff ), bumper: C( 0xffffff ),
 	ice: C( 0xffffff ), iceB: C( 0xffffff ), pad: C( 0xffffff ), padB: C( 0xffffff ), cap: C( 0xffffff ), spot: C( 0xffffff ), stem: C( 0xffffff ), solar: C( 0xffffff ), solarB: C( 0xffffff ), rock: C( 0xffffff ), rockB: C( 0xffffff ),
 	spook: C( 0xffffff ), spookB: C( 0xffffff ), glow: C( 0xffffff ), road: C( 0x85899e ), roadB: C( 0x9397ac ),
@@ -48,7 +48,7 @@ export function toon( { colorNode = null, color = 0xffffff, rim = 0.3, ...o } = 
 export const mottled = ( base, p = positionWorld.xz ) => {
 
 	const m1 = mx_noise_float( vec3( p.mul( 0.4 ), 0.5 ) ), m2 = mx_noise_float( vec3( p.mul( 0.09 ), 2.5 ) );
-	const c = mix( base, base.mul( vec3( 1.18, 1.14, 0.7 ) ).add( vec3( 0.04, 0.04, 0 ) ), smoothstep( 0.05, 0.45, m1.add( m2.mul( 0.6 ) ) ).mul( U.mottle.mul( 0.8 ) ) );
+	const c = mix( base, mix( base.mul( vec3( 1.18, 1.14, 0.7 ) ).add( vec3( 0.04, 0.04, 0 ) ), base.mul( vec3( 0.8, 0.9, 1.04 ) ), U.cool ), smoothstep( 0.05, 0.45, m1.add( m2.mul( 0.6 ) ) ).mul( U.mottle.mul( 0.8 ) ) );
 	return mix( c, c.mul( vec3( 0.6, 0.78, 0.82 ) ), smoothstep( - 0.15, - 0.5, m1.mul( 0.5 ).add( m2 ) ).mul( U.mottle.mul( 0.7 ) ) );
 
 };

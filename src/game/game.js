@@ -6,6 +6,7 @@ import { createWayView } from '../render/way-view.js';
 import { createCourseView, createItemView } from '../render/course-view.js';
 import { createCaves, createCaps, createFireflies, createSpores } from '../render/cave.js';
 import { createWorld } from '../render/world.js';
+import { createWindView } from '../render/wind-view.js';
 import { createKartView } from '../render/kart-view.js';
 import { createFx } from '../render/fx.js';
 import { createPortal } from '../render/portal.js';
@@ -19,7 +20,7 @@ import { CHARACTERS } from './characters.js';
 import { sound } from './audio.js';
 import { createItems } from './items.js';
 import { tuned, PRESETS } from './tune.js';
-import { clock as world } from './course.js';
+import { clock as world, FALL } from './course.js';
 import { saved, save } from './name.js';
 
 const RIVALS = [ [ 'Slimothy', 1, 0.985, 'snailcat', 0 ], [ 'Shelldon', 0.95, 0.965, 'snailcat', 4 ], [ 'Bananza', 0.9, 0.95, 'monkey', 3 ], [ 'Escarglow', 0.7, 0.93, 'snailcat', 1 ], [ 'Sluggernaut', 0.6, 0.92, 'snailcat', 2 ], [ 'Chimpion', 0.45, 0.91, 'monkey', 5 ] ]; // (how good, how fast, who, tuned how: tune.js)
@@ -34,7 +35,7 @@ export function createGame( { engine, models, input, me } ) {
 	const myId = () => net?.session.me ?? 'me', M = createRace( { roster: members, tracks: TRACKS.length } ), act = ( a ) => ( net ? net.act( a ) : M.act( 'me', a, { ownerId: 'me' } ) );
 
 	let k = newKart(), prev = { d: 0, u: 0, h: 0, a: 0 }, bots = [], acc = 0, key = '', phase = '', beep = 9, lap = 1, lapT = 0, laps = [], done = null, slung = 0, start = '', wrong = 0, puff = 0, jolt = 0, was = 0, order = [], auto = null, wants = null, had = false, swapped = false, beeps = 0, threat = null, nth = 0, over0 = 0, pops = 0, roll = 0, note = { text: '', t: - 9 };
-	const told = saved( 'told', {} ), tip = { key: '', t: 0 };
+	const fuses = new Map(), told = saved( 'told', {} ), tip = { key: '', t: 0 };
 	const rev = createRev();
 	const cam = { on: new THREE.Vector3( 0, 0, 1 ), up: new THREE.Vector3( 0, 1, 0 ), snap: true, back: 0, orbit: 0 }, gate = createPortal( engine );
 	// ---- the worlds: each track with its land, in a group of its own; one shown at a time (and another through a portal)
@@ -43,7 +44,7 @@ export function createGame( { engine, models, input, me } ) {
 
 		let w = worlds.get( i ); if ( w ) return w;
 		const T = getTrack( i ), home = new THREE.Group(), theme = engine.theme( T.theme ), o = T.at( 0 ); scene.add( home ); createTrackView( home, T ); createWayView( home, T ); const caves = createCaves( home, T ), caps = createCaps( home, T ); if ( theme.lume ) { createSpores( home ); createFireflies( home, T ); } const course = createCourseView( home, T, theme ), drops = createItemView( home );
-		w = { i, T, home, course, caves, caps, drops, land: createWorld( home, T, theme ), fx: createFx( home, 420 ), tint: T.def.tint ?? 0xffffff, sun: new THREE.Vector3( o.x, o.y, o.z ) }; worlds.set( i, w ); return w;
+		w = { i, T, home, course, caves, caps, drops, wind: createWindView( home, T, theme ), land: createWorld( home, T, theme ), fx: createFx( home, 420 ), tint: T.def.tint ?? 0xffffff, sun: new THREE.Vector3( o.x, o.y, o.z ) }; worlds.set( i, w ); return w;
 
 	};
 	const at = ( d ) => worldOf( R.route[ R.leg( d ).i ] ), dwell = ( v, d ) => { const w = at( d ); if ( v.at !== w ) { v.at = w; w.home.add( v.root ); } };
@@ -51,7 +52,7 @@ export function createGame( { engine, models, input, me } ) {
 	const lay = ( route ) => { const s = route.join(); if ( laid === s ) return; laid = s; for ( const i of new Set( route ) ) worldOf( i ); R = createRoute( route.map( getTrack ) ); R.route = route; key = ''; };
 	// ---- what's picked up and thrown (items.js), and what's said about it
 	const say = ( text ) => { note = { text, t: performance.now() }; }, nameOf = ( id ) => ( id === myId() ? 'you' : bots.find( ( b ) => b.id === id )?.name ?? net?.others.get( id )?.name ?? 'someone' ), teach = ( key ) => { if ( done !== null || auto || told[ key ] || tip.t > 0 ) return; told[ key ] = 1; save( 'told', told ); tip.key = key; tip.t = 5; }; // (each thing once, ever)
-	const BY = { banana: 'Slipped!', mine: 'Boom!', shell: 'Shelled!', seeker: 'Shelled!', star: 'Flattened!', slime: 'Slimed!', cross: 'Ouch!', salt: 'Salted!', roll: 'Bowled over!', stomp: 'Squashed!' }, TINT = { shell: [ 0x37b24d, 0xb2f2bb ], seeker: [ 0xe8362f, 0xffffff ], banana: [ 0xffd21f, 0xfff3b0 ], mine: [ 0xffe27a, 0xff8a1f, 0x3a4152 ], slime: [ 0x8ce04a, 0xd3ff9e ], star: [ 0xffd23f, 0xffffff ], decoy: [ 0xff9a2e, 0xfff4e0 ], salt: [ 0xffffff, 0xdfe9f5 ] };
+	const BY = { banana: 'Slipped!', mine: 'Boom!', shell: 'Shelled!', seeker: 'Shelled!', star: 'Flattened!', slime: 'Slimed!', cross: 'Ouch!', salt: 'Salted!', roll: 'Bowled over!', stomp: 'Squashed!', bomb: 'Bombed!' }, TINT = { shell: [ 0x37b24d, 0xb2f2bb ], seeker: [ 0xe8362f, 0xffffff ], banana: [ 0xffd21f, 0xfff3b0 ], mine: [ 0xffe27a, 0xff8a1f, 0x3a4152 ], slime: [ 0x8ce04a, 0xd3ff9e ], star: [ 0xffd23f, 0xffffff ], decoy: [ 0xff9a2e, 0xfff4e0 ], salt: [ 0xffffff, 0xdfe9f5 ] };
 	const hurt = ( by ) => { sound.ouch(); jolt = 1; mine.hit(); say( BY[ by ] ?? 'Ouch!' ); }, who = { get id() { return myId(); }, get k() { return k; }, place: 1, of: 1, hold: 1 };
 	const W = createItems( { tell: ( m ) => net?.tell( { ...m, n: M.state.n & 65535, t: M.clock() } ), said( what, q, x, by ) {
 
@@ -190,6 +191,8 @@ export function createGame( { engine, models, input, me } ) {
 			for ( const q of net.others.values() ) { let v = views.get( q.id ); if ( ! v ) views.set( q.id, v = createKartView( models, scene ) ); v.visible = !! q.shown; if ( ! q.shown ) continue; v.character = q.character; v.color = hex( q.color ) ?? '#cccccc'; v.fur = hex( q.fur ); dwell( v, q.shown.d ); v.update( R, { ...q.st, ...q.shown }, dt, S.players[ q.id ]?.done != null ); }
 
 		}
+		// ---- bombs near by, falling and going off (each told by the clock: the same for everyone)
+		if ( ! title && ! paused ) { const l = R.leg( my.d ), T = l.T; for ( const q of T.hazards ) if ( q.kind === 'bomb' ) { const m = Math.abs( T.gap( q.s, my.d - l.from ) ); if ( m > 130 ) continue; const now = T.where( q, world.t, spot ).t, then = fuses.get( q ) ?? now, near = 1 - m / 130; fuses.set( q, now ); if ( now < then ) { if ( near > 0.4 ) sound.falls( near ); } else if ( then < FALL && now >= FALL && now < FALL + 0.5 ) { sound.boom( near * 0.7 ); if ( m < 40 ) jolt = Math.max( jolt, 0.7 * ( 1 - m / 40 ) ); worldOf( R.route[ l.i ] ).fx.burst( ...T.place( q.s, q.u, 0.6 ), { n: 34, speed: 13, up: 8, size: 0.24, life: 0.9, colors: [ 0xffe27a, 0xff8a1f, 0xffffff, 0x3a4152 ] } ); } } }
 		// ---- sparks, flames, dust
 		puff -= dt; if ( puff < 0 && ! title ) {
 
@@ -213,7 +216,7 @@ export function createGame( { engine, models, input, me } ) {
 		}
 		for ( const w of worlds.values() ) w.fx.update( dt );
 		const revving = S.phase === 'ready' && ! title; sound.engine( title ? 0 : revving ? rev.at * 1.15 : speed / TOP, title || paused ? 0 : 1, k.mode ); input.flying = racing && k.mode === 2;
-		if ( revving && rev.at > 0.15 && Math.random() < dt * 30 ) for ( const x of [ - 0.3, 0.3 ] ) spray( k.d - 1.6, k.u + x, 0.55, { n: rev.at > 0.6 ? 2 : 1, speed: 1 + rev.at, up: 0.6, life: 0.35, size: 0.1 + 0.06 * rev.at, g: 0, colors: rev.at > 0.92 ? [ 0x3a3a48, 0x5a5a68 ] : rev.at > 0.6 ? [ 0xff7a1f, 0xffe27a ] : [ 0xd8dcea ] } ); sound.skid( ! racing || title || paused || ! k.ground ? 0 : k.slide || k.dizzy ? Math.min( 1, speed / 18 ) : Math.min( 0.7, Math.max( 0, Math.abs( k.w ) - 5 ) * 0.14 ), k.slide ? k.steer * k.slide : 0, k.slide ? k.level : 0, k.mode !== 0 || k.rough ); sound.wind( racing ? Math.max( 0, felt / TOP - 0.95 ) * 1.2 : 0 );
+		if ( revving && rev.at > 0.15 && Math.random() < dt * 30 ) for ( const x of [ - 0.3, 0.3 ] ) spray( k.d - 1.6, k.u + x, 0.55, { n: rev.at > 0.6 ? 2 : 1, speed: 1 + rev.at, up: 0.6, life: 0.35, size: 0.1 + 0.06 * rev.at, g: 0, colors: rev.at > 0.92 ? [ 0x3a3a48, 0x5a5a68 ] : rev.at > 0.6 ? [ 0xff7a1f, 0xffe27a ] : [ 0xd8dcea ] } ); sound.skid( ! racing || title || paused || ! k.ground ? 0 : k.slide || k.dizzy ? Math.min( 1, speed / 18 ) : Math.min( 0.7, Math.max( 0, Math.abs( k.w ) - 5 ) * 0.14 ), k.slide ? k.steer * k.slide : 0, k.slide ? k.level : 0, k.mode !== 0 || k.rough ); sound.wind( racing ? Math.max( k.blown ? 0.8 : 0, felt / TOP - 0.95, Math.abs( R.gale( k.d ) ) * 0.08 ) * 1.2 : 0 );
 
 		// ---- the camera: behind the way it's going, over the road
 		const pos = mine.pos, leg = R.leg( my.d ); R.frame( my.d, my.u, o ); const way = my.vd > 3 ? Math.atan2( my.vu, my.vd ) * 0.65 + my.a * 0.35 : my.a, c = Math.cos( way ), s = Math.sin( way ); go.set( ...[ 0, 1, 2 ].map( ( i ) => o.f[ i ] * c + o.r[ i ] * s ) );
@@ -253,7 +256,7 @@ export function createGame( { engine, models, input, me } ) {
 		/** the picture: what's through the portal, if there's one to be seen, then all the rest */
 		draw() {
 
-			const dress = ( w, p ) => { w.caves?.update( p ); w.caps?.update( p ); w.course.update( p, title || M.state.phase === 'lobby' ? null : W.gone( w.T ) ); w.drops.update( w.T, W.things.flatMap( ( t ) => { const l = R.leg( t.d ); return l.T === w.T ? { ...t, d: t.d - l.from } : []; } ) ); };
+			const dress = ( w, p ) => { w.caves?.update( p ); w.caps?.update( p ); w.wind?.update( p ); w.course.update( p, title || M.state.phase === 'lobby' ? null : W.gone( w.T ) ); w.drops.update( w.T, W.things.flatMap( ( t ) => { const l = R.leg( t.d ); return l.T === w.T ? { ...t, d: t.d - l.from } : []; } ) ); };
 			const e = beyond && gate.aim( camera, beyond[ 0 ].T, beyond[ 1 ].T, beyond[ 2 ] );
 			if ( e ) { show( beyond[ 1 ] ); beyond[ 1 ].land.update( e.position ); dress( beyond[ 1 ], e.position ); gate.root.visible = false; engine.through( e, gate.rect ); gate.root.visible = true; }
 			show( main ); main.land.update( camera.position ); dress( main, camera.position ); engine.render();

@@ -23,9 +23,9 @@ export function createDriver( { skill = 1, lane = 0, rand = Math.random } = {} )
 			else for ( const e of [ - 1.7, 1.7 ] ) if ( T.surf( d, x + e, k.h + 0.4, sf ).h === null ) c += 12 * near;
 			if ( T.block( d, x, k.h, bl ) ) c += 25 * near;
 			const n = T.near( T.wrap( d ) ), S = T.wrap( d );
-			for ( const q of n.rocks ) if ( abs( q.s - S ) < q.r + 5 && abs( q.u - x ) < q.r + 1.9 && k.h < 4 ) c += 30 * near;
+			for ( const q of n.rocks ) if ( q.h === undefined &&  abs( q.s - S ) < q.r + 5 && abs( q.u - x ) < q.r + 1.9 && k.h < 4 ) c += 30 * near;
 			for ( const q of n.springs ) if ( abs( q.s - S ) < 5 && abs( q.u - x ) < q.r ) c -= 4 * skill;
-			if ( skill > 0.55 ) for ( const q of n.hazards ) { T.where( q, T.now() + a / v, bl ); if ( abs( bl.s - S ) < q.r + 6 && abs( bl.u - x ) < q.r + 1.8 && k.h < 4 ) c += q.kind === 'geyser' ? - 4 : bl.h > 3 && q.kind === 'stomp' ? 6 : bl.h > 3 && q.kind === 'swing' || q.kind === 'spikes' && ! bl.on ? 0 : 22 * near; }
+			if ( skill > 0.55 ) for ( const q of n.hazards ) { T.where( q, T.now() + a / v, bl ); if ( q.kind === 'bomb' && ( bl.t < 0.9 || bl.t > 2.2 ) ) continue; if ( abs( bl.s - S ) < q.r + 6 && abs( bl.u - x ) < q.r + 1.8 && k.h < 4 ) c += q.kind === 'geyser' || q.kind === 'twister' ? - 4 : q.kind === 'bomb' ? 22 * near : bl.h > 3 && q.kind === 'stomp' ? 6 : bl.h > 3 && q.kind === 'swing' || q.kind === 'spikes' && ! bl.on ? 0 : 22 * near; }
 			if ( T.pad( d, x ) && k.h < 1 ) c -= 3; if ( wants ) c += wants( d, x );
 
 		}

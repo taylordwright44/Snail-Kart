@@ -8,15 +8,19 @@ import { createNoise3, fbm, ridged, mulberry32 } from './noise.js';
 import { KINDS } from './props.js';
 import { U, toon, mottled, sway } from './shade.js';
 import { createSights, spotsOf, LOG } from './sights.js';
+import { CLOUDS, createClouds } from './skies.js';
 
 const CELL = 4, SHORE = 1.5, PIECES = 7, OUT = 90, FAR = 1100, WATER = - 0.9;
 const ease = ( a, b, v ) => { const t = Math.min( 1, Math.max( 0, ( v - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
 
+const boxOf = ( T ) => { const box = { x0: Infinity, x1: - Infinity, z0: Infinity, z1: - Infinity }; for ( const q of T.S ) { box.x0 = Math.min( box.x0, q.p[ 0 ] ); box.x1 = Math.max( box.x1, q.p[ 0 ] ); box.z0 = Math.min( box.z0, q.p[ 2 ] ); box.z1 = Math.max( box.z1, q.p[ 2 ] ); } return box; };
 export function landOf( T ) {
+
+	if ( T.theme === 'sky' ) return { heightAt: () => CLOUDS, away: () => 72, clear: () => 60, lake: () => 9, box: boxOf( T ), spots: [] }; // (none: clouds, far down)
 
 	const n = createNoise3( T.def.seed ?? 21 ), G = 36, cells = new Map(), key = ( i, j ) => i * 4096 + j;
 	T.S.forEach( ( q, i ) => { const k = key( Math.floor( q.p[ 0 ] / G ) + 500, Math.floor( q.p[ 2 ] / G ) + 500 ); if ( ! cells.has( k ) ) cells.set( k, [] ); cells.get( k ).push( i ); } );
-	const box = { x0: Infinity, x1: - Infinity, z0: Infinity, z1: - Infinity }; for ( const q of T.S ) { box.x0 = Math.min( box.x0, q.p[ 0 ] ); box.x1 = Math.max( box.x1, q.p[ 0 ] ); box.z0 = Math.min( box.z0, q.p[ 2 ] ); box.z1 = Math.max( box.z1, q.p[ 2 ] ); }
+	const box = boxOf( T );
 	const near = ( x, z, low = false ) => { // (the nearest of the road's samples within 72 m, by its wall)
 
 		const a = Math.floor( x / G ) + 500, b = Math.floor( z / G ) + 500; let best = null, far = 72, d2 = 0; // (low: only where the road lies on the ground)
@@ -63,6 +67,8 @@ export function landOf( T ) {
 }
 
 export function createWorld( scene, T, theme ) {
+
+	if ( theme.land === 'sky' ) return createClouds( scene, T, theme, landOf( T ) );
 
 	const root = new THREE.Group(), land = landOf( T ), { heightAt, clear, lake, box, n, water } = land; scene.add( root );
 	// ---- the ground: even cells about the track, wider and wider beyond

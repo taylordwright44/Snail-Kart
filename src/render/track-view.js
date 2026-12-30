@@ -21,7 +21,7 @@ const roadMaterial = ( L ) => {
 	const wall = mix( mix( U.wall, vec3( 1, 0.97, 0.92 ), stripes ), mix( vec3( 1, 0.76, 0.1 ), vec3( 0.13, 0.13, 0.22 ), arrow ), step( 0.02, abs( sharp ) ) );
 	void way; void L;
 	// (open ground: mottled, with little flowers, or shells, or sweets, all over it)
-	const cell = uv().div( 2.6 ), id = floor( cell ), h1 = fract( sin( id.x.mul( 127.1 ).add( id.y.mul( 311.7 ) ) ).mul( 43758.5 ) ), h2 = fract( h1.mul( 57.3 ) ), spot = fract( cell ).sub( vec2( h1.mul( 0.5 ).add( 0.25 ), h2.mul( 0.5 ).add( 0.25 ) ) ).length(), fleck = step( spot, 0.055 ).mul( step( 0.45, h2 ) ), field = mix( mottled( U.field, uv() ).mul( 1.1 ), mix( vec3( 1, 0.97, 0.9 ), U.wall, step( 0.72, h1 ) ), fleck );
+	const cell = uv().div( 2.6 ), id = floor( cell ), h1 = fract( sin( id.x.mul( 127.1 ).add( id.y.mul( 311.7 ) ) ).mul( 43758.5 ) ), h2 = fract( h1.mul( 57.3 ) ), spot = fract( cell ).sub( vec2( h1.mul( 0.5 ).add( 0.25 ), h2.mul( 0.5 ).add( 0.25 ) ) ).length(), fleck = step( spot, 0.055 ).mul( step( 0.45, h2 ) ).mul( U.cool.oneMinus() ), field = mix( mottled( U.field, uv() ).mul( 1.1 ), mix( vec3( 1, 0.97, 0.9 ), U.wall, step( 0.72, h1 ) ), fleck );
 	const m = toon( { rim: 0.1, colorNode: road.mul( is( 0 ) ).add( mottled( U.grass, uv() ).mul( 1.12 ).mul( is( 1 ) ) ).add( wall.mul( is( 2 ) ) ).add( mix( U.side, U.sideB, step( 0.5, fract( s.div( 6 ) ) ) ).mul( is( 3 ) ) ).add( mix( field, ice, slick ).mul( is( 4 ) ) ), side: THREE.DoubleSide } );
 	// (its shaded side faces the ground, on a ceiling: light thrown up from there, or it'd be too dark to see the road)
 	m.emissiveNode = m.emissiveNode.add( m.colorNode.mul( smoothstep( 0.25, - 0.6, normalWorld.y ) ).mul( 0.42 ) );

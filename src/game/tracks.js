@@ -1,6 +1,8 @@
 // The tracks: each a big one, laid out stretch by stretch (lay.js; what can be on one: course.js, track.js). u: + is right.
 import { createTrack } from './track.js';
 import { lay } from './lay.js';
+/** streams of wind, and hoops along the middle of each */
+const streams = ( winds, more = [] ) => ( { winds, hoops: [ ...more, ...winds.flatMap( ( q ) => { const n = Math.round( q.len / 44 ), l = []; for ( let i = 0; i <= n; i ++ ) { const k = 0.02 + 0.93 * i / n, a = Math.PI * 2 * ( q.turns ?? 0 ) * k, R = q.round ?? 0; l.push( { s: q.s + q.len * k, u: q.u + R * Math.sin( a ), h: q.h - R * Math.cos( a ) } ); } return l; } ) ] } );
 export const TRACKS = [
 	{ // (out of the garden, over the meadow as you please, along a log, over the pond, and home by the roots)
 		name: 'Snail Trail', theme: 'garden', tint: 0x6fe04a, seed: 21, about: 'Meadow, logs and mole holes',
@@ -233,7 +235,58 @@ export const TRACKS = [
 			{ go: 85, turn: - 90, w: 9, coins: [ { s: 16, n: 15, u: - 5 } ] },
 			{ free: true, w: 9 }
 		], { w: 9, y: 3 } )
+	},
+	{ // (the sky: over the clouds, off on wings and down streams of wind that turn you round and round, a dive round a tornado, a bare road
+		//  that great fans blow across, over and over along a corkscrew, a cloud under a blimp's bombs, and up on wings again)
+		name: 'Blimp Blitz', theme: 'sky', seed: 73, tint: 0x8fd0ff, high: - 99, about: 'Wide open air, wind tunnels, a tornado dive, a bombing blimp',
+		...lay( [
+			{ go: 150, w: 9, boxes: [ { s: 64 } ], pads: [ { s: 108, len: 7 } ] },
+			{ go: 95, turn: - 100, w: 9, coins: [ { s: 20, n: 16, u: - 5 } ] },
+			// (a cloud: fans in its floor, twisters)
+			{ go: 60, w: 30, field: true, boxes: [ { s: 52, us: [ - 18, - 11, - 4, 4, 11, 18 ] } ] },
+			{ go: 270, turn: - 30, w: 30, field: true, mounds: [ { s: 60, u: 4, r: 18, h: 4.4 }, { s: 150, u: - 15, r: 18, h: 4.6 }, { s: 216, u: 12, r: 18, h: 4.4 } ],
+				springs: [ { s: 40, u: - 18, r: 3, up: 20 }, { s: 96, u: 20, r: 3, up: 20 }, { s: 112, u: - 2, r: 3, up: 22 }, { s: 170, u: 14, r: 3, up: 20 }, { s: 200, u: - 14, r: 3, up: 22 } ],
+				hazards: [ { kind: 'twister', s: 84, u: - 12, by: 11, every: 7, r: 2.6, up: 21 }, { kind: 'twister', s: 184, u: 2, by: 15, every: 8, r: 2.6, up: 21, phase: 0.4 }, { kind: 'cross', s: 132, u: 8, by: 12, every: 6, r: 1.6 }, { kind: 'cross', s: 240, u: - 6, by: 13, every: 6, r: 1.6, phase: 0.5 } ],
+				rocks: [ [ 22, 12 ], [ 28, - 6 ], [ 78, 24 ], [ 88, - 26 ], [ 128, - 14 ], [ 136, 25 ], [ 178, - 26 ], [ 188, 26 ], [ 246, 22 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.6 } ) ),
+				coins: [ { s: 42, n: 10, u: - 18, u2: - 14, arc: 8, gap: 3.8 }, { s: 98, n: 10, u: 20, u2: 16, arc: 8, gap: 3.8 }, { s: 114, n: 11, u: - 2, arc: 9, gap: 4 }, { s: 202, n: 11, u: - 14, u2: - 6, arc: 9, gap: 4 } ] },
+			{ go: 60, w: 9, field: true },
+			{ go: 90, w: 9, pads: [ { s: 44, len: 7 } ], ramps: [ { s: - 12, len: 12, rise: 3 } ] },
+			// (the great flight: from stream to stream, or as you please between the balloons)
+			{ go: 670, turn: 60, y: 78, w: 27, quick: 100, air: { sky: 22 }, ...streams( [ { s: 70, len: 130, u: 0, h: 9, round: 5, turns: 1 }, { s: 235, len: 170, u: - 12, h: 11, round: 6, turns: 1.5 }, { s: 225, len: 150, u: 15, h: 8 }, { s: 440, len: 190, u: 3, h: 10, round: 6.5, turns: 2 } ], [ { s: 32, u: 0, h: 6 }, { s: 420, u: 10, h: 13 }, { s: 660, u: 0, h: 7 } ] ),
+				rocks: [ [ 110, - 17, 12 ], [ 130, 18, 7 ], [ 180, 14, 15 ], [ 205, - 4, 5 ], [ 214, 6, 17 ], [ 270, 3, 14 ], [ 320, 1, 5 ], [ 360, 24, 13 ], [ 415, - 6, 7 ], [ 428, - 18, 15 ], [ 470, 20, 6 ], [ 520, - 15, 12 ], [ 560, 21, 14 ], [ 610, - 16, 6 ] ].map( ( [ s, u, h ] ) => ( { s, u, h, r: 3.2 } ) ),
+				coins: [ { s: 135, n: 10, u: - 12, u2: - 18, h: 6, gap: 4 }, { s: 240, n: 18, u: 15, h: 7.4, gap: 6 }, { s: 400, n: 9, u: - 14, u2: - 4, h: 11, gap: 4 }, { s: 470, n: 12, u: - 18, u2: - 10, h: 4, gap: 5 }, { s: 480, n: 12, u: 16, h: 15, sway: 5, gap: 5 } ], boxes: [ { s: 212, us: [ - 13, - 8, 12, 17 ], h: 8 }, { s: 430, us: [ - 4, 1, 6, 11 ], h: 8 } ] },
+			{ free: true, w: 9, y: 78, boxes: [ { s: 30, us: [ - 5, - 1.7, 1.7, 5 ] } ] },
+			// (round and round the tornado, down)
+			{ go: 90, turn: - 50, tip: - 50, w: 7.2, y: 76, pads: [ { s: 70, len: 7 } ] },
+			{ go: 572, turn: - 545, tip: - 62, y: 26, w: 7.2, coins: [ { s: 40, n: 24, u: 0, sway: 4, gap: 5 }, { s: 230, n: 24, u: 0, sway: - 4, gap: 5 }, { s: 420, n: 24, u: 0, sway: 4, gap: 5 } ], pads: [ { s: 90, len: 7, u: - 3, w: 2 }, { s: 200, len: 7, u: 3, w: 2 }, { s: 310, len: 7, u: - 3, w: 2 }, { s: 420, len: 7, u: 3, w: 2 }, { s: 530, len: 7, u: - 3, w: 2 } ], sights: [ { kind: 'tornado', s: 286, round: 378 } ] },
+			{ go: 90, turn: - 40, tip: 0, y: 24, w: 9 },
+			// (the bare road, and the fans)
+			{ go: 60, w: 8.5, boxes: [ { s: 34 } ] },
+			{ go: 230, w: 8.5, open: true, gales: [ { s: 24, len: 24, side: 1, every: 4 }, { s: 74, len: 24, side: - 1, every: 4, phase: 0.5 }, { s: 124, len: 24, side: 1, every: 4, phase: 0.25 }, { s: 174, len: 24, side: - 1, every: 4, phase: 0.75 } ], holes: [ { s: 58, len: 8, u: 5, w: 2.2 }, { s: 108, len: 8, u: - 5, w: 2.2 }, { s: 158, len: 8, u: 0, w: 2 } ], coins: [ { s: 50, n: 5, u: - 4.4, gap: 3.6 }, { s: 98, n: 5, u: 5, gap: 3.6 }, { s: 200, n: 7, u: 0 } ] },
+			{ go: 60, turn: 55, w: 8.5, coins: [ { s: 12, n: 9, u: 5 } ] },
+			{ go: 60, w: 6.8, pads: [ { s: 46, len: 7 } ] },
+			{ go: 356, tip: 720, y: 24, w: 6.8, coins: [ { s: 30, n: 34, u: 0, sway: 3, gap: 5.5 }, { s: 214, n: 21, u: 0, sway: - 3, gap: 5.5 } ], pads: [ { s: 140, len: 7 }, { s: 270, len: 7 } ] },
+			// (under the blimp)
+			{ go: 60, w: 26, tip: 720, field: true, boxes: [ { s: 50, us: [ - 15, - 9, - 3, 3, 9, 15 ] } ] },
+			{ go: 340, turn: - 5, w: 26, tip: 720, field: true, blimps: [ { s: 10, len: 320, n: 15, abreast: 2, every: 15, by: 16, r: 4.4, side: 1 }, { s: 10, len: 320, n: 15, abreast: 2, every: 15, phase: 0.5, u: 2, by: 13, r: 4.4, side: - 1 } ], holes: [ { s: 70, len: 11, u: - 9, w: 4.6 }, { s: 118, len: 11, u: 10, w: 4.6 }, { s: 190, len: 12, u: - 2, w: 5 }, { s: 262, len: 11, u: 13, w: 4.6 }, { s: 270, len: 11, u: - 13, w: 4.6 } ],
+				springs: [ { s: 96, u: - 20, r: 3, up: 20 }, { s: 226, u: 18, r: 3, up: 20 } ], mounds: [ { s: 154, u: - 16, r: 15, h: 3.8 }, { s: 306, u: 0, r: 17, h: 4.4 } ], coins: [ { s: 60, n: 9, u: 4 }, { s: 98, n: 10, u: - 20, u2: - 16, arc: 8, gap: 3.8 }, { s: 172, n: 10, u: 8 }, { s: 294, n: 9, u: 0, arc: 2 } ] },
+			{ go: 50, w: 9, tip: 720, field: true },
+			{ go: 66, turn: - 75, w: 9, tip: 720 },
+			{ go: 66, turn: 75, w: 9, tip: 720, coins: [ { s: 14, n: 9, u: 5 } ] },
+			{ go: 62, turn: 70, w: 9, tip: 720, coins: [ { s: 12, n: 9, u: 5 } ] },
+			{ go: 90, w: 9, tip: 720, pads: [ { s: 44, len: 7 } ], ramps: [ { s: - 12, len: 12, rise: 3 } ] },
+			// (up again)
+			{ go: 492, turn: 50, tip: 720, y: 48, w: 23, quick: 100, air: { sky: 22 }, ...streams( [ { s: 60, len: 160, u: 0, h: 10, round: 6, turns: 2 }, { s: 260, len: 170, u: 0, h: 11, round: 6, turns: 2 } ], [ { s: 34, u: 0, h: 5 }, { s: 236, u: 0, h: 8 }, { s: 440, u: 0, h: 6 } ] ),
+				rocks: [ [ 100, 17, 8 ], [ 150, - 17, 14 ], [ 232, - 14, 8 ], [ 240, 14, 12 ], [ 300, 17, 15 ], [ 350, - 16, 7 ], [ 425, 13, 8 ] ].map( ( [ s, u, h ] ) => ( { s, u, h, r: 3.2 } ) ), coins: [ { s: 110, n: 12, u: 15, u2: 8, h: 13, gap: 5 }, { s: 300, n: 12, u: - 15, u2: - 8, h: 12, gap: 5 } ], boxes: [ { s: 246, us: [ - 10, - 5, 5, 10 ], h: 7 } ] },
+			{ go: 84, w: 7, tip: 720, y: 48, pads: [ { s: 60, len: 7 } ] },
+			{ loop: 27, over: - 26, w: 6.5 },
+			{ go: 90, w: 9 },
+			{ go: 117, turn: 135, w: 9, y: 43, coins: [ { s: 32, n: 22, u: 5 } ] },
+			{ go: 50, turn: 40, w: 9, y: 40, coins: [ { s: 10, n: 7, u: 5 } ] },
+			{ free: true, w: 9, y: 40 }
+		], { w: 9, y: 40 } )
 	}
 ];
+
 const made = new Map();
 export const getTrack = ( i ) => { if ( ! made.has( i ) ) made.set( i, createTrack( TRACKS[ i ] ) ); return made.get( i ); };
