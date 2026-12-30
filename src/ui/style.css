@@ -278,3 +278,4 @@ body:not(.touch) #hud:not([hidden]) ~ #chat { bottom: 190px; } /* (over the coin
 	#title .go { grid-template-columns: repeat(4, 1fr); gap: 6px; } #title .go button { font-size: 13.5px; padding: 9px 2px; }
 }
 @media (max-height: 340px) { #title { gap: 6px; } #title h1 { font-size: 32px; } }
+#title .status button { color: var(--ink); text-shadow: none; padding: 5px 14px; margin-left: 6px; }

@@ -85,7 +85,7 @@ export function createUI( { me, on } ) {
 	const ui = {
 		finder,
 		say( who, said, color = '#fff' ) { put( who, said, color ); kept.add( who, said, color ); }, chatOf( c ) { log.innerHTML = ''; for ( const l of kept.open( c ) ) put( ...l, true ); },
-		status( t ) { $( '#title .status' ).textContent = t; }, busy( b ) { for ( const x of root.querySelectorAll( '#title button' ) ) x.disabled = b; }, set code( c ) { code.value = c; },
+		status( t ) { $( '#title .status' ).textContent = t; }, reload() { const b = document.createElement( 'button' ); b.dataset.a = 'reload'; b.textContent = 'Reload'; $( '#title .status' ).append( ' ', b ); }, busy( b ) { for ( const x of root.querySelectorAll( '#title button' ) ) x.disabled = b; }, set code( c ) { code.value = c; },
 		menu( open = $( '#menu' ).hidden ) { $( '#menu' ).hidden = ! open; }, over( why ) { $( '#over p' ).textContent = why; $( '#over' ).hidden = false; ui.menu( false ); },
 		redraw() { html( $( '#title .swatches' ), swatches() ); html( $( '#title .picks' ), picks() ); }, clearAsks() { $( '#asks' ).innerHTML = ''; },
 		ask( who, yes, no ) { const d = document.createElement( 'div' ); d.innerHTML = '<span></span><button>Let in</button><button class="alt">No</button>'; d.firstChild.textContent = `${ who } wants to join`; const [ a, b ] = d.querySelectorAll( 'button' ); a.onclick = () => { yes(); d.remove(); }; b.onclick = () => { no(); d.remove(); }; $( '#asks' ).append( d ); },
