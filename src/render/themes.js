@@ -24,10 +24,10 @@ export const THEMES = {
 		tiles: { tileA: 0x3fb6e8, tileB: 0xe9f7ff, moveA: 0xff9d2e, moveB: 0xffe3ab, side: 0x2b6fb0, rail: 0xffd23f, wall: 0xf25c54, bumper: 0xff4d8d }
 	},
 	canyon: {
-		sun: [ - 0.6, 0.36, 0.5 ], sunCol: 0xffc98a, strength: 3.1, zenith: 0x1f74dc, horizon: 0xe9e4da, golden: 0.12, mottle: 0.5, cover: 0.44, haze: 620, fill: [ 0xd0d0e0, 0x8a6a4a, 1.4 ], river: - 2.6, water: [ 0x14998f, 0x2fc4b2 ], railway: true, strata: 1, apart: true,
-		ground: 0xd9a868, rock: 0xb0563a, cap: 0xdf9a5e, capAt: 60, grass: 0xb9a04a, blades: 0.35, land: 'mesas',
-		trees: [ 'cactus', 'cactus', 'cactus', 'bush', 'bush', 'rock' ], thick: 0.06, leaves: [ 0x4f9150, 0x6fa54c, 0x83ad58 ], pines: [ 0xb0563a, 0xc26a44 ],
-		tiles: { plankA: 0x8a5a33, plankB: 0xc4915a, tileA: 0xe8623c, tileB: 0xffe2b8, moveA: 0x2fb5a8, moveB: 0xc9fff3, side: 0x8e3626, stem: 0xc79a4e, rail: 0xffc53d, wall: 0x3a6ea5, bumper: 0x8f4dff }
+		sun: [ - 0.6, 0.36, 0.5 ], sunCol: 0xffc98a, strength: 3.1, zenith: 0x1f74dc, horizon: 0xe9e4da, golden: 0.12, mottle: 0.5, cover: 0.44, haze: 620, fill: [ 0xd0d0e0, 0x8a6a4a, 1.4 ], strata: 1, many: 520, // (canyon-view.js)
+		ground: 0xd9a868, rock: 0xb0563a, cap: 0xdf9a5e, capAt: 60, grass: 0xb9a04a, land: 'mesas', sizes: { cactus: [ 1.7, 0.8, 1.7 ], bush: [ 1.2, 0.8, 1.5 ], rock: [ 3.4, 0.4, 1 ] }, tints: { rock: [ 0xb0563a, 0xc26a44, 0xd98148 ], bush: [ 0x9a8a3e, 0xb39a48, 0x7f8f46 ] },
+		trees: [ 'cactus', 'cactus', 'cactus', 'bush', 'bush', 'rock' ], leaves: [ 0x4f9150, 0x6fa54c, 0x83ad58 ],
+		tiles: { plankA: 0x8a5a33, plankB: 0xc4915a, side: 0x8e3626, sideB: 0xa8482f, rail: 0xffc53d, wall: 0x2f8f8a, field: 0xe6b877, road: 0xa39a92, roadB: 0xb3a99f }
 	},
 	peaks: {
 		sun: [ 0.3, 0.5, - 0.6 ], sunCol: 0xffeadc, strength: 2.4, zenith: 0x0c1a52, horizon: 0x6f8fd6, golden: 0, cover: - 1, stars: 0.6, aurora: 1, mottle: 0.12, haze: 480, fill: [ 0xa9c4ff, 0x8a9cd0, 1.5 ], apart: true, // (a polar evening)
@@ -84,10 +84,10 @@ export const THEMES = {
 		ground: 0xffffff, rock: 0xffffff, cap: 0xffffff, capAt: 90, grass: 0xffffff, blades: 0, land: 'sky', trees: [], sizes: {}, tints: {}, leaves: [ 0xf4583e, 0x2f7fe8, 0x8f4dff, 0x21b8a6, 0xff5fa2, 0xff8a1f ], pines: [ 0xffffff ],
 		tiles: { road: 0x7f8db0, roadB: 0x8c9abb, tileA: 0x38a4f0, tileB: 0xf2fbff, moveA: 0xff9d2e, moveB: 0xffe9bd, side: 0x3f6fc4, sideB: 0x5a8ade, rail: 0xffc93d, wall: 0xf4583e, bumper: 0xffffff, stem: 0xfff6e6, pad: 0xff5a4a, padB: 0xffe9d0, boost: 0xf2392f, boostB: 0xffe14a }
 	},
-	casino: { // (a city of neon by night, no land: its towers stand about the stage)
-		sun: [ 0.4, 0.68, - 0.3 ], sunCol: 0xffe2c4, strength: 2.7, zenith: 0x0d0628, horizon: 0x5a1a78, golden: 0, cover: - 1, haze: 700, stars: 0.6, fill: [ 0xc7a4ff, 0x9a4f9c, 1.75 ],
-		ground: 0x000000, rock: 0x4a4260, cap: 0x000000, capAt: 90, grass: 0x000000, blades: 0, land: 'casino', trees: [], leaves: [ 0xffffff ], pines: [ 0xffffff ],
-		tiles: { tileA: 0x0f8a50, tileB: 0x1fb46c, moveA: 0xc21f3a, moveB: 0xffd36a, side: 0x5a1846, sideB: 0x7a2560, rail: 0xffc73a, wall: 0x7d2fd6, bumper: 0xff2f92, stem: 0xfff8ea, pad: 0x2f6fff, padB: 0xffe14a, boost: 0xe8246c, boostB: 0xffe14a }
+	casino: { // (a city of neon by night: city-view.js)
+		sun: [ 0.4, 0.68, - 0.3 ], sunCol: 0xffe2c4, strength: 2.7, zenith: 0x0d0628, horizon: 0x4a1666, golden: 0, cover: - 1, haze: 760, stars: 0.6, fill: [ 0xc7a4ff, 0x9a4f9c, 1.75 ],
+		ground: 0x120726, rock: 0x4a4260, cap: 0x120726, capAt: 90, grass: 0x1a5a3a, blades: 0, land: 'casino', many: 0, trees: [], sizes: {}, tints: {}, leaves: [ 0xffffff ], pines: [ 0xffffff ],
+		tiles: { road: 0x1c1a30, roadB: 0x26223e, tileA: 0x0f8a50, tileB: 0x1fb46c, moveA: 0xc21f3a, moveB: 0xffd36a, plankA: 0x3a2f6e, plankB: 0x453a80, side: 0x5a1846, sideB: 0x7a2560, rail: 0xffc73a, wall: 0x7d2fd6, bumper: 0xff2f92, stem: 0xfff8ea, pad: 0x2f6fff, padB: 0xffe14a, boost: 0xe8246c, boostB: 0xffe14a }
 	},
 	haunted: { // (a graveyard by moonlight, old houses with their lights on)
 		sun: [ - 0.42, 0.55, 0.62 ], sunCol: 0xc9d4ff, strength: 2.5, zenith: 0x140c33, horizon: 0x5c4590, golden: 0, cover: - 1, haze: 260, mottle: 0.6, stars: 0.8, fill: [ 0xa698f0, 0x8c7cc0, 1.9 ], apart: true,

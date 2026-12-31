@@ -7,6 +7,8 @@ import { createCourseView, createItemView } from '../render/course-view.js';
 import { createCaves, createCaps, createFireflies, createSpores } from '../render/cave.js';
 import { growWorld } from '../render/world.js';
 import { growFairView } from '../render/fair-view.js';
+import { growCanyon } from '../render/canyon-view.js';
+import { growCasino } from '../render/casino-view.js';
 import { createWindView } from '../render/wind-view.js';
 import { createSpaceView, growTunnels } from '../render/space-view.js';
 import { createKartView } from '../render/kart-view.js';
@@ -53,7 +55,7 @@ export function createGame( { engine, models, input, me } ) {
 
 		const T = getTrack( i ), home = new THREE.Group(), theme = THEMES[ T.theme ], o = T.at( 0 ); home.visible = false; scene.add( home ); yield;
 		yield* growTrackView( home, T ); createWayView( home, T ); yield; const caves = T.theme === 'space' ? yield* growTunnels( home, T ) : createCaves( home, T ); yield; const caps = createCaps( home, T ); if ( theme.lume ) { createSpores( home ); createFireflies( home, T ); } yield; const course = createCourseView( home, T, theme ), drops = createItemView( home ); yield;
-		const w = { i, T, home, course, caves, caps, drops, wind: createWindView( home, T, theme ), fx: createFx( home, 420 ), tint: T.def.tint ?? 0xffffff, sun: new THREE.Vector3( o.x, o.y, o.z ) }; yield; w.land = yield* growWorld( home, T, theme ); yield; w.fair = yield* growFairView( home, T, w.land.land ); yield; w.space = T.theme === 'space' ? createSpaceView( home, T ) : null; return w;
+		const w = { i, T, home, course, caves, caps, drops, wind: createWindView( home, T, theme ), fx: createFx( home, 420 ), tint: T.def.tint ?? 0xffffff, sun: new THREE.Vector3( o.x, o.y, o.z ) }; yield; w.land = yield* growWorld( home, T, theme ); yield; w.fair = yield* growFairView( home, T, w.land.land ); yield; w.space = T.theme === 'space' ? createSpaceView( home, T ) : null; w.canyon = T.theme === 'canyon' ? yield* growCanyon( home, T, w.land.land ) : null; w.casino = T.theme === 'casino' ? yield* growCasino( home, T ) : null; return w;
 
 	}
 	// (what's wanted: in the lobby the track that's picked, then those its portals would lead to; in a race, its own)
@@ -67,7 +69,7 @@ export function createGame( { engine, models, input, me } ) {
 	const lay = ( route ) => { const s = route.join(); if ( laid === s ) return true; if ( route.some( ( i ) => ! worlds.has( i ) ) ) return false; laid = s; R = createRoute( route.map( getTrack ) ); R.route = route; key = ''; return true; };
 	// ---- what's picked up and thrown (items.js), and what's said about it
 	const say = ( text ) => { note = { text, t: performance.now() }; }, nameOf = ( id ) => ( id === myId() ? 'you' : bots.find( ( b ) => b.id === id )?.name ?? net?.others.get( id )?.name ?? 'someone' ), teach = ( key ) => { if ( done !== null || late || auto || told[ key ] || tip.t > 0 ) return; told[ key ] = 1; save( 'told', told ); tip.key = key; tip.t = 5; }; // (each thing once, ever)
-	const BY = { banana: 'Slipped!', mine: 'Boom!', shell: 'Shelled!', seeker: 'Shelled!', star: 'Flattened!', slime: 'Slimed!', cross: 'Ouch!', salt: 'Salted!', roll: 'Bowled over!', stomp: 'Squashed!', bomb: 'Bombed!', wall: 'Smack!', swan: 'Honk!', train: 'Choo choo!', wheel: 'Clonk!', comet: 'Comet!', laser: 'Blasted!', beam: 'Zapped!', blast: 'Boom!', wave: 'Shocked!' }, TINT = { shell: [ 0x37b24d, 0xb2f2bb ], seeker: [ 0xe8362f, 0xffffff ], banana: [ 0xffd21f, 0xfff3b0 ], mine: [ 0xffe27a, 0xff8a1f, 0x3a4152 ], slime: [ 0x8ce04a, 0xd3ff9e ], star: [ 0xffd23f, 0xffffff ], decoy: [ 0xff9a2e, 0xfff4e0 ], salt: [ 0xffffff, 0xdfe9f5 ], laser: [ 0x4dff7a, 0xeafff0 ] };
+	const BY = { banana: 'Slipped!', mine: 'Boom!', shell: 'Shelled!', seeker: 'Shelled!', star: 'Flattened!', slime: 'Slimed!', cross: 'Ouch!', salt: 'Salted!', roll: 'Bowled over!', stomp: 'Squashed!', bomb: 'Bombed!', wall: 'Smack!', swan: 'Honk!', train: 'Choo choo!', crossing: 'Choo choo!', wheel: 'Clonk!', car: 'Beep beep!', die: 'Bad roll!', orb: 'Clack!', slot: 'No luck!', comet: 'Comet!', laser: 'Blasted!', beam: 'Zapped!', blast: 'Boom!', wave: 'Shocked!' }, TINT = { shell: [ 0x37b24d, 0xb2f2bb ], seeker: [ 0xe8362f, 0xffffff ], banana: [ 0xffd21f, 0xfff3b0 ], mine: [ 0xffe27a, 0xff8a1f, 0x3a4152 ], slime: [ 0x8ce04a, 0xd3ff9e ], star: [ 0xffd23f, 0xffffff ], decoy: [ 0xff9a2e, 0xfff4e0 ], salt: [ 0xffffff, 0xdfe9f5 ], laser: [ 0x4dff7a, 0xeafff0 ] };
 	const hurt = ( by ) => { sound.ouch(); jolt = 1; mine.hit(); say( BY[ by ] ?? 'Ouch!' ); }, who = { get id() { return myId(); }, get k() { return k; }, place: 1, of: 1, hold: 1 };
 	// (the mech in space's great tube: mech.js)
 	const F = createMech( { tell: ( m ) => net?.tell( { ...m, n: M.state.n & 65535, t: M.clock() } ), said( what, q, x ) {
@@ -172,8 +174,12 @@ export function createGame( { engine, models, input, me } ) {
 		if ( k.big && ! k.ground && k.mode !== 2 && over0 !== 1 ) teach( 'flip' ); over0 = k.big && ! k.ground ? 1 : 0;
 		if ( k.burst ) { sound.boom( 0.2 ); spray( k.d, k.u, 2.4, { n: 60, speed: 11, up: 5, size: 0.24, life: 1, colors: [ 0xff5fa2, 0x2fa8e8, 0xffb52e, 0xffffff ] } ); }
 		if ( k.holed ) { sound.holed(); sound.boost(); say( 'Clean through!' ); }
+		if ( k.paid ) { sound.holed(); sound.boost(); say( 'JACKPOT!' ); spray( k.d + 2, k.u, 2, { n: 50, speed: 9, up: 7, size: 0.2, life: 1, g: 9, colors: [ 0xffd23f, 0xffb52e, 0xfff3b0 ] } ); }
+		if ( k.ramped ) { sound.spring( 8 ); sound.boost(); say( 'Truck ramp!' ); }
+		if ( k.flung ) { sound.spring( 9 ); jolt = 1; say( 'Flipped!' ); }
+		if ( k.dinged ) { sound.ding(); spray( k.d, k.u, k.h + 1, { n: 14, speed: 7, up: 3, size: 0.14, life: 0.4, colors: [ 0xff5fc8, 0x35d6ff, 0xffe14a ] } ); }
 		if ( k.wheeled ) { sound.holed(); sound.boost(); say( 'Through the wheel!' ); }
-		if ( k.hurt === 'swan' || k.hurt === 'train' ) sound.honk(); if ( k.hurt === 'mine' ) blown( k );
+		if ( k.hurt === 'swan' || k.hurt === 'train' || k.hurt === 'crossing' || k.hurt === 'car' ) { if ( R.leg( k.d ).T.theme === 'canyon' ) sound.whistle( 1 ); else sound.honk(); } if ( k.hurt === 'mine' ) blown( k );
 		if ( k.hurt ) { hurt( k.hurt ); spray( k.d, k.u, k.h + 0.6, { n: 20, speed: 7, up: 4, size: 0.13, life: 0.6, colors: [ 0xffd23f, 0xffffff ] } ); }
 		if ( k.turned ) { // (a boat, a plane, a kart again)
 
@@ -293,6 +299,8 @@ export function createGame( { engine, models, input, me } ) {
 		}
 		// ---- bombs near by, falling and going off (each told by the clock: the same for everyone)
 		if ( ! title && ! paused ) { const l = R.leg( my.d ), T = l.T; for ( const q of T.hazards ) if ( q.kind === 'bomb' ) { const m = Math.abs( T.gap( q.s, my.d - l.from ) ); if ( m > 130 ) continue; const now = T.where( q, world.t, spot ).t, then = fuses.get( q ) ?? now, near = 1 - m / 130; fuses.set( q, now ); if ( now < then ) { if ( near > 0.4 ) sound.falls( near ); } else if ( then < FALL && now >= FALL && now < FALL + 0.5 ) { sound.boom( near * 0.7 ); if ( m < 40 ) jolt = Math.max( jolt, 0.7 * ( 1 - m / 40 ) ); worldOf( R.route[ l.i ] ).fx.burst( ...T.place( q.s, q.u, 0.6 ), { n: 34, speed: 13, up: 8, size: 0.24, life: 0.9, colors: [ 0xffe27a, 0xff8a1f, 0xffffff, 0x3a4152 ] } ); } } }
+		// ---- trains: a whistle as one comes near, head on; a bell at a crossing with one on its way
+		if ( ! title && ! paused ) { const l = R.leg( my.d ), T = l.T, s = my.d - l.from; if ( T.theme === 'canyon' ) for ( const q of T.hazards ) if ( ! q.car && ( q.kind === 'train' || q.kind === 'crossing' ) ) { const o = T.where( q, world.t, spot ), m = T.gap( o.s, s ), cross = q.kind === 'crossing', near = m > ( cross ? 0 : 8 ) && m < ( cross ? 110 : 85 ) && o.on && ( cross ? Math.abs( o.u ) < 46 : Math.abs( o.u - my.u ) < 5 ); if ( ! near ) { fuses.set( q, 0 ); continue; } const k = 0.35 + 0.65 * ( 1 - m / 110 ); if ( cross ) { if ( clock - ( fuses.get( q ) || 0 ) > 0.45 ) { fuses.set( q, clock ); sound.bell( k ); } } else if ( ! fuses.get( q ) ) { fuses.set( q, 1 ); sound.whistle( k ); } } }
 		// ---- the mech's attacks, as each goes off: heard, felt, and sparks where a beam runs along the wall
 		const V = F.view; if ( V && ! title && ! paused && F.in( my.d ) ) for ( const p of V.shots ) {
 
@@ -364,13 +372,13 @@ export function createGame( { engine, models, input, me } ) {
 
 	}
 	const api = {
-		said: null, /* ( text ): something for the chat */ M, act, frame, hud, take, camera, cam, input, views, mine, get kart() { return k; }, get bots() { return bots; }, get track() { return R.leg( seenAt ).T; }, get route() { return R; }, get main() { return main; },
+		said: null, /* ( text ): something for the chat */ M, act, frame, hud, take, camera, cam, input, views, mine, get kart() { return k; }, get bots() { return bots; }, get track() { return R.leg( seenAt ).T; }, /** how far along that */ get along() { return seenAt - R.leg( seenAt ).from; }, get route() { return R; }, get main() { return main; },
 		/** where someone is, on the map of the track I'm on, or null */
 		spot( d ) { const l = R.leg( d ); return l.T === R.leg( seenAt ).T ? R.at( d ) : null; },
 		/** the picture: what's through the portal, if there's one to be seen, then all the rest */
 		draw() {
 
-			const dress = ( w, p ) => { w.caves?.update( p ); w.caps?.update( p ); w.wind?.update( p ); w.fair?.update( p ); w.space?.update( p, ! title && F.view?.T === w.T ? F.view : null, k.items[ 0 ]?.id === 'blaster' && W.lined( who, [] ) === 'mech' ); w.course.update( p, title || M.state.phase === 'lobby' ? null : W.gone( w.T ) ); w.drops.update( w.T, W.things.flatMap( ( t ) => { const l = R.leg( t.d ); return l.T === w.T ? { ...t, d: t.d - l.from } : []; } ) ); };
+			const dress = ( w, p ) => { w.caves?.update( p ); w.caps?.update( p ); w.wind?.update( p ); w.fair?.update( p ); w.canyon?.update( p ); w.casino?.update( p ); w.space?.update( p, ! title && F.view?.T === w.T ? F.view : null, k.items[ 0 ]?.id === 'blaster' && W.lined( who, [] ) === 'mech' ); w.course.update( p, title || M.state.phase === 'lobby' ? null : W.gone( w.T ) ); w.drops.update( w.T, W.things.flatMap( ( t ) => { const l = R.leg( t.d ); return l.T === w.T ? { ...t, d: t.d - l.from } : []; } ) ); };
 			const e = beyond && gate.aim( camera, beyond[ 0 ].T, beyond[ 1 ].T, beyond[ 2 ] );
 			if ( e ) { show( beyond[ 1 ] ); beyond[ 1 ].land.update( e.position ); dress( beyond[ 1 ], e.position ); gate.root.visible = false; engine.through( e, gate.rect ); gate.root.visible = true; }
 			show( main ); main.land.update( camera.position ); dress( main, camera.position ); engine.render();

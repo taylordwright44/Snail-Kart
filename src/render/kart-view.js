@@ -53,7 +53,9 @@ function parts() {
 	void fade;
 	const film = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false } ), edge = float( 1 ).sub( normalView.dot( positionViewDirection ).abs() ), hue = edge.mul( 5 ).add( time.mul( 2 ) );
 	film.colorNode = vec3( hue.sin(), hue.add( 2.1 ).sin(), hue.add( 4.2 ).sin() ).mul( 0.25 ).add( vec3( 0.7, 0.92, 1 ) ); film.opacityNode = edge.pow( 1.6 ).mul( 0.85 ).add( 0.1 ); film.mrtNode = mrt( { normal: vec4( normalView, 0 ) } );
-	return made = { ball: new THREE.SphereGeometry( 1.75, 26, 18 ), film, body, helm, wheel, floats, wings, prop, mat };
+	// (a mine's cart, about the whole kart: boards in an iron frame, on wheels of its own)
+	const slab = ( w, h, d, x, y, z, c, tip = 0 ) => paint( new THREE.BoxGeometry( w, h, d ).rotateZ( tip ).translate( x, y, z ), c ), tub = mergeGeometries( [ slab( 2.3, 0.12, 3.1, 0, 0.3, 0, 0x5a3520 ), ...[ - 1, 1 ].flatMap( ( d ) => [ slab( 0.12, 0.62, 3.3, d * 1.28, 0.6, 0, 0x9a6236, - d * 0.16 ), slab( 0.2, 0.12, 3.5, d * 1.35, 0.93, 0, 0x5d6675 ), slab( 2.6, 0.62, 0.12, 0, 0.6, d * 1.65, 0x9a6236 ), slab( 2.8, 0.12, 0.2, 0, 0.93, d * 1.7, 0x5d6675 ), ...[ - 1.1, 0, 1.1 ].map( ( z ) => slab( 0.16, 0.66, 0.16, d * 1.33, 0.6, z, 0x5d6675, - d * 0.16 ) ), ...[ - 0.75, 0.75 ].map( ( x ) => slab( 0.16, 0.66, 0.16, x, 0.6, d * 1.68, 0x5d6675 ) ), ...[ - 1, 1 ].map( ( z ) => paint( rod( 0.26, 0.26, 0.14 ).rotateZ( Math.PI / 2 ).translate( d * 0.88, 0.26, z ), 0x2a3350 ) ) ] ) ] );
+	return made = { tub, ball: new THREE.SphereGeometry( 1.75, 26, 18 ), film, body, helm, wheel, floats, wings, prop, mat };
 
 }
 
@@ -96,7 +98,7 @@ export function createKartView( models, scene, character ) {
 	const P = parts(), fires = [ - 0.36, 0.36 ].map( ( x ) => { const m = flame(); m.position.set( x, 0.63, - 1.66 ); m.rotation.set( - 0.72, 0, x > 0 ? - 0.22 : 0.22 ); /* (up and out, to be seen from behind) */ m.visible = false; return m; } ), root = new THREE.Group(), tilt = new THREE.Group(), turn = new THREE.Group(), paint = { tint: new THREE.Color() }; root.add( turn ); turn.add( tilt ); scene.add( root ); tilt.add( ...fires );
 	const hull = new THREE.Mesh( P.body, P.mat ); hull.userData.paint = paint; hull.castShadow = true; hull.receiveShadow = true; tilt.add( hull );
 	const wheels = WHEELS.map( ( [ x, y, z, r ], i ) => { const g = new THREE.Group(), w = new THREE.Mesh( P.wheel, P.mat ); w.userData.paint = paint; w.scale.setScalar( r ); w.castShadow = true; g.position.set( x, y, z ); g.add( w ); tilt.add( g ); return { g, w, x, y, z, r, front: i < 2 }; } );
-	const more = ( g, x, y, z ) => { const m = new THREE.Mesh( g, P.mat ); m.userData.paint = paint; m.castShadow = true; m.position.set( x, y, z ); m.visible = false; tilt.add( m ); return m; }, floats = more( P.floats, 0, 0, 0 ), wings = more( P.wings, 0, 0, 0 ), prop = more( P.prop, 0, 0.62, - 1.62 );
+	const more = ( g, x, y, z ) => { const m = new THREE.Mesh( g, P.mat ); m.userData.paint = paint; m.castShadow = true; m.position.set( x, y, z ); m.visible = false; tilt.add( m ); return m; }, floats = more( P.floats, 0, 0, 0 ), wings = more( P.wings, 0, 0, 0 ), prop = more( P.prop, 0, 0.62, - 1.62 ), tub = more( P.tub, 0, 0, 0 );
 	const helm = more( P.helm, 0, 0, 0 ); helm.visible = true;
 	const film = new THREE.Mesh( P.ball, P.film ); film.position.y = 0.75; film.visible = false; film.renderOrder = 3; root.add( film );
 	const fur = new THREE.Vector4( 0, 0, 0, 0 ); let id = null, who, mixer, idle, cheers, ouch, head, neck, sat, limbs;
@@ -111,7 +113,7 @@ export function createKartView( models, scene, character ) {
 
 	};
 	be( character );
-	let roll = 0, st = 0, yaw = 0, pitch = 0, squash = 0, sv = 0, joy = 0, wasG = 1, sea = 0, air = 0, high = 0, climb = 0, age = Math.random() * 9, first = true, seen = null, flip = 0, way = 0, spun = 0, blown = 0, gilt = false, blaze = 0; const own = new THREE.Color(), hue = new THREE.Color(), up = new THREE.Vector3( 0, 1, 0 );
+	let roll = 0, st = 0, yaw = 0, pitch = 0, squash = 0, sv = 0, joy = 0, wasG = 1, sea = 0, air = 0, cart = 0, high = 0, climb = 0, age = Math.random() * 9, first = true, seen = null, flip = 0, way = 0, spun = 0, blown = 0, gilt = false, blaze = 0; const own = new THREE.Color(), hue = new THREE.Color(), up = new THREE.Vector3( 0, 1, 0 );
 	return {
 		root, up, pos: root.position, at: null, // (at: the world it's in; game.js puts it there)
 		get character() { return id; }, set character( v ) { be( v ); },
@@ -131,6 +133,7 @@ export function createKartView( models, scene, character ) {
 			climb = damp( climb, dt > 0 && Math.abs( k.h - high ) < 3 ? ( k.h - high ) / dt : 0, 7, dt ); high = k.h;
 			tilt.rotation.set( pitch * ( 1 - air ) - sea * ( 0.1 * quick - Math.sin( age * 3.1 ) * 0.035 ) - air * Math.max( - 0.5, Math.min( 0.5, climb * 0.045 ) ), - yaw, roll + sea * ( st * 0.1 + Math.sin( age * 2.3 ) * 0.04 ) + air * ( st * 0.42 + ( k.s ?? 0 ) * 0.4 ) ); tilt.position.y = squash * 0.6 + sea * ( 0.05 + Math.sin( age * 2.7 ) * 0.07 ) + air * 0.25;
 			floats.visible = sea > 0; wings.visible = air > 0; prop.visible = fold > 0; floats.scale.setScalar( Math.max( 0.01, sea ) ); wings.scale.set( Math.max( 0.01, air ), 1, 1 ); prop.scale.setScalar( Math.max( 0.01, fold ) ); prop.rotation.z += dt * ( 12 + 22 * quick ); hull.scale.set( 1 - squash * 0.4, 1 + squash, 1 );
+			const by = Math.abs( k.u ) > 12 && T.short?.( k.d ); cart = damp( cart, by && by.look === 'mine' && k.u * by.side > 0 ? 1 : 0, 12, dt ); tub.visible = cart > 0.02; tub.scale.setScalar( Math.max( 0.01, cart ) ); // (through a mine: in one of its carts)
 			helm.rotation.set( HELM, 0, ( st - ( k.s ?? 0 ) * 0.7 ) * 1.3 ); // (with the front wheels)
 			for ( const w of wheels ) { const d = Math.sign( w.x ); w.g.rotation.set( 0, w.front ? ( - st * 0.42 + ( k.s ?? 0 ) * 0.3 ) * ( 1 - fold ) : 0, d * 1.45 * fold ); w.g.position.set( w.x * ( 1 - 0.3 * fold ), w.y - 0.06 * fold, w.z ); w.w.rotation.x += k.vd * dt / w.r; }
 			// (a flip: right over, about its own middle; hit: round and round; a bubble about it; gold)

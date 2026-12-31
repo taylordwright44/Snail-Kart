@@ -52,7 +52,13 @@ you forward.
 and rings show where). Only a space blaster harms it, out of the green boxes that track alone has: ten shots, fired while the button's held, carried on top of the other two items. Its health is one bar for everyone; when it's down, all who are in the tube
 get a boost and an item, and half a minute later it's back. It shoots straight ahead, and hurts karts as well: line them up. (Green corners round the mech: it's in your sights.)
 
-Some bends have a shortcut over the inside, under a sign: a log in *Snail Trail*, a leap in *Shell Summit* (keep your speed up), bouncy caps in *Glowcap Hollow*. Rails hold you on them.
+Some bends have a shortcut over the inside, under a sign: a log in *Snail Trail*, a leap in *Shell Summit* (keep your speed up), bouncy caps in *Glowcap Hollow*, a mine (with mines in it) and a log in *Runaway Canyon*. Rails hold you on them.
+
+*Runaway Canyon* is laid with rails. Trains come down them at you, whistling, and over the crossings, whose lamps blink and bells ring while one's near; a hit throws you off the line. One train goes your way: drive up the ramp of rock onto its roofs. The bridge's
+yellow-edged pieces shake, then fall, and come back a little later (`crumble` in `game/course.js`); then it's down a river's rapids, over the dunes, and through a field of cactuses, or over it along a trestle. `render/canyon-view.js` draws it.
+*Neon Jackpot* is two places in one lap, with a song each (`songs` in a track: `game/lay.js`). First a neon city by night: hairpins to drift, traffic both ways on an expressway with a flyover over it and trucks with a ramp for a back to leap off (`rides` with a `rise`), an alley over the inside of a bend. Then in at the Monkey Casino's
+door, twice round to its roof, and over the town on what it plays with: cards that shake and turn over, dice, slot machines (one reel is always down: through the gap it pays), roulette tables that carry you round, a flight, or a card road with gaps to leap and tricks to land, from one to the other (as quick, either way),
+and home down a pinball machine whose flippers throw you. The rules are in `game/course.js` (`car`, `die`, `orb`, `slot`, `flipper`, `spins`); `render/city-view.js` draws the city and the casino, `render/casino-view.js` what's on the road; signs and card faces come from Monkey Roll.
 
 Laps can be on other tracks (the lobby's *Portals*): the first and last are at home, every other one in between is somewhere else,
 picked at random as the race starts.

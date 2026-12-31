@@ -4,7 +4,7 @@
 //   const drive = createDriver( { skill (0 … 1), lane (m: how far to one side it keeps), rand } );   drive( T, k, wants? ) → what stepKart takes
 //     wants: ( d, u ) → how much it would like to be there (coins, boxes: less than 0; what's been dropped: more), or nothing
 import { turnRate, speedAlong, speedOver, arcFor, FLIP, G } from './kart.js';
-import { DECK } from './course.js';
+import { DECK, arm, column, crumble, reel } from './course.js';
 const { abs, min, max, sign, atan2, sqrt } = Math;
 const SHORT = 0.45; // how often the best of them take one
 export function createDriver( { skill = 1, lane = 0, rand = Math.random } = {} ) {
@@ -24,8 +24,9 @@ export function createDriver( { skill = 1, lane = 0, rand = Math.random } = {} )
 			if ( T.block( d, x, k.h, bl ) ) c += 25 * near;
 			const n = T.near( T.wrap( d ) ), S = T.wrap( d );
 			for ( const q of n.rocks ) if ( q.h === undefined &&  abs( q.s - S ) < q.r + 5 && abs( T.across( d, q.u - x ) ) < q.r + 1.9 && k.h < 4 ) c += 30 * near;
+			for ( const q of n.holes ) if ( q.every && S > q.s - 1 && S < q.s + q.len + 1 && abs( x - q.u ) < q.w + 0.9 ) { crumble( q, T.now() + a / v, bl ); if ( bl.fallen || bl.shake > 0.5 ) c += 40 * near; } // (a piece that will be gone by then)
 			for ( const q of n.springs ) if ( abs( q.s - S ) < 5 && abs( q.u - x ) < q.r ) c -= 4 * skill;
-			if ( skill > 0.55 ) for ( const q of n.hazards ) { T.where( q, T.now() + a / v, bl ); if ( q.kind === 'wall' ) { if ( bl.on && abs( bl.s - S ) < 9 && abs( bl.u - x ) > q.gate - 1.2 ) c += 20 * near; continue; } if ( q.kind === 'comet' ) continue; if ( q.kind === 'wheel' ) { if ( abs( q.s - S ) < 5 && T.spoke( q, x, 3.6, T.now() + a / v ) ) c += 10 * near; continue; } if ( q.kind === 'bomb' && ( bl.t < 0.9 || bl.t > 2.2 ) ) continue; if ( abs( bl.s - S ) < q.r + 6 && abs( bl.u - x ) < q.r + 1.8 && k.h < 4 ) c += q.kind === 'geyser' || q.kind === 'twister' ? - 4 : q.kind === 'bomb' ? 22 * near : bl.h > 3 && q.kind === 'stomp' ? 6 : bl.h > 3 && q.kind === 'swing' || q.kind === 'spikes' && ! bl.on ? 0 : 22 * near; }
+			if ( skill > 0.55 || n.hazards.some( ( q ) => q.kind === 'slot' ) ) for ( const q of n.hazards ) { if ( skill <= 0.55 && q.kind !== 'slot' ) continue; /* (nobody misses a slot machine) */ T.where( q, T.now() + a / v, bl ); if ( q.kind === 'wall' ) { if ( bl.on && abs( bl.s - S ) < 9 && abs( bl.u - x ) > q.gate - 1.2 ) c += 20 * near; continue; } if ( q.kind === 'comet' ) continue; if ( q.kind === 'slot' ) { if ( q.s - S < 9 && q.s - S > - 6 && reel( q, column( q, x ), T.now() + max( 0, a + q.s - S ) / v ) < 0.8 ) c += 14 * near; continue; } if ( q.kind === 'flipper' ) { arm( q, T.now(), bl ); if ( abs( q.s + bl.s / 2 - S ) < 6 && ( q.u - x ) * q.side < q.long + 1.4 ) c += 14 * near; continue; } if ( q.kind === 'wheel' ) { if ( abs( q.s - S ) < 5 && T.spoke( q, x, 3.6, T.now() + a / v ) ) c += 10 * near; continue; } if ( q.kind === 'bomb' && ( bl.t < 0.9 || bl.t > 2.2 ) ) continue; if ( abs( bl.s - S ) < q.r + 6 && abs( bl.u - x ) < q.r + 1.8 && k.h < 4 ) c += q.kind === 'geyser' || q.kind === 'twister' ? - 4 : q.kind === 'bomb' ? 22 * near : bl.h > 3 && q.kind === 'stomp' ? 6 : bl.h > 3 && q.kind === 'swing' || q.kind === 'spikes' && ! bl.on ? 0 : 22 * near; }
 			if ( T.pad( d, x ) && k.h < 1 ) c -= 3; if ( wants ) c += wants( d, x );
 
 		}
@@ -35,8 +36,9 @@ export function createDriver( { skill = 1, lane = 0, rand = Math.random } = {} )
 	/** along a shortcut: held to its line, slower if it bends too sharply for them */
 	const follow = ( T, k, q, v ) => {
 
-		const s = T.wrap( k.d ), e = v / q.far( s ), x = s + e * 0.2, grip = turnRate( v ) * k.tune.turn, most = max( ...[ 0.1, 0.35, 0.6, 0.9 ].map( ( t ) => abs( q.bend( s + e * t ) ) ) ) * v;
-		const going = atan2( speedOver( k ), max( 1, speedAlong( k ) ) ), rate = q.bend( x ) * v + ( q.aim( s ) + atan2( ( q.u( s ) - k.u ) * 0.07, 1 ) - going ) * 4;
+		const s = T.wrap( k.d ), e = v / q.far( s ), x = s + e * 0.2, grip = turnRate( v ) * k.tune.turn; let aside = 0, first = 32; for ( const c of [ 0, 30 ] ) for ( const h of T.near( T.wrap( s + c ) ).hazards ) if ( h.kind === 'mine' && h.s > s - 2 && h.s - s < first ) { const off = h.u - q.u( h.s ); if ( abs( off ) < q.w ) { first = h.s - s; aside = - sign( off ) * max( 0, q.w - 3 ); } } // (round what lies on it)
+		const most = max( ...[ 0.1, 0.35, 0.6, 0.9 ].map( ( t ) => abs( q.bend( s + e * t ) ) ) ) * v;
+		const going = atan2( speedOver( k ), max( 1, speedAlong( k ) ) ), rate = q.bend( x ) * v + ( q.aim( s ) + atan2( ( q.u( s ) + aside - k.u ) * ( aside ? 0.1 : 0.07 ), 1 ) - going ) * 4;
 		i.lift = 0; i.drift = ! k.ground && ! k.light && k.big && k.trick < 0.05 && k.vh > 4 && ! k.was; i.steer = k.ground || k.light ? max( - 1, min( 1, rate / max( 0.3, grip ) ) ) : 0; i.gas = most > grip * 0.95 ? 0 : 1; i.brake = most > grip * 1.05; return i;
 
 	};

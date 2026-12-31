@@ -17,6 +17,7 @@ import { createCaterpillar } from './caterpillar.js';
 
 const { PI } = Math, SEEN = 420;
 export const LOG = 12.5; // m: a hollow log's inside, from its middle
+const TOWN = { saloon: [ 8.5, 1.35 ], store: [ 6, 1.35 ], tower: [ 5, 1.4 ] }; // (canyon-view.js: how much room, how big)
 const ROOM = { totem: 2.4, totem2: 2.4, head: 5, ruin: 6.5, falls: 19 };
 
 export function spotsOf( T ) {
@@ -27,6 +28,8 @@ export function spotsOf( T ) {
 		if ( q.kind === 'totems' ) for ( const d of [ - 1, 1 ] ) spot( d > 0 ? 'totem' : 'totem2', q.s, d * ( T.wall( q.s ) + 3.4 ), { k: 1.15 } );
 		else if ( q.kind === 'head' ) spot( 'head', q.s, q.u, { k: 1.6 } ); else if ( q.kind === 'ruin' ) spot( 'ruin', q.s, q.u, { k: 1.4 } );
 		else if ( q.kind === 'falls' ) { const [ x, , z ] = T.place( q.s, 0, 0 ); spot( 'falls', q.s, q.u, { k: 1.7 } ); const o = out.at( - 1 ); o.yaw = Math.atan2( x - o.x, z - o.z ); }
+		else if ( TOWN[ q.kind ] ) { const [ x, , z ] = T.place( q.s - 6, 0, 0 ); spot( q.kind, q.s, q.u, { r: TOWN[ q.kind ][ 0 ], k: TOWN[ q.kind ][ 1 ] } ); const o = out.at( - 1 ); o.yaw = Math.atan2( x - o.x, z - o.z ); }
+		else if ( q.kind === 'arch' ) spot( 'arch', q.s, 0, { r: 1, s: q.s, half: T.wall( q.s ) } );
 		else if ( q.kind === 'smoker' ) { const [ x, , z ] = T.place( q.s - 50, 0, 0 ); spot( 'smoker', q.s, q.u, { r: 7, top: T.at( q.s ).y + 2.4 } ); const o = out.at( - 1 ); o.yaw = Math.atan2( x - o.x, z - o.z ); for ( const k of [ 8, 16, 24 ] ) spot( 'clear', q.s - k, q.u * ( 1 - k / 50 ), { r: 3.5 } ); } // (and nothing in the way of the sight of him)
 		else if ( q.kind === 'bigtop' ) for ( let a = - 4; a <= q.len + 4; a += 8 ) spot( 'clear', q.s + a, 0, { r: T.wall( q.s + a ) + 4.5 } );
 		else if ( q.kind === 'log' ) for ( let a = 0; a <= q.len; a += 8 ) spot( 'log', q.s + a, 0, { r: LOG + 2.5 } ); // (nothing grows in it)
@@ -56,7 +59,7 @@ export function createSights( root, T, land ) {
 	for ( const q of land.spots ) {
 
 		const y = land.heightAt( q.x, q.z ), m = new THREE.Matrix4().compose( v.set( q.x, y - 0.4, q.z ), q0.setFromEuler( e.set( 0, q.yaw, 0 ) ), s3.setScalar( q.k ) );
-		if ( q.kind === 'log' || q.kind === 'clear' ) continue; if ( q.kind === 'smoker' ) { const c = createCaterpillar( root, { part: BITS.part, x: q.x, y: q.top, z: q.z, yaw: q.yaw, ground: y } ); moves.push( ( _, p ) => { c.group.visible = Math.hypot( p.x - q.x, p.z - q.z ) < 260; if ( c.group.visible ) c.update( p ); } ); continue; } if ( q.kind === 'tree' ) tree( m, q.top - y ); else if ( q.kind === 'great' ) great( m, q.top - y ); else if ( q.kind === 'falls' ) falls( m ); else put( q.kind, m );
+		if ( q.kind === 'log' || q.kind === 'clear' || q.kind === 'arch' || TOWN[ q.kind ] ) continue; if ( q.kind === 'smoker' ) { const c = createCaterpillar( root, { part: BITS.part, x: q.x, y: q.top, z: q.z, yaw: q.yaw, ground: y } ); moves.push( ( _, p ) => { c.group.visible = Math.hypot( p.x - q.x, p.z - q.z ) < 260; if ( c.group.visible ) c.update( p ); } ); continue; } if ( q.kind === 'tree' ) tree( m, q.top - y ); else if ( q.kind === 'great' ) great( m, q.top - y ); else if ( q.kind === 'falls' ) falls( m ); else put( q.kind, m );
 		if ( q.kind === 'temple' ) for ( const d of [ - 1, 1 ] ) torch( new THREE.Matrix4().copy( m ).multiply( M.makeTranslation( d * 4.6, 0, 20.5 ) ), 2.2 );
 
 	}

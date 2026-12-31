@@ -20,7 +20,7 @@ export function* growFairView( scene, T, land ) {
 
 	const mines = T.hazards.filter( ( q ) => q.kind === 'mine' ), walls = T.hazards.filter( ( q ) => q.kind === 'wall' ), swans = T.hazards.filter( ( q ) => q.kind === 'swan' ), fires = T.hoops.filter( ( q ) => q.fire ), tops = ( T.def.sights ?? [] ).filter( ( q ) => q.kind === 'bigtop' );
 	if ( ! mines.length && ! walls.length && ! swans.length && ! fires.length && ! tops.length && ! T.coasters.length ) return null;
-	if ( T.theme === 'space' ) return null; // (space-view.js)
+	if ( T.theme === 'space' || T.theme === 'casino' ) return null; // (space-view.js, casino-view.js)
 	const root = new THREE.Group(), own = attribute( 'color', 'vec3' ), plain = toon( { rim: 0.35, colorNode: own } ), lit = toon( { rim: 0.3, colorNode: own } ), seen = []; lit.emissiveNode = lit.emissiveNode.add( own.mul( 0.7 ) ); scene.add( root );
 	const add = ( g, m, cast = true, to = root ) => { const o = new THREE.Mesh( g, m ); o.castShadow = cast; o.receiveShadow = true; to.add( o ); if ( to === root ) { g.computeBoundingSphere(); } return o; };
 
@@ -110,13 +110,13 @@ export function* growFairView( scene, T, land ) {
 	yield;
 	// ---- planks gone: what's left of them sticks out, splintered, and hangs
 	{ const bits = [], G = new THREE.Object3D(); let n = 0; const r = () => { const v = sn( ++ n * 91.7 ) * 4373.1; return v - Math.floor( v ); };
-		for ( const h of T.holes ) if ( h.w <= 50 && T.inside( T.coasters, h.s ) ) { const wall = T.wall( h.s ) - 0.8; for ( let s = h.s + 0.35; s < h.s + h.len; s += 0.75 ) for ( const d of [ - 1, 1 ] ) { const e = h.u + d * h.w; if ( Math.abs( e ) > wall ) continue; const l = 0.25 + 1.0 * r() ** 1.5, m = box( l, 0.13, 0.62, d * l / 2, 0, 0, [ 0xdb8040, 0xf2a357, 0xc06a30 ][ n % 3 ] ).rotateY( ( r() - 0.5 ) * 0.3 ).rotateZ( - d * 0.5 * r() ); stand( T, G, s, e, - 0.08 ); G.updateMatrix(); bits.push( m.applyMatrix4( G.matrix ) ); } }
+		for ( const h of T.holes ) if ( h.w <= 50 && T.inside( T.coasters, h.s ) && ! h.every ) { const wall = T.wall( h.s ) - 0.8; for ( let s = h.s + 0.35; s < h.s + h.len; s += 0.75 ) for ( const d of [ - 1, 1 ] ) { const e = h.u + d * h.w; if ( Math.abs( e ) > wall ) continue; const l = 0.25 + 1.0 * r() ** 1.5, m = box( l, 0.13, 0.62, d * l / 2, 0, 0, [ 0xdb8040, 0xf2a357, 0xc06a30 ][ n % 3 ] ).rotateY( ( r() - 0.5 ) * 0.3 ).rotateZ( - d * 0.5 * r() ); stand( T, G, s, e, - 0.08 ); G.updateMatrix(); bits.push( m.applyMatrix4( G.matrix ) ); } }
 		if ( bits.length ) add( mergeGeometries( bits ), plain ); }
 
 	yield;
 	// ---- runaway trains: the first car's got a face
 	const car = ( c, first ) => mergeGeometries( [ box( 2.3, 0.95, 2.7, 0, 0.85, 0, c ), box( 2.5, 0.2, 2.9, 0, 1.38, 0, 0xffc21f ), box( 1.7, 0.7, 0.3, 0, 1.7, - 0.9, 0x2a2433 ), ...[ - 1, 1 ].flatMap( ( x ) => [ - 0.85, 0.85 ].map( ( z ) => paint( new THREE.CylinderGeometry( 0.42, 0.42, 0.25, 12 ).rotateZ( PI / 2 ).translate( x * 1.2, 0.42, z ), 0x2a2433 ) ) ), box( 0.3, 0.2, 0.9, 0, 0.55, - 1.7, 0x2a2433 ), ...( first ? [ ball( 1.12, 0, 0.95, 1.35, c, 1, 0.72, 0.6 ), ...[ - 1, 1 ].flatMap( ( x ) => [ ball( 0.34, x * 0.45, 1.25, 1.88, 0xffffff ), ball( 0.17, x * 0.42, 1.22, 2.16, 0x14213d ) ] ), box( 1.3, 0.26, 0.2, 0, 0.7, 1.98, 0xffffff ), ball( 0.3, 0, 1.75, 1.45, 0xfff0a0 ) ] : [ ball( 0.45, 0, 1.95, 0.1, 0xffd9a8 ), ball( 0.5, 0, 1.35, 0.1, COL[ 2 ] ) ] ) ] );
-	const trains = T.hazards.filter( ( q ) => q.kind === 'train' ), cars = trains.length ? [ car( 0xe8362f, true ), car( 0x8f4dff, false ) ] : [], rolling = trains.map( ( q ) => ( { q, o: add( cars[ q.car ? 1 : 0 ], plain ) } ) );
+	const trains = T.hazards.filter( ( q ) => q.kind === 'train' && T.theme === 'carnival' ), cars = trains.length ? [ car( 0xe8362f, true ), car( 0x8f4dff, false ) ] : [], rolling = trains.map( ( q ) => ( { q, o: add( cars[ q.car ? 1 : 0 ], plain ) } ) );
 
 	yield;
 	// ---- a wheel to jump through: its hub over the road, legs out to either side, cabins hanging from its rim

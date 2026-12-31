@@ -59,7 +59,7 @@ export function createWindView( scene, T ) {
 
 	// ---- balloons in the air, in the way
 	if ( floating.length ) { const g = balloon(), C = [ 0xf4583e, 0x2f7fe8, 0x8f4dff, 0x21b8a6, 0xff5fa2, 0xff8a1f ], t = new Float32Array( floating.length * 3 ), c = new THREE.Color(), m = new THREE.InstancedMesh( g, tinted(), floating.length ), o = new THREE.Object3D(); floating.forEach( ( q, i ) => { c.set( C[ i % 6 ] ).toArray( t, i * 3 ); const k = q.r / 5.1; o.position.set( ...T.place( q.s, q.u, q.h ) ); o.position.y -= 9 * k; o.rotation.y = i; o.scale.setScalar( k ); o.updateMatrix(); m.setMatrixAt( i, o.matrix ); } ); g.setAttribute( 'tint', new THREE.InstancedBufferAttribute( t, 3 ) ); m.castShadow = true; m.computeBoundingSphere(); root.add( m ); }
-	const storms = twisters.map( ( q ) => { const o = funnel( 2.4 ); o.scale.set( q.r * 1.7, 13, q.r * 1.7 ); root.add( o ); return { q, o }; } );
+	const storms = twisters.map( ( q ) => { const o = funnel( 2.4, T.theme === 'canyon' ); o.scale.set( q.r * 1.7, 13, q.r * 1.7 ); root.add( o ); return { q, o }; } );
 
 	// ---- the blimp: a striped hull, fins, a cabin with its hatch, two propellers
 	const hull = ( () => { const n = 40, g = new THREE.SphereGeometry( 1, 32, n ).rotateX( PI / 2 ).toNonIndexed(), p = g.attributes.position, c = new Float32Array( p.count * 3 ), k = new THREE.Color(); for ( let i = 0; i < p.count; i += 3 ) { let z = 0; for ( let j = 0; j < 3; j ++ ) z += p.getZ( i + j ) / 3; k.set( z > 0.86 ? 0xffc93d : z < - 0.8 ? 0x2f4f9c : Math.abs( z ) < 0.16 ? 0xfff6e6 : 0xf4583e ); for ( let j = 0; j < 3; j ++ ) k.toArray( c, ( i + j ) * 3 ); } g.scale( 5.4, 5.4, 14 ); g.deleteAttribute( 'uv' ); g.setAttribute( 'color', new THREE.BufferAttribute( c, 3 ) ); return g; } )();

@@ -6,14 +6,15 @@ import { attribute, color, float, max, mix, mrt, vec2, vec3, vec4, dot, pow, sin
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createNoise3, fbm, ridged, mulberry32 } from './noise.js';
 import { KINDS } from './props.js';
-import { U, toon, mottled, sway } from './shade.js';
+import { U, toon, mottled, strata, sway } from './shade.js';
 import { createSights, spotsOf, LOG } from './sights.js';
 import { shared } from './share.js';
 import { CLOUDS, createClouds } from './skies.js';
 import { growSpace } from './space-view.js';
+import { growCity } from './city-view.js';
 
 const geos = {}; // (the shapes of what stands about: the same ones on every track)
-const CELL = 4, SHORE = 1.5, PIECES = 7, OUT = 90, FAR = 1100, WATER = - 0.9;
+const CELL = 4, SHORE = 1.5, PIECES = 7, OUT = 90, FAR = 1100, WATER = - 0.9, STREET = - 1.6;
 const ease = ( a, b, v ) => { const t = Math.min( 1, Math.max( 0, ( v - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
 
 const boxOf = ( T ) => { const box = { x0: Infinity, x1: - Infinity, z0: Infinity, z1: - Infinity }; for ( const q of T.S ) { box.x0 = Math.min( box.x0, q.p[ 0 ] ); box.x1 = Math.max( box.x1, q.p[ 0 ] ); box.z0 = Math.min( box.z0, q.p[ 2 ] ); box.z1 = Math.max( box.z1, q.p[ 2 ] ); } return box; };
@@ -22,6 +23,8 @@ export function landOf( T ) {
 	if ( T.theme === 'sky' ) return { heightAt: () => CLOUDS, away: () => 72, clear: () => 60, lake: () => 9, box: boxOf( T ), spots: [] }; // (none: clouds, far down)
 
 	if ( T.theme === 'space' ) return { heightAt: () => - 400, away: () => 72, clear: () => 60, lake: () => 9, box: boxOf( T ), spots: [] }; // (nor there anything at all)
+
+	if ( T.theme === 'casino' ) return { heightAt: () => STREET, away: () => 72, clear: () => 60, lake: () => 9, box: boxOf( T ), spots: [] }; // (a city's streets, flat, under it all)
 
 	const n = createNoise3( T.def.seed ?? 21 ), G = 36, cells = new Map(), key = ( i, j ) => i * 4096 + j;
 	T.S.forEach( ( q, i ) => { const k = key( Math.floor( q.p[ 0 ] / G ) + 500, Math.floor( q.p[ 2 ] / G ) + 500 ); if ( ! cells.has( k ) ) cells.set( k, [] ); cells.get( k ).push( i ); } );
@@ -49,19 +52,23 @@ export function landOf( T ) {
 	for ( const q of T.tubes ) for ( let a = 0; a <= q.len; a += 3 ) { const W = T.wall( q.s + a ), b = T.at( q.s + a ).bend; for ( let u = - W; u <= W; u += 4 ) if ( Math.abs( u * b ) < 1.7 ) { const [ x, y, z ] = T.place( q.s + a, u, - 3.2 - 34 * b ); low( x, y, z, 3, 1.1 ); } }
 	const below = ( x, z ) => about( dips, lows, Math.floor( x / G ) + 500, Math.floor( z / G ) + 500 );
 	const L = T.def.lake, c = L && T.at( L.s ), lake = L ? ( x, z ) => { const X = x - c.x, Z = z - c.z, along = X * c.f[ 0 ] + Z * c.f[ 2 ], over = X * c.r[ 0 ] + Z * c.r[ 2 ]; return Math.hypot( along / ( L.rz + Math.max( 0, Math.abs( over ) - 14 ) * 0.7 ), over / L.rx ); } : () => 9;
-	const water = T.def.water; // (a sea's level, or none)
+	const water = T.def.water, mesas = T.theme === 'canyon', bank = ( x, z ) => { const r = near( x, z, true ); return r?.q.flow ? r.clear : 99; }; // (a sea's level, or none; how far from a river)
 	const heightAt = ( x, z ) => {
 
 		const out = Math.hypot( Math.max( box.x0 - x, 0, x - box.x1 ), Math.max( box.z0 - z, 0, z - box.z1 ) );
 		let y = 2.5 + 2.4 * n( x * 0.022, 1, z * 0.022 ) + 6 * ( fbm( n, x * 0.008, 5, z * 0.008, { octaves: 3 } ) + 0.2 ) + ease( 35, 260, out ) * ( 38 + 34 * fbm( n, x * 0.006, 2, z * 0.006, { octaves: 3 } ) ) + ease( 260, 900, out ) * 230 * ridged( n, x * 0.0032, 7, z * 0.0032, { octaves: 4 } ) ** 2;
 		// (a sea: only islands stand out of it, and hills far off about it)
 		if ( water !== undefined && T.def.land !== 'hills' ) y = water - 6 + 2 * n( x * 0.03, 1, z * 0.03 ) + 60 * Math.max( 0, fbm( n, x * 0.009, 5, z * 0.009, { octaves: 3 } ) - 0.16 ) + ease( 150, 520, out ) * 190 * Math.max( 0, ridged( n, x * 0.0036, 7, z * 0.0036, { octaves: 4 } ) - 0.32 );
+		// (a canyon: flat ground by the road, tables of rock standing up out of it a little way off)
+		if ( mesas ) { const m = fbm( n, x * 0.0075, 4, z * 0.0075, { octaves: 3 } ) + ease( 40, 320, out ) * 0.35, k = ease( 12, 44, near( x, z )?.clear ?? 72 ); y = 2.2 + 1.2 * n( x * 0.022, 1, z * 0.022 ) + k * ( 26 * ease( 0.02, 0.09, m ) + 30 * ease( 0.2, 0.27, m ) + 38 * ease( 0.38, 0.45, m ) + 6 * Math.max( 0, m ) ); }
 		for ( const q of flats ) y = q.level + ( y - q.level ) * ease( q.r, q.r + 16, Math.hypot( x - q.x, z - q.z ) );
 		const r = near( x, z, true );
 		if ( r ) { // (up, or down, to the road; just under it. Leaning with it as far as the wall)
 
 			const { q, d } = r, u = Math.max( - q.w - 5, Math.min( q.w + 5, ( x - q.p[ 0 ] ) * q.r[ 0 ] + ( z - q.p[ 2 ] ) * q.r[ 2 ] ) ), road = q.p[ 1 ] + q.r[ 1 ] * u - 0.7;
 			y = road + ( y - road ) * ease( q.w + 6, q.w + 30, d );
+			// (a river: its bed, and banks of rock up from the water)
+			if ( q.flow ) { const side = q.p[ 1 ] - 3.4 + 11 * ease( q.wall + 3, q.wall + 12, d ); y += ( side + ( Math.max( y, side ) - side ) * ease( q.wall + 12, q.wall + 34, d ) - y ) * q.flow; }
 
 		}
 		for ( const [ X, Y, Z, W, k ] of below( x, z ) ) y = Math.min( y, Y + Math.max( 0, Math.sqrt( ( X - x ) * ( X - x ) + ( Z - z ) * ( Z - z ) ) - W ) * k ); // (and never up through where it's off it)
@@ -69,14 +76,14 @@ export function landOf( T ) {
 		return y;
 
 	};
-	return { heightAt, water, away: ( x, z ) => near( x, z )?.d ?? 72, clear: ( x, z ) => { let c = near( x, z )?.clear ?? 60; for ( const [ X, Z, w ] of ways ) c = Math.min( c, Math.hypot( X - x, Z - z ) - w ); return c; }, lake, box, n, spots };
+	return { heightAt, water, bank, away: ( x, z ) => near( x, z )?.d ?? 72, clear: ( x, z ) => { let c = near( x, z )?.clear ?? 60; for ( const [ X, Z, w ] of ways ) c = Math.min( c, Math.hypot( X - x, Z - z ) - w ); return c; }, lake, box, n, spots };
 
 }
 
 /** the same, a bit at a time: a generator, that yields wherever it can wait a while (ready.js) */
 export function* growWorld( scene, T, theme ) {
 
-	if ( theme.land === 'sky' ) return createClouds( scene, T, theme, landOf( T ) ); if ( theme.land === 'space' ) return yield* growSpace( scene, T, theme, landOf( T ) );
+	if ( theme.land === 'sky' ) return createClouds( scene, T, theme, landOf( T ) ); if ( theme.land === 'casino' ) return yield* growCity( scene, T, theme, landOf( T ) ); if ( theme.land === 'space' ) return yield* growSpace( scene, T, theme, landOf( T ) );
 
 	const root = new THREE.Group(), land = landOf( T ), { heightAt, clear, lake, box, n, water } = land; scene.add( root ); yield;
 	// ---- the ground: even cells about the track, wider and wider beyond
@@ -91,7 +98,7 @@ export function* growWorld( scene, T, theme ) {
 	// (in pieces, all of the same points: what's out of view isn't drawn)
 	const pieces = ( g, I, mat ) => { const P = g.attributes.position.array, W = Math.ceil( X.length / PIECES ), D = Math.ceil( Z.length / PIECES ), parts = new Map(); for ( let t = 0; t < I.length; t += 3 ) { const k = Math.floor( Math.floor( I[ t ] / Z.length ) / W ) * PIECES + Math.floor( I[ t ] % Z.length / D ); if ( ! parts.has( k ) ) parts.set( k, [] ); parts.get( k ).push( I[ t ], I[ t + 1 ], I[ t + 2 ] ); }
 		for ( const l of parts.values() ) { const q = new THREE.BufferGeometry(), b = new THREE.Box3(), v = new THREE.Vector3(); for ( const [ n, a ] of Object.entries( g.attributes ) ) q.setAttribute( n, a ); q.setIndex( l ); for ( const i of l ) b.expandByPoint( v.fromArray( P, i * 3 ) ); q.boundingBox = b; q.boundingSphere = b.getBoundingSphere( new THREE.Sphere() ); const m = new THREE.Mesh( q, mat ); m.receiveShadow = true; root.add( m ); } };
-	const earthy = toon( { rim: 0.1 } ); earthy.colorNode = mottled( attribute( 'color', 'vec3' ) ); if ( theme.lume ) { geo.setAttribute( 'glow', new THREE.BufferAttribute( new Float32Array( nr.count * 3 ), 3 ) ); earthy.emissiveNode = earthy.emissiveNode.add( attribute( 'glow', 'vec3' ).mul( attribute( 'color', 'vec3' ).mul( 1.6 ).add( 0.12 ) ) ); }
+	const earthy = toon( { rim: 0.1 } ); earthy.colorNode = mottled( attribute( 'color', 'vec3' ) ); if ( theme.strata ) earthy.colorNode = mix( earthy.colorNode, strata( positionWorld ), smoothstep( 0.9, 0.8, normalGeometry.y ).mul( smoothstep( 4, 7, positionWorld.y ) ) ); if ( theme.lume ) { geo.setAttribute( 'glow', new THREE.BufferAttribute( new Float32Array( nr.count * 3 ), 3 ) ); earthy.emissiveNode = earthy.emissiveNode.add( attribute( 'glow', 'vec3' ).mul( attribute( 'color', 'vec3' ).mul( 1.6 ).add( 0.12 ) ) ); }
 	yield; pieces( geo, idx, earthy ); yield;
 	// ---- the lake
 	if ( T.def.lake ) { const o = T.at( T.def.lake.s ), wave = mx_noise_float( vec3( positionWorld.xz.mul( 0.12 ), U.time.mul( 0.45 ) ) ).add( mx_noise_float( vec3( positionWorld.xz.mul( 0.4 ), U.time.mul( 0.8 ) ) ).mul( 0.4 ) ), wet = new THREE.Mesh( new THREE.PlaneGeometry( 140, 140 ).rotateX( - Math.PI / 2 ), toon( { rim: 0, colorNode: mix( mix( color( 0x1687c9 ), color( 0x35b6e6 ), smoothstep( - 0.1, - 0.04, wave ) ), color( 0xe2f8ff ), smoothstep( 0.4, 0.44, wave ) ) } ) ); wet.position.set( o.x, WATER, o.z ); root.add( wet ); }
@@ -112,7 +119,7 @@ export function* growWorld( scene, T, theme ) {
 	if ( theme.lume ) treeMat.emissiveNode = treeMat.emissiveNode.add( attribute( 'tint', 'vec3' ).mul( own ).mul( 0.55 ) ).add( max( attribute( 'color', 'vec3' ).sub( 1 ), 0 ).mul( 0.5 ) );
 	const sights = createSights( root, T, land ); yield;
 	const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s3 = new THREE.Vector3(), standing = land.spots.map( ( q ) => [ q.x, q.z, q.r ] );
-	const put = ( kind, x, z, k, tint, wide ) => { if ( kind === 'trunk' && land.spots.some( ( o ) => o.kind === 'great' && Math.hypot( o.x - x, o.z - z ) < 95 ) ) return false; /* (it would come out of the cap) */ if ( clear( x, z ) < 1.2 + wide * k || Math.hypot( x - T.S[ 0 ].p[ 0 ], z - T.S[ 0 ].p[ 2 ] ) < 17 || lake( x, z ) < 1.35 || ( water !== undefined && heightAt( x, z ) < water + SHORE ) ) return false; for ( const o of standing ) { const X = o[ 0 ] - x, Z = o[ 1 ] - z, R = o[ 2 ] + wide * k; if ( X * X + Z * Z < R * R ) return false; } standing.push( [ x, z, wide * k ] ); const at = `${ Math.floor( x / SQ ) },${ Math.floor( z / SQ ) },${ kind }`; if ( ! squares.has( at ) ) squares.set( at, { kind, list: [] } ); squares.get( at ).list.push( { x, y: heightAt( x, z ) - 0.35 * k, z, k, a: r() * 6.283, tint } ); return true; };
+	const put = ( kind, x, z, k, tint, wide ) => { if ( kind === 'trunk' && land.spots.some( ( o ) => o.kind === 'great' && Math.hypot( o.x - x, o.z - z ) < 95 ) ) return false; /* (it would come out of the cap) */ if ( clear( x, z ) < 1.2 + wide * k || Math.hypot( x - T.S[ 0 ].p[ 0 ], z - T.S[ 0 ].p[ 2 ] ) < 17 || lake( x, z ) < 1.35 || ( water !== undefined && heightAt( x, z ) < water + SHORE ) || ( theme.strata && ( land.bank( x, z ) < 11 || Math.abs( heightAt( x + 1.5, z ) - heightAt( x - 1.5, z ) ) + Math.abs( heightAt( x, z + 1.5 ) - heightAt( x, z - 1.5 ) ) > 2.6 ) ) ) return false; for ( const o of standing ) { const X = o[ 0 ] - x, Z = o[ 1 ] - z, R = o[ 2 ] + wide * k; if ( X * X + Z * Z < R * R ) return false; } standing.push( [ x, z, wide * k ] ); const at = `${ Math.floor( x / SQ ) },${ Math.floor( z / SQ ) },${ kind }`; if ( ! squares.has( at ) ) squares.set( at, { kind, list: [] } ); squares.get( at ).list.push( { x, y: heightAt( x, z ) - 0.35 * k, z, k, a: r() * 6.283, tint } ); return true; };
 	const many = Math.round( theme.many * Math.min( 2.6, T.L / 1300 ) ), pick = ( a ) => a[ Math.floor( r() * a.length ) ], tintOf = ( k ) => pick( theme.tints[ k ] ?? theme.leaves );
 	for ( let i = 0, c = 0; i < ( water === undefined ? 24000 : 34000 ) && c < many; i ++ ) { // (near the road, mostly)
 		if ( i % 120 === 119 ) yield;
@@ -144,7 +151,7 @@ export function* growWorld( scene, T, theme ) {
 	for ( let a = 0; a < T.N; a += LONG ) {
 
 		if ( a % ( LONG * 4 ) === 0 ) yield;
-		const spots = []; for ( let i = a; i < Math.min( T.N, a + LONG ); i += 3 ) if ( ! T.S[ i ].off ) for ( const d of [ - 1, 1 ] ) for ( let k = 0; k < 4; k ++ ) { const p = T.S[ i ], u = d * ( p.wall + 2.4 + k * 2.8 + r() ), x = p.p[ 0 ] + p.r[ 0 ] * u, z = p.p[ 2 ] + p.r[ 2 ] * u; if ( clear( x, z ) > 2 && lake( x, z ) > 1.35 && ( water === undefined || heightAt( x, z ) > water + 2.4 ) ) spots.push( [ x, z ] ); }
+		const spots = []; for ( let i = a; i < Math.min( T.N, a + LONG ); i += 3 ) if ( ! T.S[ i ].off && ! T.S[ i ].flow ) for ( const d of [ - 1, 1 ] ) for ( let k = 0; k < 4; k ++ ) { const p = T.S[ i ], u = d * ( p.wall + 2.4 + k * 2.8 + r() ), x = p.p[ 0 ] + p.r[ 0 ] * u, z = p.p[ 2 ] + p.r[ 2 ] * u; if ( clear( x, z ) > 2 && lake( x, z ) > 1.35 && ( water === undefined || heightAt( x, z ) > water + 2.4 ) ) spots.push( [ x, z ] ); }
 		if ( ! spots.length ) continue;
 		const m = new THREE.InstancedMesh( blades, gm, spots.length ); spots.forEach( ( [ x, z ], i ) => { const y = heightAt( x, z ), h = 0.9; v.set( ( heightAt( x - h, z ) - heightAt( x + h, z ) ) / ( 2 * h ), 1, ( heightAt( x, z - h ) - heightAt( x, z + h ) ) / ( 2 * h ) ).normalize(); m.setMatrixAt( i, m4.compose( new THREE.Vector3( x, y - 0.06, z ), q.setFromUnitVectors( THREE.Object3D.DEFAULT_UP, v ), s3.set( 1, 0.55 + 0.45 * r(), 1 ) ) ); } );
 		m.computeBoundingSphere(); m.receiveShadow = true; m.visible = false; root.add( m ); tufts.push( m );

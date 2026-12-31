@@ -4,17 +4,39 @@ import { packed } from './share.js';
 import { attribute, uv, vec2, vec3, vec4, float, abs, fract, floor, mix, smoothstep, step, fwidth, mx_noise_float, sin, texture, mrt, normalView, normalWorld } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, toon, mottled, pictureOf } from './shade.js';
+import { faces } from './faces.js';
 
 const PIECE = 60, WALL = 0.95, THICK = 0.45, DEEP = 3.2; // samples a piece; m: the wall, and the bank under it
 const KIND = { road: 0, verge: 1, wall: 2, bank: 3, field: 4 };
 
 const soft = ( edge, v ) => { const f = fwidth( v ).max( 1e-4 ); return smoothstep( float( edge ).sub( f ), float( edge ).add( f ), v ); };
-const roadMaterial = ( L, space ) => {
+// (the casino's: wet asphalt that has the neon in it; a carpet; cards laid end to end; felt; a pinball table. Which: SURFACE, below)
+const SURFACE = { carpet: 1, cards: 2, felt: 3, pinball: 4 };
+const casinoRoad = ( u, s, what, edge ) => {
+
+	const on = ( n ) => step( n - 0.5, what ).mul( step( what, n + 0.5 ) ), hash = ( p ) => fract( sin( p.x.mul( 12.9898 ).add( p.y.mul( 78.233 ) ) ).mul( 43758.5453 ) );
+	const wet = smoothstep( 0.02, 0.2, mx_noise_float( vec3( u.mul( 0.16 ), s.mul( 0.05 ), 4 ) ) ), glow = mix( vec3( 0.5, 0.06, 0.34 ), vec3( 0.06, 0.3, 0.55 ), smoothstep( - 0.3, 0.3, mx_noise_float( vec3( u.mul( 0.07 ), s.mul( 0.021 ), 9 ) ) ) ), street = mix( vec3( 0.055, 0.05, 0.1 ), mix( vec3( 0.07, 0.06, 0.14 ), glow, 0.42 ), wet );
+	const dx = fract( u.div( 4 ) ).sub( 0.5 ).abs().add( fract( s.div( 6 ) ).sub( 0.5 ).abs() ), carpet = mix( mix( vec3( 0.36, 0.015, 0.06 ), vec3( 0.5, 0.03, 0.09 ), step( dx, 0.45 ) ), vec3( 0.85, 0.45, 0.08 ), step( dx.sub( 0.45 ).abs(), 0.03 ).add( step( dx, 0.08 ) ).min( 1 ) );
+	const p = vec2( u.div( 6.6 ).add( 0.5 ), s.div( 10 ) ), id = floor( p ), f = fract( p ), a = vec2( f.x.sub( 0.5 ).mul( 6.6 / 6.3 ).add( 0.5 ), f.y.div( 0.92 ) ), inside = step( a.x.sub( 0.5 ).abs(), 0.5 ).mul( step( a.y, 1 ) ), card = floor( hash( id ).mul( 4 ) ).min( 3 ), lod = fwidth( s ).max( fwidth( u ) ).mul( 26 ).max( 1 ).log2().min( 5 );
+	const cards = mix( vec3( 0.16, 0.02, 0.2 ), texture( faces(), vec2( card.add( 0.02 ).add( a.x.clamp( 0, 1 ).mul( 0.96 ) ).div( 4 ), float( 1 ).sub( float( 0.98 ).sub( a.y.clamp( 0, 1 ).mul( 0.96 ) ).div( 5 ) ) ) ).level( lod ).rgb.mul( 0.9 ), inside );
+	const felt = mix( vec3( 0.012, 0.2, 0.09 ), vec3( 0.02, 0.27, 0.12 ), step( 0.5, fract( floor( u.div( 3 ) ).add( floor( s.div( 3 ) ) ).mul( 0.5 ) ) ) ), line = step( edge.sub( 1.9 ).abs(), 0.14 );
+	const star = fract( vec2( u, s ).div( 13 ) ).sub( 0.5 ), ring = star.length(), hue = fract( s.div( 160 ) ), pin = mix( mix( mix( vec3( 0.05, 0.035, 0.24 ), vec3( 0.11, 0.05, 0.36 ), step( 0.5, fract( u.abs().add( s ).div( 12 ) ) ) ), mix( vec3( 1, 0.3, 0.7 ), vec3( 0.2, 0.85, 1 ), step( 0.5, hue ) ), step( ring.sub( 0.2 ).abs(), 0.02 ) ), vec3( 1, 0.75, 0.15 ), step( ring, 0.07 ) );
+	return street.mul( float( 1 ).sub( step( 0.5, what ) ) ).add( carpet.mul( on( 1 ) ) ).add( cards.mul( on( 2 ) ) ).add( mix( felt, vec3( 0.95, 0.85, 0.6 ), line ).mul( on( 3 ) ) ).add( pin.mul( on( 4 ) ) );
+
+};
+const surfaceOf = ( T, s ) => ( T.inside( T.def.carpet ?? [], s ) ? SURFACE.carpet : T.inside( T.def.pinball ?? [], s ) ? SURFACE.pinball : T.inside( T.opens, s ) || T.inside( T.coasters, s ) ? SURFACE.cards : T.at( s ).y > 60 ? SURFACE.felt : 0 );
+const roadMaterial = ( L, theme ) => {
+
+	const space = theme === 'space', railway = theme === 'canyon', casino = theme === 'casino';
 
 	const k = attribute( 'kind', 'float' ), is = ( n ) => step( n - 0.5, k ).mul( step( k, n + 0.5 ) ), u = uv().x, s = uv().y, edge = attribute( 'edge', 'float' ), sharp = attribute( 'sharp', 'float' ), slid = attribute( 'slick', 'float' ), slick = slid.max( 0 ), coast = slid.negate().max( 0 ); /* (two in one: ice, or less than 0, a coaster's planks: a mesh has only so many attributes) */
-	const patch = mx_noise_float( vec3( uv().mul( 0.35 ), 2 ) ), crack = smoothstep( 0.035, 0.015, abs( mx_noise_float( vec3( uv().mul( vec2( 0.22, 0.13 ) ), 7 ) ) ) ).mul( 0.6 ), ice = mix( mix( U.ice, U.iceB, smoothstep( - 0.05, 0.05, patch ) ), vec3( 1 ), crack ), board = floor( s.div( 1.5 ) ), deck = floor( s.div( 5 ) ), planks = space ? mix( mix( vec3( 0.09, 0.1, 0.3 ), vec3( 0.13, 0.15, 0.4 ), fract( deck.mul( 0.5 ) ).mul( 2 ) ), mix( vec3( 0.1, 0.8, 1 ), vec3( 1, 0.25, 0.75 ), sin( s.div( 90 ) ).mul( 0.5 ).add( 0.5 ) ), step( 0.93, fract( s.div( 5 ) ) ).max( step( abs( u ).sub( 2.4 ).abs(), 0.12 ) ) ) : mix( mix( vec3( 0.86, 0.5, 0.24 ), vec3( 0.95, 0.64, 0.33 ), fract( sin( board.mul( 12.9 ) ).mul( 437.5 ) ) ), mix( U.tileA, vec3( 0.36, 0.17, 0.1 ), step( 0.94, fract( s.div( 1.5 ) ) ) ), step( 0.94, fract( s.div( 1.5 ) ) ).max( step( 0.86, fract( board.div( 7 ) ) ) ) ), base = mix( mix( mix( U.road, U.roadB, smoothstep( - 0.05, 0.05, patch ) ), ice, slick ), planks, step( 0.5, coast ) );
-	const dash = float( 1 ).sub( soft( 0.13, abs( u ) ) ).mul( soft( 0.5, fract( s.div( 6 ) ) ) ), line = float( 1 ).sub( soft( 0.1, abs( edge.sub( 0.95 ) ) ) );
-	const kerb = float( 1 ).sub( soft( 0.62, edge ) ), kerbs = mix( vec3( 0.93, 0.2, 0.2 ), vec3( 1, 0.97, 0.92 ), step( 0.5, fract( s.div( 3 ) ) ) );
+	const patch = mx_noise_float( vec3( uv().mul( 0.35 ), 2 ) ), crack = smoothstep( 0.035, 0.015, abs( mx_noise_float( vec3( uv().mul( vec2( 0.22, 0.13 ) ), 7 ) ) ) ).mul( 0.6 ), ice = mix( mix( U.ice, U.iceB, smoothstep( - 0.05, 0.05, patch ) ), vec3( 1 ), crack ), board = floor( s.div( 1.5 ) ), deck = floor( s.div( 5 ) ), planks = space ? mix( mix( vec3( 0.09, 0.1, 0.3 ), vec3( 0.13, 0.15, 0.4 ), fract( deck.mul( 0.5 ) ).mul( 2 ) ), mix( vec3( 0.1, 0.8, 1 ), vec3( 1, 0.25, 0.75 ), sin( s.div( 90 ) ).mul( 0.5 ).add( 0.5 ) ), step( 0.93, fract( s.div( 5 ) ) ).max( step( abs( u ).sub( 2.4 ).abs(), 0.12 ) ) ) : mix( mix( vec3( 0.86, 0.5, 0.24 ), vec3( 0.95, 0.64, 0.33 ), fract( sin( board.mul( 12.9 ) ).mul( 437.5 ) ) ), mix( U.tileA, vec3( 0.36, 0.17, 0.1 ), step( 0.94, fract( s.div( 1.5 ) ) ) ), step( 0.94, fract( s.div( 1.5 ) ) ).max( step( 0.86, fract( board.div( 7 ) ) ) ) ), plain = mix( mix( mix( U.road, U.roadB, smoothstep( - 0.05, 0.05, patch ) ), ice, slick ), planks, step( 0.5, coast ) );
+	// (a railway: gravel, or a bridge's boards; every 6 m across it a line of rails on its sleepers)
+	const lane = fract( u.div( 6 ).add( 0.5 ) ).sub( 0.5 ).mul( 6 ).abs(), far = smoothstep( 0.35, 0.9, fwidth( s ) ), tie = float( 1 ).sub( soft( 1.5, lane ) ).mul( mix( step( fract( s.div( 1.8 ) ), 0.42 ), float( 0.42 ), far ) ), stones = mx_noise_float( vec3( uv().mul( 3.1 ), 1 ) ), ballast = mix( plain, plain.mul( 0.78 ), smoothstep( 0.12, 0.2, stones ).mul( far.oneMinus() ) ), steel = float( 1 ).sub( soft( 0.1, abs( lane.sub( 0.85 ) ) ) ), under = float( 1 ).sub( soft( 0.2, abs( lane.sub( 0.85 ) ) ) );
+	const boards = mix( vec3( 0.66, 0.41, 0.22 ), vec3( 0.75, 0.5, 0.28 ), fract( sin( floor( s.div( 1.1 ) ).mul( 12.9 ) ).mul( 437.5 ) ) ).mul( mix( float( 1 ), float( 0.5 ), step( 0.9, fract( s.div( 1.1 ) ) ).mul( far.oneMinus() ) ) );
+	const base = casino ? casinoRoad( u, s, coast, edge ) : railway ? mix( mix( mix( mix( ballast, vec3( 0.075, 0.035, 0.02 ), tie ), boards, step( 0.5, coast ) ), vec3( 0.06, 0.04, 0.035 ), under ), vec3( 0.84, 0.87, 0.93 ), steel ) : plain;
+	const dash = railway ? float( 0 ) : casino ? float( 1 ).sub( soft( 0.13, abs( u ) ) ).mul( soft( 0.5, fract( s.div( 6 ) ) ) ).mul( step( coast, 0.5 ) ) : float( 1 ).sub( soft( 0.13, abs( u ) ) ).mul( soft( 0.5, fract( s.div( 6 ) ) ) ), line = float( 1 ).sub( soft( 0.1, abs( edge.sub( 0.95 ) ) ) );
+	const kerb = float( 1 ).sub( soft( 0.62, edge ) ), kerbs = casino ? mix( mix( vec3( 1, 0.12, 0.45 ), vec3( 0.1, 0.75, 1 ), step( 0.5, fract( s.div( 60 ) ) ) ), vec3( 1, 0.72, 0.18 ), step( 0.5, coast ) ) : mix( vec3( 0.93, 0.2, 0.2 ), vec3( 1, 0.97, 0.92 ), step( 0.5, fract( s.div( 3 ) ) ) );
 	const at = s.sub( 1.5 ), checks = step( abs( at ), 1.5 ), sq = floor( s.div( 0.75 ) ).add( floor( u.div( 0.75 ) ) ).mul( 0.5 ), check = mix( vec3( 0.06, 0.07, 0.12 ), vec3( 1 ), step( 0.25, fract( sq ) ) );
 	const road = mix( mix( mix( base, vec3( 0.93, 0.93, 0.88 ), dash.max( line ).mul( 0.9 ) ), kerbs, kerb ), check, checks );
 	// (the wall: stripes; round the sharp bends arrows the way it goes)
@@ -23,9 +45,10 @@ const roadMaterial = ( L, space ) => {
 	void way; void L;
 	// (open ground: mottled, with little flowers, or shells, or sweets, all over it)
 	const cell = uv().div( 2.6 ), id = floor( cell ), h1 = fract( sin( id.x.mul( 127.1 ).add( id.y.mul( 311.7 ) ) ).mul( 43758.5 ) ), h2 = fract( h1.mul( 57.3 ) ), spot = fract( cell ).sub( vec2( h1.mul( 0.5 ).add( 0.25 ), h2.mul( 0.5 ).add( 0.25 ) ) ).length(), fleck = step( spot, 0.055 ).mul( step( 0.45, h2 ) ).mul( U.cool.oneMinus() ), field = mix( mottled( U.field, uv() ).mul( 1.1 ), mix( vec3( 1, 0.97, 0.9 ), U.wall, step( 0.72, h1 ) ), fleck );
-	const m = toon( { rim: 0.1, colorNode: road.mul( is( 0 ) ).add( mottled( U.grass, uv() ).mul( 1.12 ).mul( is( 1 ) ) ).add( wall.mul( is( 2 ) ) ).add( mix( U.side, U.sideB, step( 0.5, fract( s.div( 6 ) ) ) ).mul( is( 3 ) ) ).add( mix( field, ice, slick ).mul( is( 4 ) ) ), side: THREE.DoubleSide } );
+	const m = toon( { rim: 0.1, colorNode: road.mul( is( 0 ) ).add( ( casino ? vec3( 0.05, 0.03, 0.12 ) : mottled( U.grass, uv() ).mul( 1.12 ) ).mul( is( 1 ) ) ).add( wall.mul( is( 2 ) ) ).add( mix( U.side, U.sideB, step( 0.5, fract( s.div( 6 ) ) ) ).mul( is( 3 ) ) ).add( ( casino ? base : mix( field, ice, slick ) ).mul( is( 4 ) ) ), side: THREE.DoubleSide } );
 	// (its shaded side faces the ground, on a ceiling: light thrown up from there, or it'd be too dark to see the road)
 	m.emissiveNode = m.emissiveNode.add( m.colorNode.mul( smoothstep( 0.25, - 0.6, normalWorld.y ) ).mul( 0.42 ) );
+	if ( casino ) m.emissiveNode = m.emissiveNode.add( kerbs.mul( kerb ).mul( is( 0 ) ).mul( 0.7 ) ).add( wall.mul( is( 2 ) ).mul( 0.45 ) ).add( base.mul( is( 0 ) ).mul( 0.16 ) ); // (its edges are lights)
 	if ( space ) m.emissiveNode = m.emissiveNode.add( m.colorNode.mul( 0.5 ) ); // (its own light: so little of the sun's gets in)
 	return m;
 
@@ -34,16 +57,16 @@ const roadMaterial = ( L, space ) => {
 /** a bit at a time (ready.js) */
 export function* growTrackView( scene, T ) {
 
-	const root = new THREE.Group(), mat = roadMaterial( T.L, T.theme === 'space' ); scene.add( root );
+	const root = new THREE.Group(), mat = roadMaterial( T.L, T.theme ), railway = T.theme === 'canyon', casino = T.theme === 'casino', crossed = T.hazards.filter( ( q ) => q.kind === 'crossing' && ! q.car ).map( ( q ) => q.s ); scene.add( root );
 	// (into the sea it goes on a bit, under the water; from a cliff's edge there's none)
-	const SINK = 14, holes = T.holes.filter( ( g ) => g.w > 50 ).map( ( g ) => [ g.s, g.s + g.len ] ), pits = T.holes.filter( ( g ) => g.w <= 50 && ! T.inside( T.tubes, g.s ) ), none = [ ...T.seas.map( ( q ) => [ q.s + SINK, q.s + q.len - SINK ] ), ...T.airs.filter( ( q ) => ! q.w ).map( ( q ) => [ q.s, q.s + q.len ] ), ...[ ...T.tubes, ...T.bouncy ].map( ( q ) => [ q.s, q.s + q.len ] ) ], turns = [ ...T.fields, ...T.opens ].flatMap( ( q ) => [ q.s, q.s + q.len ] ), sunk = ( s ) => { let k = 0; for ( const q of T.seas ) k = Math.max( k, Math.min( 1, ( s - q.s ) / SINK, ( q.s + q.len - s ) / SINK ) ); return - 3.4 * k; }, pieces = Math.ceil( T.N / PIECE );
+	const SINK = 14, holes = T.holes.filter( ( g ) => g.w > 50 ).map( ( g ) => [ g.s, g.s + g.len ] ), pits = T.holes.filter( ( g ) => g.w <= 50 && ! T.inside( T.tubes, g.s ) ), none = [ ...T.seas.map( ( q ) => [ q.s + SINK, q.s + q.len - SINK ] ), ...T.airs.filter( ( q ) => ! q.w ).map( ( q ) => [ q.s, q.s + q.len ] ), ...[ ...T.tubes, ...T.bouncy ].map( ( q ) => [ q.s, q.s + q.len ] ) ], turns = [ ...T.fields, ...T.opens, ...( casino ? [ ...T.def.carpet, ...T.def.pinball, ...T.coasters ] : [] ) ].flatMap( ( q ) => [ q.s, q.s + q.len ] ), sunk = ( s ) => { let k = 0; for ( const q of T.seas ) k = Math.max( k, Math.min( 1, ( s - q.s ) / SINK, ( q.s + q.len - s ) / SINK ) ); return - 3.4 * k; }, pieces = Math.ceil( T.N / PIECE );
 	for ( let q = 0; q < pieces; q ++ ) {
 
 		if ( q % 4 === 3 ) yield;
 		const P = [], Nn = [], K = [], Uv = [], E = [], H = [], Up = [], Sl = [], I = [], a = q * PIECE, b = Math.min( T.N, a + PIECE );
 		// (stations: each sample, and the very ends of a gap)
 		const at = []; for ( let i = a; i <= b; i ++ ) at.push( i * T.STEP ); for ( const h of [ ...holes, ...none ] ) for ( const e of h ) if ( e > at[ 0 ] && e < at.at( - 1 ) ) at.push( e ); for ( const e of turns ) for ( const d of [ - 0.002, 0.002 ] ) if ( e + d > at[ 0 ] && e + d < at.at( - 1 ) ) at.push( e + d ); const mine = pits.filter( ( h ) => h.s < at.at( - 1 ) && h.s + h.len > at[ 0 ] ); for ( const h of mine ) for ( const e of [ h.s, h.s + h.len ] ) if ( e > at[ 0 ] && e < at.at( - 1 ) ) at.push( e ); at.sort( ( x, y ) => x - y );
-		const rows = at.map( ( s ) => { const o = T.at( s === T.L ? 0 : s ), q = T.wrap( s ); o.field = !! T.inside( T.fields, q ); o.brink = !! T.inside( T.opens, q ); const way = T.short( q ); o.mouth = way && ! o.brink && q > way.from - 4 && q < way.to + 4 && way.open( q ) ? way.side : 0; o.side = o.brink ? o.w + 0.7 : o.wall; o.top = o.brink ? 0 : o.field ? 1.5 : WALL; return { s, o }; } );
+		const rows = at.map( ( s ) => { const o = T.at( s === T.L ? 0 : s ), q = T.wrap( s ); if ( casino ) o.what = surfaceOf( T, q ); o.field = !! T.inside( T.fields, q ); o.brink = !! T.inside( T.opens, q ); o.cut = crossed.some( ( c ) => Math.abs( c - q ) < 2.6 ); const way = T.short( q ); o.mouth = way && ! o.brink && q > way.from - 4 && q < way.to + 4 && way.open( q ) ? way.side : 0; o.side = o.brink ? o.w + 0.7 : o.wall; o.top = o.brink ? 0 : o.field ? 1.5 : WALL; return { s, o }; } );
 		// a strip: from ( u, h ) to ( u, h ) across, all along; its normal across the road's own frame
 		const strip = ( kind, p, r, n, open ) => {
 
@@ -51,7 +74,7 @@ export function* growTrackView( scene, T ) {
 			for ( const { s, o } of rows ) {
 
 				const A = p( o ), B = r( o ); u0 = A[ 0 ]; u1 = B[ 0 ]; const low = sunk( s ), first = P.length / 3, nn = n( o );
-				for ( const [ [ u, h ], up ] of [ [ A, 0 ], [ B, 1 ] ] ) { for ( let c = 0; c < 3; c ++ ) P.push( [ o.x, o.y, o.z ][ c ] + o.r[ c ] * u + o.n[ c ] * ( h + low ) ); Nn.push( ...[ 0, 1, 2 ].map( ( c ) => o.r[ c ] * nn[ 0 ] + o.n[ c ] * nn[ 1 ] ) ); K.push( o.field && kind !== KIND.bank ? KIND.field : kind ); Uv.push( u, s ); E.push( o.w - Math.abs( u ) ); H.push( Math.abs( o.kr ) > 1 / 48 ? o.kr : 0 ); Up.push( up ); Sl.push( T.ice( s ) || - ( o.coast ?? 0 ) ); }
+				for ( const [ [ u, h ], up ] of [ [ A, 0 ], [ B, 1 ] ] ) { for ( let c = 0; c < 3; c ++ ) P.push( [ o.x, o.y, o.z ][ c ] + o.r[ c ] * u + o.n[ c ] * ( h + low ) ); Nn.push( ...[ 0, 1, 2 ].map( ( c ) => o.r[ c ] * nn[ 0 ] + o.n[ c ] * nn[ 1 ] ) ); K.push( o.field && kind !== KIND.bank ? KIND.field : kind ); Uv.push( u, s ); E.push( o.w - Math.abs( u ) ); H.push( Math.abs( o.kr ) > 1 / 48 ? o.kr : 0 ); Up.push( up ); Sl.push( T.ice( s ) || - ( casino ? o.what : railway && o.brink ? 1 : o.coast ?? 0 ) ); }
 				if ( last >= 0 && ! none.some( ( [ x, y ] ) => { const m = ( s + was ) / 2; return m > x && m < y; } ) && ! ( open && holes.some( ( [ x, y ] ) => { const m = ( s + was ) / 2; return m > x && m < y; } ) ) && ! ( open === 2 && mine.some( ( h ) => { const m = ( s + was ) / 2, c = ( u0 + u1 ) / 2; return m > h.s && m < h.s + h.len && Math.abs( c - h.u ) < h.w; } ) ) ) I.push( last, last + 1, first, first, last + 1, first + 1 );
 				last = first; was = s;
 
@@ -59,7 +82,7 @@ export function* growTrackView( scene, T ) {
 
 		};
 		let was = 0;
-		const flat = () => [ 0, 1 ], deep = ( o ) => DEEP + ( 0.9 - DEEP ) * o.ride, off = ( o ) => o.side + ( o.brink ? - 1.2 : THICK + 0.6 * ( 1 - o.ride ) );
+		const flat = () => [ 0, 1 ], deep = ( o ) => ( railway && o.brink ? 0.9 : DEEP + ( 0.9 - DEEP ) * o.ride ), off = ( o ) => o.side + ( o.brink ? - 1.2 : THICK + 0.6 * ( 1 - o.ride ) );
 		if ( ! mine.length ) { strip( KIND.road, ( o ) => [ - o.w, 0 ], () => [ 0, 0 ], flat, true ); strip( KIND.road, () => [ 0, 0 ], ( o ) => [ o.w, 0 ], flat, true ); } else {
 
 			// (round the pits: cut across wherever one begins or ends)
@@ -70,7 +93,7 @@ export function* growTrackView( scene, T ) {
 		for ( const d of [ - 1, 1 ] ) {
 
 			strip( KIND.verge, ( o ) => [ d * o.w, 0 ], ( o ) => [ d * o.side, 0 ], flat, true );
-			const top = ( o ) => ( o.mouth === d ? 0 : o.top ); /* (none where a shortcut leaves the road, or comes back to it) */
+			const top = ( o ) => ( o.mouth === d || o.cut ? 0 : o.top ); /* (none where a shortcut leaves the road, or comes back to it) */
 			strip( KIND.wall, ( o ) => [ d * o.side, 0 ], ( o ) => [ d * o.side, top( o ) ], () => [ - d, 0 ], false );
 			strip( KIND.wall, ( o ) => [ d * o.side, top( o ) ], ( o ) => [ d * ( o.side + ( o.brink ? 0 : THICK ) ), top( o ) ], flat, false );
 			strip( KIND.wall, ( o ) => [ d * ( o.side + ( o.brink ? 0 : THICK ) ), top( o ) ], ( o ) => [ d * ( o.side + ( o.brink ? 0 : THICK ) ), 0 ], () => [ d, 0 ], false );
@@ -81,7 +104,7 @@ export function* growTrackView( scene, T ) {
 		if ( rows.some( ( { s } ) => T.S[ Math.floor( s / T.STEP ) % T.N ].off ) ) {
 
 			// (a coaster's: open right through where its planks are gone)
-			const cut = [ ...new Set( [ - 99, 0, 99, ...mine.filter( ( h ) => T.inside( T.coasters, h.s ) ).flatMap( ( h ) => [ h.u - h.w, h.u + h.w ] ) ] ) ].sort( ( x, y ) => x - y ), held = ( c, o ) => Math.max( - off( o ), Math.min( off( o ), c ) );
+			const cut = [ ...new Set( [ - 99, 0, 99, ...mine.filter( ( h ) => h.every || T.inside( T.coasters, h.s ) ).flatMap( ( h ) => [ h.u - h.w, h.u + h.w ] ) ] ) ].sort( ( x, y ) => x - y ), held = ( c, o ) => Math.max( - off( o ), Math.min( off( o ), c ) );
 			for ( let c = 1; c < cut.length; c ++ ) strip( KIND.bank, ( o ) => [ held( cut[ c - 1 ], o ), - deep( o ) ], ( o ) => [ held( cut[ c ], o ), - deep( o ) ], () => [ 0, - 1 ], cut.length > 3 ? 2 : true );
 
 		}
@@ -99,6 +122,7 @@ export function* growTrackView( scene, T ) {
 	for ( const p of T.pads ) { const m = new THREE.Mesh( laid( p.s, p.len, p.u ?? 0, p.u === undefined ? T.at( p.s ).w - 0.7 : p.w ?? 1.6, () => ( T.mode( p.s, 0, 0 ) ? 0.14 : 0.05 ) ), padMat ); m.receiveShadow = true; root.add( m ); }
 	// ---- ramps: planks up to the edge, the wedge's sides
 	const plank = fract( uv().y.div( 1.1 ) ), rampMat = toon( { side: THREE.DoubleSide, colorNode: mix( mix( vec3( 0.95, 0.55, 0.16 ), vec3( 1, 0.8, 0.34 ), step( 0.5, fract( uv().y.div( 2.2 ) ) ) ), vec3( 0.42, 0.2, 0.07 ), step( 0.93, plank ) ) } );
+	const cardMat = casino ? toon( { side: THREE.DoubleSide, colorNode: casinoRoad( uv().x, uv().y, float( 2 ), float( 9 ) ) } ) : null; if ( cardMat ) cardMat.emissiveNode = cardMat.emissiveNode.add( cardMat.colorNode.mul( 0.2 ) ); // (a card tipped up)
 	for ( const q of T.airs ) if ( ! q.w ) for ( const e of [ q.s, q.s + q.len ] ) { // (where the road breaks off: its end)
 
 		const o = T.at( e ), w = o.wall + THICK, g = new THREE.BufferGeometry(); g.setAttribute( 'position', new THREE.Float32BufferAttribute( [ T.place( e, - w, - 0.01 ), T.place( e, w, - 0.01 ), T.place( e, - w, - 6 ), T.place( e, w, - 6 ) ].flat(), 3 ) ); g.setAttribute( 'normal', new THREE.Float32BufferAttribute( Array( 4 ).fill( o.f ).flat(), 3 ) ); g.setAttribute( 'uv', new THREE.Float32BufferAttribute( [ - w, 0, w, 0, - w, 6, w, 6 ], 2 ) ); g.setIndex( [ 0, 2, 1, 1, 2, 3 ] ); const m = new THREE.Mesh( g, rampMat ); m.castShadow = true; root.add( m );
@@ -111,7 +135,7 @@ export function* growTrackView( scene, T ) {
 		face.setAttribute( 'position', new THREE.Float32BufferAttribute( [ T.place( e, - w, g.rise ), T.place( e, w, g.rise ), T.place( e, - w, - DEEP ), T.place( e, w, - DEEP ) ].flat(), 3 ) ); face.setAttribute( 'normal', new THREE.Float32BufferAttribute( Array( 4 ).fill( o.f ).flat(), 3 ) ); face.setAttribute( 'uv', new THREE.Float32BufferAttribute( [ - w, 0, w, 0, - w, 3, w, 3 ], 2 ) ); face.setIndex( [ 0, 2, 1, 1, 2, 3 ] );
 		// (and the far side, where the road goes on)
 		const f = e + ( g.gap ?? 0 ), back = face.clone(); back.attributes.position.array.set( [ T.place( f, - w, 0 ), T.place( f, w, 0 ), T.place( f, - w, - DEEP ), T.place( f, w, - DEEP ) ].flat() );
-		const m = new THREE.Mesh( mergeGeometries( [ ...geos, face, ...( g.gap ? [ back ] : [] ) ] ), rampMat ); m.castShadow = m.receiveShadow = true; root.add( m );
+		const m = new THREE.Mesh( mergeGeometries( [ ...geos, face, ...( g.gap ? [ back ] : [] ) ] ), casino && T.inside( T.opens, g.s ) ? cardMat : rampMat ); m.castShadow = m.receiveShadow = true; root.add( m );
 
 	}
 

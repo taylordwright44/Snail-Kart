@@ -18,7 +18,7 @@ export const balloon = () => mergeGeometries( [ ...Array.from( { length: 10 }, (
 export const tinted = () => toon( { rim: 0.25, side: THREE.DoubleSide, colorNode: mix( attribute( 'color', 'vec3' ), attribute( 'tint', 'vec3' ), attribute( 'own', 'float' ) ) } );
 
 /** a funnel of wind in two layers that turn at their own speeds and sway: 1 m round at the top and 1 m high */
-export function funnel( turns = 1 ) {
+export function funnel( turns = 1, dusty = false ) {
 
 	const o = new THREE.Group();
 	for ( const [ wide, speed, thick ] of [ [ 0.72, 5, 0.8 ], [ 1, 3.2, 0.45 ] ] ) {
@@ -27,7 +27,7 @@ export function funnel( turns = 1 ) {
 		const t = positionGeometry.y, k = t.pow( 1.4 ).mul( 0.72 ).add( 0.28 ).mul( wide ), bend = sin( t.mul( 5 ).sub( U.time.mul( 1.6 ) ) ).mul( 0.07 ).mul( t.oneMinus().mul( 0.6 ).add( 0.4 ) );
 		m.positionNode = vec3( positionLocal.x.mul( k ).add( bend ), positionLocal.y, positionLocal.z.mul( k ).add( bend.mul( 0.6 ) ) );
 		const a = uv().x.mul( PI * 2 ).add( U.time.mul( speed * turns ) ).add( t.mul( 7 ) ), n = mx_noise_float( vec3( sin( a ).mul( 1.6 ), sin( a.add( PI / 2 ) ).mul( 1.6 ), t.mul( 9 ) ) );
-		m.colorNode = vec4( mix( vec3( 0.16, 0.22, 0.44 ), vec3( 0.55, 0.66, 0.88 ), smoothstep( - 0.15, 0.2, n ) ), mix( float( thick * 0.8 ), float( Math.min( 1, thick * 1.2 ) ), smoothstep( - 0.12, 0.1, n ) ).mul( smoothstep( 0, 0.06, t ) ).mul( smoothstep( 1, 0.86, t ) ) );
+		m.colorNode = vec4( mix( dusty ? vec3( 0.42, 0.2, 0.08 ) : vec3( 0.16, 0.22, 0.44 ), dusty ? vec3( 0.85, 0.52, 0.24 ) : vec3( 0.55, 0.66, 0.88 ), smoothstep( - 0.15, 0.2, n ) ), mix( float( thick * 0.8 ), float( Math.min( 1, thick * 1.2 ) ), smoothstep( - 0.12, 0.1, n ) ).mul( smoothstep( 0, 0.06, t ) ).mul( smoothstep( 1, 0.86, t ) ) );
 		m.mrtNode = mrt( { normal: vec4( normalView, 0 ) } ); o.add( new THREE.Mesh( g, m ) );
 
 	}

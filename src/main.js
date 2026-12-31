@@ -117,7 +117,7 @@ try {
 	G.said = ( t ) => ui.say( '', t );
 	addEventListener( 'pagehide', () => online?.leave( true ) );
 	let last = performance.now();
-	engine.renderer.setAnimationLoop( () => { const now = performance.now(), dt = Math.min( 0.1, ( now - last ) / 1000 ); last = now; U.time.value = now / 1000; input.pad.poll( now ); if ( input.pad.using && input.pad.any ) music.start( unlock() ); ui.pads.tick( now ); G.frame( dt, now ); voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : song( G.track.theme ) ); ui.update( G ); awake.on = input.touch && ! G.title; G.draw(); } );
+	engine.renderer.setAnimationLoop( () => { const now = performance.now(), dt = Math.min( 0.1, ( now - last ) / 1000 ); last = now; U.time.value = now / 1000; input.pad.poll( now ); if ( input.pad.using && input.pad.any ) music.start( unlock() ); ui.pads.tick( now ); G.frame( dt, now ); voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : G.track.song ? G.track.song( G.along ) : song( G.track.theme ) ); ui.update( G ); awake.on = input.touch && ! G.title; G.draw(); } );
 	window.__sk = { G, engine, music, loudness, get session() { return online; } }; load.remove();
 	if ( q.get( 'join' ) ) ui.code = q.get( 'join' ); if ( q.has( 'solo' ) ) G.play( null ); if ( q.has( 'host' ) ) document.querySelector( '[data-a=host]' ).click();
 
