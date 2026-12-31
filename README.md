@@ -24,17 +24,19 @@ Source: GitHub Actions).
 
 W or ↑ to go, A and D or the arrows to steer, S or ↓ to brake. Hold Space round a bend to drift: with the wheel let go it follows most bends, steered in it tightens, steered out it opens nearly straight, and a tap is a little of either. The sparks go blue, orange,
 pink, and letting go gives a longer boost for each. Let go and drift again at once the other way, and it's one drift: most of its charge is kept. Before the start, holding W revs: be in the green at "Go!" for a boost; in the red, the wheels spin. R puts
-you back on the road. A gamepad does all of it: RT goes, LT brakes, RB or X drifts, Y uses
-the item, LB looks back, the right stick pressed swaps items, View puts you back on the road, Start is the menu, and the D-pad or the stick with A and B goes through the menus. The menu's **Controller** changes any of those
+you back on the road. A gamepad does all of it: RT or A goes, B brakes, RB drifts, X or Y uses
+the item, LB looks back, the right stick pressed swaps items, the left one is the horn, View puts you back on the road, LT held talks, Start is the menu, a push of the stick high in the air is a flip that way (the Controller panel can turn that off), and the D-pad or the stick with A and B goes through the menus. The menu's **Controller** changes any of those
 (`game/pad.js`, `ui/pad-ui.js`) and sets the rumble: the heavy motor for hits, the light one while speed shakes the picture (Chrome, Edge, Safari on a Mac; not Firefox). `tools/pad.mjs` plays with a pretend one, on Linux. On a phone the kart goes by itself: the left thumb steers, buttons drift and brake (before the start, Drift is Rev).
 
 High in the air (off a ramp, a hill, a spring), each tap of Space is a flip, whichever way it's steered; landed, they give a boost, the longer
 the more of them; caught half way round, a stumble. At sea, hold Space and let go to leap, higher off a wave. Coins, up to a hundred, make a
 kart faster; a knock or a fall costs some. A "?" box gives an item, and there's room for two: E or a click uses the first (with S or Shift held, behind you), Q
-swaps them, Shift looks back (on a phone, their pictures and the eye). Up front they're
+swaps them, the middle mouse button or H is the horn, Shift looks back (on a phone, their pictures and the eye). Up front they're
 to guard with: banana peels or mines (a mine throws everyone near it), slime, a bubble that takes one hit, a guard shell that goes round the kart and takes the next hit from any side. In the middle, shells and homing shells.
 At the back, cans of Turbo Fizz, a golden shell, and the salt missile, which goes for whoever leads (three of them a race, for everyone together). What's coming at you is shown, and heard; a banana dropped behind stops a
 shell, a guard shell or a bubble stops anything.
+
+Come in while a race is on and you watch it: a click, E, or A and D go from one racer to the next (`game/watch.js`), and you're in the next race. Once you're in yourself, you watch whoever's still racing the same way.
 
 Karts shove: run into someone harder than they run into you, and they're thrown aside, held up, and lose coins to you. *Tune your kart* shares fifteen points between speed,
 acceleration, power (how hard it shoves, how soon it shakes a hit off, its grip on grass and ice), boost and handling.

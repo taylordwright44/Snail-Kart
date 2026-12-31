@@ -1,7 +1,7 @@
 // The race's rules, and a kart's place as it's sent
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRace, routeOf, ranked, READY, HURRY } from '../src/game/race.js';
+import { createRace, routeOf, ranked, isLate, READY, HURRY } from '../src/game/race.js';
 import { pack, unpack } from '../src/net/pack.js';
 
 const race = ( ids = [ 'a', 'b' ] ) => { const here = ids.map( ( id ) => ( { id, active: true } ) ), M = createRace( { roster: () => here, tracks: 1 } ); M.start( null ); const run = ( s ) => { for ( let t = 0; t < s; t += 1 / 60 ) M.update( 1 / 60 ); }; return { M, here, run, act: ( id, a ) => M.act( id, a, { ownerId: 'a' } ) }; };
@@ -36,3 +36,14 @@ test( 'the count waits till everyone has the tracks, but not for ever, nor for w
 	start(); act( 'b', { type: 'loaded', key: '' } ); run( 24 ); assert.ok( M.state.hold ); run( 2 + READY ); assert.equal( M.state.phase, 'race' );
 
 } );
+test( 'come in while a race is on: they watch, nobody waits for them, and they\'re in the next; all who raced gone, it\'s the lobby', () => {
+
+	const { M, here, run, act } = race(); act( 'a', { type: 'start' } ); here.push( { id: 'r', active: true } ); run( READY + 5 ); assert.ok( ! isLate( M.state, 'r' ), 'in before Go: in it' );
+	assert.ok( isLate( M.state, 'c' ), 'not heard of yet' ); here.push( { id: 'c', active: true } ); run( 0.1 ); assert.ok( isLate( M.state, 'c' ) && ! isLate( M.state, 'a' ) ); const n = M.state.n;
+	assert.equal( act( 'c', { type: 'lap', n, t: 3 } ), false ); assert.equal( act( 'c', { type: 'done', n, t: 3 } ), false );
+	for ( const id of [ 'a', 'b', 'r' ] ) act( id, { type: 'done', n, t: 5 } ); run( 3 ); assert.equal( M.state.phase, 'final' ); assert.ok( isLate( M.state, 'c' ) );
+	act( 'a', { type: 'start' } ); run( READY + 1 ); assert.ok( M.state.phase === 'race' && ! isLate( M.state, 'c' ) );
+	here.push( { id: 'd', active: true } ); run( 0.1 ); here.splice( 0, 4 ); run( 0.1 ); assert.equal( M.state.phase, 'lobby' ); assert.ok( ! isLate( M.state, 'd' ) );
+
+} );
+test( 'whom to watch: round and round; someone else once they\'re gone', async () => { const { watched } = await import( '../src/game/watch.js' ), l = [ { id: 1 }, { id: 2 }, { id: 3 } ]; assert.deepEqual( [ [ 1, 1 ], [ 3, 1 ], [ 1, - 1 ], [ 2, 0 ], [ 9, 0 ] ].map( ( [ id, by ] ) => watched( l, id, by ).id ), [ 2, 1, 3, 2, 1 ] ); assert.equal( watched( [], 1 ), undefined ); } );

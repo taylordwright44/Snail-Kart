@@ -80,6 +80,14 @@ test( 'flips: landed, a boost, more for more; caught half way, a stumble; a tap 
 	const late = go( 12, [ 24 / 26 - 0.15 ] ); assert.ok( late.botched && ! late.did && ! late.boost );
 
 } );
+test( 'a stick pushed flips too, without the drift, and never where it couldn\'t be landed', () => {
+
+	const go = ( up, from, trick, till = from + 0.03 ) => { const k = newKart( 5 ); k.v = 25; launch( k, up ); let did = 0, botched = false, way = 0, slid = false; for ( let t = 0; t < 2.5 && ! ( k.ground && t > 0.2 ); t += DT ) { stepKart( ring, k, { steer: 0, gas: 1, drift: false, trick: t > from && t < till ? trick : 0 } ); did += k.did; botched ||= k.botched; way ||= k.flip; slid ||= k.held || !! k.slide; } return { did, botched, way, slid }; };
+	for ( const w of [ 1, 2, 3, 4 ] ) assert.deepEqual( go( 12, 0.2, w ), { did: 1, botched: false, way: w, slid: false } );
+	for ( let from = 0.1; from < 1.1; from += 0.03 ) assert.ok( ! go( 14, from, 1 ).botched, `pushed ${ from.toFixed( 2 ) } s in` ); assert.equal( go( 12, 24 / 26 - 0.15, 1 ).did, 0, 'too late: just steering' );
+	const k = newKart( 5 ); k.v = 25; for ( let t = 0; t < 0.5; t += DT ) stepKart( ring, k, { steer: 0, gas: 1, trick: 1 } ); assert.equal( k.turns, 0, 'on the ground, nothing' );
+
+} );
 test( 'a flip to the side goes that way, and stops there; one forward stays in line', () => {
 
 	const go = ( steer ) => { const k = newKart( 60 ), T0 = getTrack( 0 ); k.v = 30; launch( k, 13 ); let at = null; for ( let t = 0; t < 0.95; t += DT ) { stepKart( T0, k, { steer: t > 0.1 && t < 0.13 ? steer : 0, gas: 1, drift: t > 0.1 && t < 0.13 } ); if ( at === null && t > 0.6 ) at = k.u; } return [ k.u, k.u - at ]; };

@@ -131,6 +131,8 @@ export const sound = {
 	},
 	/** through fire; a swan, run into; through a wall's hole */
 	flame() { sound.pad(); tone( 90, 260, 0.35, { type: 'sawtooth', gain: 0.1 } ); }, honk() { for ( const at of [ 0, 0.16 ] ) { tone( 330, 290, 0.13, { type: 'sawtooth', gain: 0.1, at } ); tone( 495, 440, 0.13, { type: 'square', gain: 0.05, at } ); } }, holed() { [ 659, 880, 1319 ].forEach( ( f, i ) => tone( f, f, 0.16, { gain: 0.16, at: i * 0.055 } ) ); },
+	/** a kart's horn: each a little higher or lower than the next one's */
+	horn( near = 1, pitch = 1 ) { for ( const at of [ 0, 0.15 ] ) for ( const [ f, type, gain ] of [ [ 392, 'sawtooth', 0.09 ], [ 494, 'square', 0.05 ], [ 784, 'triangle', 0.05 ] ] ) tone( f * pitch, f * pitch * 0.97, at ? 0.26 : 0.11, { type, gain: gain * near, at } ); },
 	/** a bomb let go, near by */
 	falls( near ) { tone( 1500, 420, 1.35, { type: 'sine', gain: 0.05 * near } ); },
 	/** a puffball bursting near by; a lamp touched */

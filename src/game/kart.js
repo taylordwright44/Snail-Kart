@@ -3,7 +3,7 @@
 // wall or no floor it falls, and is put back further on. No three.js.
 //
 //   const k = newKart( d, u )            d: how far it's come, m, from the line (its lap: lapOf( T, k ))
-//   stepKart( T, k, { steer (−1 … 1, + right), gas, brake, drift, lift (−1 … 1: flying, down or up) }, DT )
+//   stepKart( T, k, { steer (−1 … 1, + right), gas, brake, drift, trick (0, or a flip that way, as k.flip), lift (−1 … 1: flying, down or up) }, DT )
 //   k: { d, s, u, h, a (which way it points, from the road's; + right), v (that way), w (sideways), vh, ground, slide (drifting: −1, 0, 1),
 //        mode (0 a kart, 1 a boat, 2 a plane), tow (in someone's slipstream), draft (s: how long), charge (s), level (0 … 3), boost (s left),
 //        big (up in the air for long enough), trick (s left of a flip), flip (which: 1 right, 2 left, 3 over, 4 back), tricks (how many so far),
@@ -81,7 +81,9 @@ export function stepKart( T, k, i, dt = DT ) {
 	// ---- in the air: a flip for each press; landed, they give a boost
 	if ( ! k.ground && ! fly ) {
 
-		if ( tap && k.big && k.air > 0.05 && k.trick < 0.1 && ! k.dizzy ) { k.trick += FLIP; k.flip = i.steer > 0.3 ? 1 : i.steer < - 0.3 ? 2 : i.brake ? 4 : 3; k.turns ++; }
+		// (by a stick pushed: only where there's time to bring it round, else it's just steering)
+		const push = i.trick && ( () => { const f = T.floor( k.d, k.u, k.h ), up = k.vh; return f === null || ( up + sqrt( max( 0, up * up + 2 * G * ( k.h - f ) ) ) ) / G > k.trick + FLIP; } )();
+		if ( ( tap || push ) && k.big && k.air > 0.05 && k.trick < 0.1 && ! k.dizzy ) { k.trick += FLIP; k.flip = push && ! tap ? i.trick : i.steer > 0.3 ? 1 : i.steer < - 0.3 ? 2 : i.brake ? 4 : 3; k.turns ++; }
 		if ( k.trick && k.flip < 3 ) k.u += ( k.flip === 1 ? 1 : - 1 ) * ASIDE * sin( Math.PI * min( 1, k.trick / FLIP ) ) * dt; // (one to the side takes it that way: about 3½ m, and no further once it's round)
 		if ( k.trick ) { k.trick = max( 0, k.trick - dt ); if ( ! k.trick ) k.tricks ++; }
 

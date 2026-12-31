@@ -4,6 +4,7 @@
 //   net.frame( now, dt, clock, pose, T )   (T: the race's laps, route.js)
 //                      sends and receives; the others' karts moved to where they'd be by now, along the road:
 //                                           what's guessed goes round the bends with it, and between the walls
+//                      pose.mute: only which race and when ( n, t ): I'm not in it, and nothing's sent
 //   net.tell( m ), net.heard = ( from, m ) => …   straight from one game to the others (items.js)
 //   net.act( a )                            a request to whoever runs the race
 import { tuned } from '../game/tune.js';
@@ -30,7 +31,7 @@ export function link( session, M ) {
 		frame( now, dt, clock, pose, T ) {
 
 			if ( M.running && ( M.changed || now - lastSnap > SNAP_MS ) ) { session.sendSnapshot( M.full(), true, M.changed ); M.changed = false; lastSnap = now; }
-			if ( pose && now - lastPose > POSE_MS ) { session.sendPose( pose ); lastPose = now; }
+			if ( pose && ! pose.mute && now - lastPose > POSE_MS ) { session.sendPose( pose ); lastPose = now; }
 			for ( const o of others.values() ) {
 
 				o.away = ! session.status.get( o.id )?.active; if ( ! o.st ) continue;

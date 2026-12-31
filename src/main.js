@@ -33,7 +33,7 @@ let tag = saved( 'tag' ); if ( typeof tag !== 'string' ) save( 'tag', tag = [ ..
 try {
 
 	say( 'Starting' ); const engine = await createEngine( { scale: saved( 'scale', matchMedia( '(hover: none) and (pointer: coarse)' ).matches ? 0.75 : 1 ) } );
-	say( 'Fetching the drivers' ); const models = await loadModels( engine.renderer ), input = createInput( engine.renderer.domElement ), G = createGame( { engine, models, input, me } ); input.invert = saved( 'invert', false ); await G.warm( say );
+	say( 'Fetching the drivers' ); const models = await loadModels( engine.renderer ), input = createInput( engine.renderer.domElement ), G = createGame( { engine, models, input, me } ); input.invert = saved( 'invert', false ); input.tricks = saved( 'tricks', true ); await G.warm( say );
 	setVolume( saved( 'volume', 0.6 ) ); engine.speedFx.enabled = saved( 'rush', ! calm ); const music = createMusic(); music.volume = saved( 'music', MUSIC );
 	for ( const e of [ 'pointerdown', 'pointerup', 'keydown' ] ) addEventListener( e, () => music.start( unlock() ) );
 	const full = G.full = createFullscreen( { isTouch: () => input.touch, saved, save } ), awake = createAwake(), state = () => G.M.state;
@@ -58,14 +58,15 @@ try {
 	const retune = ( l ) => { me.tune = l; save( 'tune', l ); online?.setLook( look() ); };
 	const opts = ( o ) => G.act( { type: 'opts', opts: o } );
 	const open = async ( pub ) => { enter( await Session.host( { transport: transport(), name: myName(), look: look(), tag, seed: 0, config: { public: pub, voice: pub ? false : saved( 'voice', true ) } } ) ); advertise(); };
-	// into someone's game. patient: the host may be asked first; otherwise there's an answer soon, or nobody's there
+	// into someone's game. (there's an answer soon, or word that the host's been asked, or nobody's there. patient: it may be a slow connection)
 	const reach = async ( code, patient ) => {
 
 		const t = transport(); let s; try { s = await Session.join( { transport: t, code, name: myName(), look: look(), tag } ); } catch ( e ) { t.close(); throw e; }
-		ui.status( 'Waiting to be let in…' );
+		ui.status( 'Connecting…' );
 		await new Promise( ( done, fail ) => {
 
-			const no = ( why ) => { clearTimeout( timer ); s.finish( why ); t.close(); fail( Object.assign( new Error( why ), { old: s.outdated === 'mine' && code.trim().toUpperCase() } ) ); }, timer = patient ? 0 : setTimeout( () => no( 'that game isn\'t answering' ), 10000 );
+			let silent = false; const no = ( why ) => { clearTimeout( timer ); s.finish( why ); t.close(); fail( Object.assign( new Error( why ), { old: ( s.outdated === 'mine' || silent ) && code.trim().toUpperCase() } ) ); }, timer = setTimeout( () => { silent = true; no( 'that game isn\'t answering. Reload the page and try again' ); }, patient ? 15000 : 10000 );
+			s.on( 'asked', () => { clearTimeout( timer ); ui.status( 'Waiting for the host to let you in…' ); } );
 			s.on( 'denied', no ); s.on( 'ended', ( why ) => { if ( online !== s ) no( why ); } ); s.on( 'welcome', ( w ) => { clearTimeout( timer ); G.M.stop(); G.M.apply( w.snap, true ); enter( s ); done(); } );
 
 		} );
@@ -110,7 +111,7 @@ try {
 		again() { G.act( { type: 'lobby' } ); G.act( { type: 'start' } ); ui.menu( false ); }, lobby() { G.act( { type: 'lobby' } ); ui.menu( false ); }, resume() { ui.menu( false ); },
 		leave() { ui.menu( false ); if ( online ) online.leave(); else { G.act( { type: 'lobby' } ); G.stopped(); } }, title() { location.assign( location.pathname + ( outerPage() ? '?in=1' : '' ) ); },
 		chat( text ) { const t = online?.chat( text ); if ( t ) ui.say( myName(), t, me.color ); },
-		invert( v ) { input.invert = v; save( 'invert', v ); ui.redraw(); }, rush( v ) { engine.speedFx.enabled = v; save( 'rush', v ); }, music( v ) { music.volume = v; save( 'music', v ); }, volume( v ) { setVolume( v ); save( 'volume', v ); }, full( v ) { full.wanted = v; }, scale( v ) { engine.scale = v; engine.resize(); save( 'scale', v ); }
+		tricks( v ) { input.tricks = v; save( 'tricks', v ); }, invert( v ) { input.invert = v; save( 'invert', v ); ui.redraw(); }, rush( v ) { engine.speedFx.enabled = v; save( 'rush', v ); }, music( v ) { music.volume = v; save( 'music', v ); }, volume( v ) { setVolume( v ); save( 'volume', v ); }, full( v ) { full.wanted = v; }, scale( v ) { engine.scale = v; engine.resize(); save( 'scale', v ); }
 	} } );
 	// (the page closed or reloaded: the host's part goes to someone else at once)
 	addEventListener( 'pagehide', () => online?.leave( true ) );
