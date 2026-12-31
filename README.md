@@ -22,14 +22,14 @@ Source: GitHub Actions).
 
 ## Playing
 
-W or ↑ to go, A and D or the arrows to steer, S or ↓ to brake. Hold Space (or Shift) round a bend to drift: with the wheel let go it follows most bends, steered in it tightens, steered out it opens nearly straight, and a tap is a little of either. The sparks go blue, orange,
+W or ↑ to go, A and D or the arrows to steer, S or ↓ to brake. Hold Space round a bend to drift: with the wheel let go it follows most bends, steered in it tightens, steered out it opens nearly straight, and a tap is a little of either. The sparks go blue, orange,
 pink, and letting go gives a longer boost for each. Let go and drift again at once the other way, and it's one drift: most of its charge is kept. Before the start, holding W revs: be in the green at "Go!" for a boost; in the red, the wheels spin. R puts
 you back on the road. A gamepad works too. On a phone the kart goes by itself: the left thumb steers, buttons drift and brake (before the start, Drift is Rev).
 
 High in the air (off a ramp, a hill, a spring), each tap of Space is a flip, whichever way it's steered; landed, they give a boost, the longer
 the more of them; caught half way round, a stumble. At sea, hold Space and let go to leap, higher off a wave. Coins, up to a hundred, make a
-kart faster; a knock or a fall costs some. A "?" box gives an item, and there's room for two: E or a click uses the first (with S or C held, behind you), Q
-swaps them, C looks back (a gamepad: the top button, the right stick pressed, the right stick pulled; on a phone, their pictures and the eye). Up front they're
+kart faster; a knock or a fall costs some. A "?" box gives an item, and there's room for two: E or a click uses the first (with S or Shift held, behind you), Q
+swaps them, Shift looks back (a gamepad: the top button, the right stick pressed, the right stick pulled; on a phone, their pictures and the eye). Up front they're
 to guard with: banana peels or mines (a mine throws everyone near it), slime, a bubble that takes one hit, a guard shell that goes round the kart and takes the next hit from any side. In the middle, shells and homing shells.
 At the back, cans of Turbo Fizz, a golden shell, and the salt missile, which goes for whoever leads (three of them a race, for everyone together). What's coming at you is shown, and heard; a banana dropped behind stops a
 shell, a guard shell or a bubble stops anything.
@@ -87,5 +87,5 @@ picked at random as the race starts.
 
 ## Whose it is
 
-Snailcat was made with AI by a friend, for this game's owner. The monkey is Monkey Roll's; who made it, and on what terms, isn't recorded there. The songs, by their file names: the title's is "Monkey Game" by danyvin, the garden's
+Snailcat was made with AI by a friend, for this game's owner. The monkey is Monkey Roll's; who made it, and on what terms, isn't recorded there. The songs, by their file names: the title's is "Nyan Cat E-House Remix" by MuckProductions, the garden's
 "Aurec House" (by whom isn't given); Candy Coil's is the one Monkey Roll has for its candy land; Shell Summit's is "The Maximum Value" by yoshiyuki_tatsuya; Seashell Bay's its "Dangerous Love (Eurobeat)" by ztmusic; Temple Tumble's its "Drum and Bass Jungle" by echoes_of_lumen; Glowcap Hollow's is "Enchanted Waveform" by psychronic; their terms aren't recorded here yet.
