@@ -1,13 +1,15 @@
 // Between the session (who's here, who runs the race) and the race itself: snapshots, and the others' karts.
 //
 //   const net = link( session, M )          net.others: Map id → { id, name, color, tune, order, st (their latest), shown }
-//   net.frame( now, dt, clock, pose, T )   (T: the race's laps, route.js)
+//                      (a CPU too, where it isn't driven: cpu: true)
+//   net.frame( now, dt, clock, pose, T, cpus )   (T: the race's laps, route.js)
 //                      sends and receives; the others' karts moved to where they'd be by now, along the road:
 //                                           what's guessed goes round the bends with it, and between the walls
 //                      pose.mute: only which race and when ( n, t ): I'm not in it, and nothing's sent
 //   net.tell( m ), net.heard = ( from, m ) => …   straight from one game to the others (items.js)
 //   net.act( a )                            a request to whoever runs the race
-import { tuned } from '../game/tune.js';
+import { tuned, PRESETS } from '../game/tune.js';
+import { RIVALS, cpuId } from '../game/rivals.js';
 const SNAP_MS = 500, POSE_MS = 33;
 export function link( session, M ) {
 
@@ -18,23 +20,29 @@ export function link( session, M ) {
 	const roster = ( members ) => {
 
 		for ( const m of members ) if ( m.id !== session.me ) { const o = others.get( m.id ) ?? { id: m.id, st: null, shown: null }; Object.assign( o, { name: String( m.name ).slice( 0, 24 ), color: m.look?.color, fur: m.look?.fur, character: m.look?.character, tune: tuned( m.look?.tune ), order: m.order } ); others.set( m.id, o ); }
-		for ( const id of [ ...others.keys() ] ) if ( ! members.some( ( m ) => m.id === id ) ) others.delete( id );
+		for ( const id of [ ...others.keys() ] ) if ( ! others.get( id ).cpu && ! members.some( ( m ) => m.id === id ) ) others.delete( id );
 
 	};
 	session.on( 'roster', roster ); roster( session.members );
 	session.on( 'look', ( id, look ) => { const o = others.get( id ); if ( o ) { o.color = look?.color; o.fur = look?.fur; o.character = look?.character; o.tune = tuned( look?.tune ); } } );
-	session.on( 'pose', ( id, p ) => { const o = others.get( id ); if ( ! o || o.st && p.n === o.st.n && p.t < o.st.t ) return; o.st = p; o.at = performance.now(); o.fresh = true; } );
+	const placed = ( id, p ) => { const o = others.get( id ); if ( ! o || o.st && p.n === o.st.n && p.t < o.st.t ) return; o.st = p; o.at = performance.now(); o.fresh = true; };
+	session.on( 'pose', placed ); session.on( 'cpus', ( l ) => { if ( ! M.running ) for ( const [ i, p ] of l ) placed( cpuId( i ), p ); } );
+	/** a CPU as someone else's kart: driven elsewhere from now on */
+	const rival = ( id ) => { const { cpu, color } = M.state.players[ id ], [ name, , , character, tune ] = RIVALS[ cpu ] ?? RIVALS[ 0 ], o = others.get( id ) ?? { id, st: null, shown: null }; others.set( id, Object.assign( o, { name, character, color, tune: tuned( PRESETS[ tune ][ 1 ] ), order: 100 + cpu, cpu: true } ) ); return o; };
 	session.on( 'game', ( from, m ) => net.heard?.( from, m ) );
 	let lastSnap = - Infinity, lastPose = - Infinity;
 	const net = {
-		others, session, heard: null, tell: ( m ) => session.sendGame( m ), act: ( a ) => session.sendAction( a ),
-		frame( now, dt, clock, pose, T ) {
+		others, session, rival, heard: null, tell: ( m ) => session.sendGame( m ), act: ( a ) => session.sendAction( a ),
+		frame( now, dt, clock, pose, T, cpus = [] ) {
+
+			const { players } = M.state; for ( const id in players ) if ( players[ id ].cpu !== undefined && ! M.running && ! others.has( id ) ) rival( id );
+			for ( const o of [ ...others.values() ] ) if ( o.cpu && ! Object.hasOwn( players, o.id ) ) others.delete( o.id );
 
 			if ( M.running && ( M.changed || now - lastSnap > SNAP_MS ) ) { session.sendSnapshot( M.full(), true, M.changed ); M.changed = false; lastSnap = now; }
-			if ( pose && ! pose.mute && now - lastPose > POSE_MS ) { session.sendPose( pose ); lastPose = now; }
+			if ( pose && now - lastPose > POSE_MS ) { if ( ! pose.mute ) session.sendPose( pose ); if ( M.running ) session.sendCpus( cpus ); lastPose = now; }
 			for ( const o of others.values() ) {
 
-				o.away = ! session.status.get( o.id )?.active; if ( ! o.st ) continue;
+				o.away = ! o.cpu && ! session.status.get( o.id )?.active; if ( ! o.st ) continue;
 				const p = o.st, age = Math.min( 0.3, Math.max( 0, p.n === pose?.n && clock > 0 ? clock - p.t : 0, ( now - o.at ) / 1000 ) );
 				const d = p.d + p.vd * age, wall = T.wall( d ) - 0.95, past = p.u + p.vu * age * Math.exp( - 2 * age ), u = T.round( d ) ? T.across( d, past ) : Math.max( - wall, Math.min( wall, past ) ), fly = p.e & 1, floor = T.floor( d, u, p.h + 1 ), h = p.g ? floor !== null && Math.abs( floor - p.h ) < 2.5 ? floor : p.h : Math.max( fly ? 0 : floor ?? - 9, Math.min( fly ? T.top( d ) : 24, p.h + p.vh * age - ( fly || p.o ? 0 : 13 * age * age ) ) );
 				const s = o.shown ??= { d, u, h, a: p.a, ed: 0, eu: 0, eh: 0, ea: 0 };

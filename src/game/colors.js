@@ -3,10 +3,10 @@ export const COLORS = [ '#ff4d5e', '#2f9bff', '#ffc21f', '#34c759', '#b45cff', '
 
 /** what someone else sent, if it's a colour, else null */
 export const hex = ( c ) => ( typeof c === 'string' && /^#[0-9a-f]{6}$/i.test( c ) ? c : null );
-/** a newcomer's look, among these members: as they'd have it, but in a colour nobody has yet */
-export function ownColor( look, members, random = Math.random ) {
+/** a newcomer's look, among these members: as they'd have it, but in a colour nobody has yet; nor any of the CPUs, if there's one left */
+export function ownColor( look, members, cpus = [], random = Math.random ) {
 
-	const taken = new Set( members.map( ( m ) => m.look?.color ) ), free = COLORS.filter( ( c ) => ! taken.has( c ) );
+	const taken = new Set( members.map( ( m ) => m.look?.color ) ), open = COLORS.filter( ( c ) => ! taken.has( c ) ), rest = open.filter( ( c ) => ! cpus.includes( c ) ), free = rest.length ? rest : open;
 	return ! free.length || free.includes( look?.color ) ? look : { ...look, color: free[ Math.floor( random() * free.length ) ] };
 
 }

@@ -2,13 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRace, routeOf, ranked, isLate, READY, HURRY } from '../src/game/race.js';
-import { pack, unpack } from '../src/net/pack.js';
+import { pack, unpack, packs, unpacks } from '../src/net/pack.js';
 
 const race = ( ids = [ 'a', 'b' ] ) => { const here = ids.map( ( id ) => ( { id, active: true } ) ), M = createRace( { roster: () => here, tracks: 1 } ); M.start( null ); const run = ( s ) => { for ( let t = 0; t < s; t += 1 / 60 ) M.update( 1 / 60 ); }; return { M, here, run, act: ( id, a ) => M.act( id, a, { ownerId: 'a' } ) }; };
 test( 'a race from the lobby to its results: only the host starts it, once each through', () => {
 
 	const { M, run, act } = race(); run( 0.1 );
-	assert.equal( act( 'b', { type: 'start' } ), false ); assert.ok( act( 'a', { type: 'opts', opts: { laps: 5, track: 9, speed: 7 } } ) ); assert.deepEqual( M.state.opts, { track: 0, laps: 5, speed: 1, portals: true, collide: true } );
+	assert.equal( act( 'b', { type: 'start' } ), false ); assert.ok( act( 'a', { type: 'opts', opts: { laps: 5, track: 9, speed: 7 } } ) ); assert.deepEqual( M.state.opts, { track: 0, laps: 5, speed: 1, portals: true, collide: true, cpus: 0, fill: true } );
 	act( 'a', { type: 'opts', opts: { speed: 3 } } ); assert.equal( M.state.opts.speed, 3 ); assert.equal( act( 'b', { type: 'opts', opts: { speed: 0 } } ), false );
 	assert.ok( act( 'a', { type: 'start' } ) ); assert.ok( M.clock() < 0 ); assert.equal( act( 'a', { type: 'done', n: M.state.n, t: 1 } ), false );
 	run( READY + 60 ); assert.equal( M.state.phase, 'race' ); assert.equal( act( 'a', { type: 'done', n: M.state.n - 1, t: 50 } ), false );
@@ -47,3 +47,23 @@ test( 'come in while a race is on: they watch, nobody waits for them, and they\'
 
 } );
 test( 'whom to watch: round and round; someone else once they\'re gone', async () => { const { watched } = await import( '../src/game/watch.js' ), l = [ { id: 1 }, { id: 2 }, { id: 3 } ]; assert.deepEqual( [ [ 1, 1 ], [ 3, 1 ], [ 1, - 1 ], [ 2, 0 ], [ 9, 0 ] ].map( ( [ id, by ] ) => watched( l, id, by ).id ), [ 2, 1, 3, 2, 1 ] ); assert.equal( watched( [], 1 ), undefined ); } );
+const crowd = ( people, opts, hues = 12 ) => { const here = Array.from( { length: people }, ( _, i ) => ( { id: 'abcdefghijklm'[ i ], active: true } ) ), M = createRace( { roster: () => here, colors: () => Array.from( { length: hues }, ( _, i ) => `#00000${ i.toString( 16 ) }` ) } ); M.start( null ); const act = ( id, a ) => M.act( id, a, { ownerId: 'a' } ), run = ( s ) => { for ( let t = 0; t < s; t += 1 / 60 ) M.update( 1 / 60 ); }, cpus = () => Object.values( M.state.players ).filter( ( p ) => p.cpu !== undefined ); act( 'a', { type: 'opts', opts } ); act( 'a', { type: 'start' } ); return { M, here, act, run, cpus }; };
+test( 'CPUs: as many as asked for while there\'s room, each its own place on the grid; nobody waits for them; gone in the lobby', () => {
+
+	const { M, here, act, run, cpus } = crowd( 2, { cpus: 4 } ); assert.equal( cpus().length, 4 ); assert.deepEqual( Object.values( M.state.players ).map( ( p ) => p.slot ).sort(), [ 0, 1, 2, 3, 4, 5 ] ); assert.ok( M.state.players.a.slot === 4 ); run( READY + 5 ); assert.equal( cpus().length, 4 );
+	const { n } = M.state; assert.ok( act( 'cpu1', { type: 'done', n, t: 4 } ) ); run( HURRY + 5 ); assert.equal( M.state.phase, 'race', 'a CPU in first hurries nobody' ); act( 'a', { type: 'done', n, t: 50 } ); act( 'b', { type: 'done', n, t: 50 } ); run( 3 ); assert.equal( M.state.phase, 'final' ); assert.equal( cpus().length, 4 );
+	act( 'a', { type: 'lobby' } ); assert.equal( cpus().length, 0 ); assert.equal( crowd( 9, { cpus: 11 } ).cpus().length, 3 ); assert.equal( crowd( 1, { cpus: 5 }, 0 ).cpus().length, 0, 'none, alone' ); assert.equal( crowd( 1, { cpus: 99 } ).M.state.opts.cpus, 11 );
+	const f = crowd( 9, { cpus: 3 } ); run( 0.1 ); f.here.push( { id: 'z', active: true } ); f.run( 0.1 ); assert.equal( f.cpus().length, 2 ); assert.equal( f.M.state.players.z.slot, 2, 'in the place of the one that made room' ); here.length = 0;
+
+} );
+test( 'a latecomer takes a CPU\'s place, with what it had; only if that\'s allowed, only a latecomer, only one still at it; whoever runs the race next has it all', () => {
+
+	const { M, here, act, run, cpus } = crowd( 1, { cpus: 2 } ); run( READY + 5 ); const { n } = M.state; here.push( { id: 'z', active: true }, { id: 'y', active: true } ); run( 0.1 ); Object.assign( M.state.players.cpu0, { c: 31, i: [ [ 'shell', 1 ] ], at: 2.5, best: 9 } );
+	assert.equal( act( 'a', { type: 'take', n, id: 'cpu0' } ), false ); for ( const id of [ 'a', 'cpu7', 'constructor', null ] ) assert.equal( act( 'z', { type: 'take', n, id } ), false ); assert.equal( act( 'z', { type: 'take', n: n - 1, id: 'cpu0' } ), false );
+	assert.ok( act( 'z', { type: 'take', n, id: 'cpu0' } ) ); const z = M.state.players.z; assert.ok( ! isLate( M.state, 'z' ) && z.c === 31 && z.at === 2.5 && z.best === 9 && z.took === 'cpu0' && z.i[ 0 ][ 0 ] === 'shell' ); assert.equal( cpus().length, 1 );
+	assert.equal( act( 'y', { type: 'take', n, id: 'cpu0' } ), false, 'taken' ); assert.equal( act( 'z', { type: 'take', n, id: 'cpu1' } ), false, 'one each' ); act( 'cpu1', { type: 'done', n, t: 5 } ); assert.equal( act( 'y', { type: 'take', n, id: 'cpu1' } ), false, 'in already' );
+	const c = createRace( { roster: () => here } ); c.apply( M.full(), true ); c.start(); c.update( 0.1 ); assert.equal( c.state.players.cpu1.done, 5 ); assert.ok( c.act( 'z', { type: 'done', n, t: 5 } ) );
+	const no = crowd( 1, { cpus: 1, fill: false } ); no.run( READY + 1 ); no.here.push( { id: 'z', active: true } ); no.run( 0.1 ); assert.equal( no.act( 'z', { type: 'take', n: no.M.state.n, id: 'cpu0' } ), false );
+
+} );
+test( 'several places at once', () => { const p = { d: 912.345, u: 7.25, h: 1.5, a: - 1.25, vd: 40.5, vu: - 3.25, vh: - 4.5, w: 6.5, st: - 0.5, n: 7, t: 93.25, s: - 1, g: 1, b: 0, l: 3, o: 0, e: 21, k: 251 }, l = [ [ 0, p ], [ 10, { ...p, d: 5 } ] ]; assert.deepEqual( unpacks( packs( l ) ), l ); for ( const s of [ '=', '=0', '=!AAAA', '=0' + '%'.repeat( 36 ) ] ) assert.deepEqual( unpacks( s ), [] ); } );

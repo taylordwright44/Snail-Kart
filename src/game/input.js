@@ -5,7 +5,7 @@
 //   input.invert = true | false   flying: forward and up to dive, back and down to climb
 //   input.flying = true | false   as it takes off and lands: a key held since before takes on its other meaning only gradually ( EASE ) as it takes off, and as it lands not till it's pressed again
 //      input.touch  played with thumbs?
-//   input.hold( 'drift' | 'brake' | 'item' | 'swap' | 'look' | 'honk', on )    from a button on the screen    input.active = false  while a menu's open: nothing's pressed
+//   input.hold( 'drift' | 'brake' | 'item' | 'swap' | 'look', on )    from a button on the screen    input.active = false  while a menu's open: nothing's pressed
 import { createPad } from './pad.js';
 import { saved, save } from './name.js';
 
@@ -40,7 +40,7 @@ export function createInput( el ) {
 			let trick = 0; { const x = pad.axis( 0 ), y = pad.axis( 1 ), far = Math.hypot( x, y ); if ( far < SLACK ) flick.ready = true; else if ( far > PUSH && ( flick.ready || x * flick.x + y * flick.y < 0 ) ) { Object.assign( flick, { ready: false, x, y } ); if ( api.tricks ) trick = Math.abs( x ) > Math.abs( y ) ? x > 0 ? 1 : 2 : y < 0 ? 3 : 4; } if ( Math.abs( x ) > 0.12 ) steer += Math.sign( x ) * ( Math.abs( x ) - 0.12 ) / 0.88; steer += ( pad.spare( 15 ) > 0.5 ) - ( pad.spare( 14 ) > 0.5 ); if ( Math.abs( y ) > 0.2 ) lift -= Math.sign( y ) * ( Math.abs( y ) - 0.2 ) / 0.8; lift += ( pad.spare( 12 ) > 0.5 ) - ( pad.spare( 13 ) > 0.5 ); gas = Math.max( gas, pad.value( 'gas' ) ); brake ||= pad.down( 'brake' ); drift ||= pad.down( 'drift' ); item ||= pad.down( 'item' ); swap ||= pad.down( 'swap' ); look ||= pad.down( 'look' ); honk ||= pad.down( 'honk' ); }
 			{ const to = Math.abs( steer ) > 0.6 ? Math.sign( steer ) : Math.abs( steer ) < 0.3 ? 0 : side; if ( to && to !== side ) pick += to; side = to; if ( item && ! had ) pick ++; had = item; }
 			// (thumbs: it goes by itself)
-			if ( api.touch ) { steer += Math.sign( thumb.x ) * Math.abs( thumb.x ) ** 1.3; lift -= Math.sign( thumb.y ) * Math.max( 0, Math.abs( thumb.y ) - 0.15 ) / 0.85; brake ||= !! held.brake; gas = Math.max( gas, brake ? 0 : 1 ); drift ||= !! held.drift; item ||= !! held.item; swap ||= !! held.swap; look ||= !! held.look; honk ||= !! held.honk; }
+			if ( api.touch ) { steer += Math.sign( thumb.x ) * Math.abs( thumb.x ) ** 1.3; lift -= Math.sign( thumb.y ) * Math.max( 0, Math.abs( thumb.y ) - 0.15 ) / 0.85; brake ||= !! held.brake; gas = Math.max( gas, brake ? 0 : 1 ); drift ||= !! held.drift; item ||= !! held.item; swap ||= !! held.swap; look ||= !! held.look; }
 			return { steer: Math.max( - 1, Math.min( 1, steer ) ), gas, brake, drift, item, swap, look, honk, pick, trick, lift: Math.max( - 1, Math.min( 1, api.invert ? - lift : lift ) ) };
 
 		}

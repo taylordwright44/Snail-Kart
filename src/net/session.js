@@ -22,6 +22,7 @@
 //   stop()                                 I no longer run it
 //   snapshot( snap, full )                 the authority's state: apply it (non-authorities)
 //   pose( id, pose )                       another player's avatar
+//   cpus( [ [ which, pose ], … ] )         the CPUs' places, from whoever runs the race
 //   look( id, look )                       another player changed their look
 //   direct( id, d )                        something from one player to me alone
 //   chat( id, text )                       a chat message (from a member; mine are not echoed)
@@ -36,12 +37,12 @@
 // A ban goes by a tag kept in the player's browser (and their id): enough among friends, not against someone determined.
 
 import { elect, STALE_MS } from './election.js';
-import { pack, unpack } from './pack.js';
+import { pack, unpack, packs, unpacks } from './pack.js';
 import { MAX_PLAYERS } from '../game/name.js';
 
 const HEARTBEAT_MS = 500;
 const CLAIM_WAIT_MS = 1500; // the election names me but the current authority is alive: it should hand over by then
-export const PROTOCOL = 5; // (3: places packed; 4: items, tricks; 5: builds compared)
+export const PROTOCOL = 6; // (3: places packed; 4: items, tricks; 5: builds compared; 6: CPUs)
 /** this build: its commit, and when that was made (vite.config.js; a check in node has neither). Another build may have other tracks: no mixing */
 export const BUILD = typeof __BUILD__ === 'undefined' ? { id: '', time: 0 } : __BUILD__;
 /** two greetings: null, the same version; or whose is older, 'mine' or 'theirs' */
@@ -171,6 +172,7 @@ export class Session {
 	receive( from, channel, data ) {
 
 		if ( this.ended ) return;
+		if ( data[ 0 ] === '=' ) { this.stats.received ++; if ( from === this.authority ) this.emit( 'cpus', unpacks( data ) ); return; }
 		if ( data[ 0 ] === '~' ) { this.stats.received ++; const p = unpack( data ); if ( p ) this.emit( 'pose', from, p ); return; }
 		let m;
 		try { m = JSON.parse( data ); } catch { return; }
@@ -645,6 +647,8 @@ export class Session {
 
 	// ---------------------------------------------------------------- the game's traffic
 	sendPose( p ) { this.stats.sent ++; this.t.broadcast( 'unreliable', pack( p ) ); }
+	/** the CPUs' places, if I run the race: [ [ which, pose ], … ] */
+	sendCpus( l ) { if ( this.admitted && ! this.ended && this.mine && l.length ) { this.stats.sent ++; this.t.broadcast( 'unreliable', packs( l ) ); } }
 
 	sendDirect( id, d ) { this.sendTo( id, { t: 'direct', d } ); }
 

@@ -3,6 +3,7 @@
 //     d along, u across, h over; a: which way it points; vd, vu, vh: how fast along, across and up; w: sliding, m/s; st: steering;
 //     e: more bits: 1 wings out, 2 dizzy, 4 a bubble, 8 gold, 16 slimed; k: its flips so far × 8 + the last one's kind (0 … 4)
 //     n: which race; t: its clock; s: drifting (−1, 0, 1); g: on the ground; b: boosting; l: the drift's spark (0 … 3); o: out of play
+// Several at once, whoever runs the race telling of its CPUs:  packs( [ [ which, p ], … ] )  → '=…'     unpacks( text )  → the same, less what's no such thing
 const LONG = 27, clamp = ( v, m ) => Math.max( - m, Math.min( m, Math.round( v ) || 0 ) ), buf = new DataView( new ArrayBuffer( LONG ) );
 export function pack( p ) {
 
@@ -21,5 +22,13 @@ export function unpack( text ) {
 	const b = new DataView( new ArrayBuffer( LONG ) ); for ( let k = 0; k < LONG; k ++ ) b.setUint8( k, c.charCodeAt( k ) );
 	const m = b.getUint8( 0 ), q = ( i, k ) => b.getInt16( 9 + i * 2 ) / k; if ( ( m & 3 ) === 3 ) return null;
 	return { d: b.getInt32( 1 ) / 1000, t: b.getInt32( 5 ) / 1000, u: q( 0, 1000 ), h: q( 1, 1000 ), a: q( 2, 10000 ), vd: q( 3, 100 ), vu: q( 4, 100 ), vh: b.getInt8( 22 ) / 8, w: q( 5, 100 ), st: b.getInt8( 21 ) / 100, n: b.getUint16( 23 ), s: ( m & 3 ) - 1, g: m & 4 ? 1 : 0, b: m & 8 ? 1 : 0, l: m >> 4 & 3, o: m & 64 ? 1 : 0, e: b.getUint8( 25 ), k: b.getUint8( 26 ) };
+
+}
+const EACH = Math.ceil( LONG / 3 ) * 4;
+export const packs = ( l ) => '=' + l.map( ( [ i, p ] ) => i.toString( 36 ) + pack( p ).slice( 1 ) ).join( '' );
+export function unpacks( text ) {
+
+	const l = []; for ( let q = 1; q + EACH < text.length + 0.5 && l.length < 36; q += EACH + 1 ) { const i = parseInt( text[ q ], 36 ), p = unpack( '~' + text.slice( q + 1, q + 1 + EACH ) ); if ( i >= 0 && p ) l.push( [ i, p ] ); }
+	return l;
 
 }

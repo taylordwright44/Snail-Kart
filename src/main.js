@@ -40,7 +40,7 @@ try {
 	let online = null, voice = null; const transport = () => ( q.get( 't' ) === 'loop' ? new LoopbackTransport( { lag: + ( q.get( 'lag' ) ?? 0 ) } ) : new NetlibTransport() );
 	const enter = ( s ) => {
 
-		online = s; s.fit = ownColor; ui.chatOf( s.code );
+		online = s; s.fit = ( look, members ) => ownColor( look, members, Object.values( state().players ).filter( ( p ) => p.cpu !== undefined ).map( ( p ) => p.color ) ); ui.chatOf( s.code );
 		// (someone had my colour: the host gave me another, for this game; the one I like stays saved)
 		const mine = s.member( s.me )?.look?.color, other = COLORS.includes( mine ) && mine !== me.color; if ( other ) { me.color = mine; ui.redraw(); }
 		voice = createVoice( { transport: s.t, session: s } ); voice.volume = saved( 'voices', 1 ); voice.input = saved( 'mic', 'ptt' );
@@ -107,7 +107,7 @@ try {
 		kick( id ) { online?.kick( id ); }, ban( id ) { online?.kick( id, true ); }, unban( t ) { online?.unban( t ); }, end() { ui.menu( false ); online?.end(); }, pass( id ) { online?.passHost( id ); }, mute( id ) { voice?.mute( id ); }, talk( v ) { voice?.talk( v ); },
 		voiceOn() { const v = online.config.voice === false; online.setConfig( { voice: v } ); if ( ! online.config.public ) save( 'voice', v ); }, auto() { online.autoAccept = ! online.autoAccept; online.setConfig( { ask: ! online.autoAccept } ); },
 		mic( v ) { if ( voice ) voice.input = v; save( 'mic', v ); }, voices( v ) { if ( voice ) voice.volume = v; save( 'voices', v ); },
-		track( i ) { opts( { track: + i } ); }, laps( n ) { opts( { laps: + n } ); }, speed( i ) { opts( { speed: + i } ); }, portals() { opts( { portals: ! state().opts.portals } ); }, collide() { opts( { collide: ! state().opts.collide } ); }, start() { G.act( { type: 'start' } ); }, reset() { G.reset(); },
+		track( i ) { opts( { track: + i } ); }, laps( n ) { opts( { laps: + n } ); }, speed( i ) { opts( { speed: + i } ); }, portals() { opts( { portals: ! state().opts.portals } ); }, cpus( by ) { opts( { cpus: ( state().opts.cpus ?? 0 ) + + by } ); }, fill() { opts( { fill: ! state().opts.fill } ); }, take() { G.take(); }, collide() { opts( { collide: ! state().opts.collide } ); }, start() { G.act( { type: 'start' } ); }, reset() { G.reset(); },
 		again() { G.act( { type: 'lobby' } ); G.act( { type: 'start' } ); ui.menu( false ); }, lobby() { G.act( { type: 'lobby' } ); ui.menu( false ); }, resume() { ui.menu( false ); },
 		leave() { ui.menu( false ); if ( online ) online.leave(); else { G.act( { type: 'lobby' } ); G.stopped(); } }, title() { location.assign( location.pathname + ( outerPage() ? '?in=1' : '' ) ); },
 		chat( text ) { const t = online?.chat( text ); if ( t ) ui.say( myName(), t, me.color ); },

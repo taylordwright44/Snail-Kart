@@ -1,5 +1,5 @@
 // The game: my kart, everyone else's, the camera, the laps. The race (race.js) says what time it is; my kart is only ever moved
-// here, so it answers at once. Alone, five others are driven here too.
+// here, so it answers at once. Alone, the others are driven here too; online, the CPUs are, by whoever runs the race ( crew ).
 import * as THREE from 'three/webgpu';
 import { growTrackView } from '../render/track-view.js';
 import { createWayView } from '../render/way-view.js';
@@ -16,6 +16,7 @@ import { createReady } from '../render/ready.js';
 import { createPortal } from '../render/portal.js';
 import { TRACKS, getTrack } from './tracks.js';
 import { createRoute } from './route.js';
+import { RIVALS, ALONE, MOST } from './rivals.js';
 import { watched } from './watch.js';
 import { newKart, stepKart, createDriver, bump, draft, give, putBack, TOW, lapOf, speedAlong, speedOver, DT, TOP } from './kart.js';
 import { createRace, ranked, READY, SPEEDS, isLate } from './race.js';
@@ -29,7 +30,6 @@ import { tuned, PRESETS } from './tune.js';
 import { clock as world, FALL } from './course.js';
 import { saved, save } from './name.js';
 
-const RIVALS = [ [ 'Slimothy', 1, 0.985, 'snailcat', 0 ], [ 'Shelldon', 0.95, 0.965, 'snailcat', 4 ], [ 'Bananza', 0.9, 0.95, 'monkey', 3 ], [ 'Escarglow', 0.7, 0.93, 'snailcat', 1 ], [ 'Sluggernaut', 0.6, 0.92, 'snailcat', 2 ], [ 'Chimpion', 0.45, 0.91, 'monkey', 5 ] ]; // (how good, how fast, who, tuned how: tune.js)
 const SPARKS = [ [ 0xffffff ], [ 0x4fc3ff, 0xffffff ], [ 0xff9a2e, 0xffe27a ], [ 0xff5fd0, 0xffffff ] ];
 const { damp } = THREE.MathUtils;
 
@@ -38,9 +38,11 @@ export function createGame( { engine, models, input, me } ) {
 	const { scene, camera } = engine, rush = engine.speedFx, mine = createKartView( models, scene ), views = new Map();
 	let net = null, title = true, raced = 0, R = null, laid = '';
 	const members = () => ( net ? net.session.members.map( ( m ) => ( { id: m.id, active: m.id === net.session.me || !! net.session.status.get( m.id )?.active } ) ) : [ { id: 'me', active: true } ] );
-	const myId = () => net?.session.me ?? 'me', M = createRace( { roster: members, tracks: TRACKS.length, wait: 25 } ), act = ( a ) => ( net ? net.act( a ) : M.act( 'me', a, { ownerId: 'me' } ) );
+	/** colours nobody has first, then the rest */
+	const spare = ( had ) => [ ...COLORS.filter( ( c ) => ! had.includes( c ) ), ...COLORS.filter( ( c ) => had.includes( c ) ) ];
+	const myId = () => net?.session.me ?? 'me', M = createRace( { roster: members, tracks: TRACKS.length, wait: 25, colors: () => ( net ? spare( net.session.members.map( ( m ) => ( m.id === myId() ? me.color : m.look?.color ) ) ).slice( 0, MOST ) : [] ) } ), act = ( a ) => ( net ? net.act( a ) : M.act( 'me', a, { ownerId: 'me' } ) );
 
-	const pushed = { t: 0, way: 0 }, horns = new Map(); let late = false, seenAt = 0, honked = false, quiet = 0; // (late: only watching; seenAt: how far along whoever the picture follows is)
+	const pushed = { t: 0, way: 0 }, horns = new Map(); let late = false, taken = '', asked = false, wantsIn = 0, seenAt = 0, honked = false, quiet = 0; // (late: only watching; seenAt: how far along whoever the picture follows is)
 	 let k = newKart(), prev = { d: 0, u: 0, h: 0, a: 0 }, bots = [], acc = 0, key = '', phase = '', beep = 9, lap = 1, lapT = 0, laps = [], done = null, slung = 0, start = '', wrong = 0, puff = 0, shook = 0, jolt = 0, was = 0, order = [], auto = null, wants = null, had = false, swapped = false, beeps = 0, threat = null, nth = 0, over0 = 0, pops = 0, roll = 0, trigger = false, cool = 0, note = { text: '', t: - 9 };
 	const fuses = new Map(), told = saved( 'told', {} ), tip = { key: '', t: 0 };
 	const rev = createRev();
@@ -99,12 +101,44 @@ export function createGame( { engine, models, input, me } ) {
 	let main = null, beyond = null; // (the world my eye is in; and [ this, that ] where there's a portal between them ahead)
 	/** sparks at a place on the road, in the world it's in: up is the road's */
 	const spray = ( d, u, h, how ) => at( d ).fx.burst( ...R.place( d, u, h ), { ...how, over: R.frame( d, u, spot ).n } ), spot = {};
+	/** one of the game's own drivers, on the grid; its view, if there's one already */
+	const rival = ( i, id, color, slot, view = null ) => { const [ name, skill, pace, who, tune ] = RIVALS[ i ], g = R.grid( slot ), b = { id, i, name, color, pace, skill, k: newKart( g.d, g.u, tuned( PRESETS[ tune ][ 1 ] ) ), drive: createDriver( { skill, lane: ( i % 6 - 2 ) * 1.3 } ), view: view ?? createKartView( models, scene, who ), done: null, best: null, lapT: 0, lap: 1, hold: 2 }; b.view.color = color; b.wants = wish( b ); return b; };
+	/** a kart as it was last heard of ( st: pack.js; at: where it's got to since ), its coins and items kept in p: gone on with from here */
+	const goOn = ( k, st, at, p ) => {
+
+		const v = at.vd / pace(), u = at.vu / pace(), c = Math.cos( at.a ), s = Math.sin( at.a );
+		Object.assign( k, { d: at.d, s: R.wrap( at.d ), u: at.u, h: at.h, a: at.a, v: v * c + u * s, w: u * c - v * s, vh: st.vh / pace(), ground: !! st.g, mode: at.mode, wings: at.mode === 2, steer: st.st, boost: st.b ? 0.6 : 0, turns: st.k >> 3, flip: st.k & 7, dizzy: st.e & 2 ? 0.5 : 0, bubble: st.e & 4 ? 4 : 0, star: st.e & 8 ? 3 : 0, coins: p.c ?? 0, items: ( p.i ?? [] ).map( ( [ id, uses ] ) => ( { id, uses, wait: 0 } ) ) } );
+		if ( st.o ) putBack( R, k, k.d ); return k;
+
+	};
+	/** online, the CPUs: driven here if I run the race, from where whoever did it before had got to with them; let go when someone else does */
+	const crew = () => {
+
+		const { players, phase, n } = M.state, mineNow = M.running && phase !== 'lobby', now = performance.now();
+		for ( const b of [ ...bots ] ) if ( ! mineNow || ! Object.hasOwn( players, b.id ) ) { bots.splice( bots.indexOf( b ), 1 ); if ( Object.hasOwn( players, b.id ) ) { const o = net.rival( b.id ); Object.assign( o, { st: { ...poseOf( b.k ), n: n & 65535, t: M.clock() }, at: now, fresh: false, shown: null } ); views.set( b.id, b.view ); } else b.view.dispose(); }
+		if ( mineNow ) for ( const id in players ) { const p = players[ id ]; if ( p.cpu === undefined || bots.some( ( b ) => b.id === id ) ) continue;
+
+			const o = net.others.get( id ), b = rival( p.cpu, id, p.color, p.slot ?? p.cpu, views.get( id ) ?? null ); views.delete( id ); net.others.delete( id );
+			if ( o?.st && o.st.n === ( n & 65535 ) ) goOn( b.k, o.st, o.shown ?? o.st, p ); Object.assign( b, { done: p.done, best: p.best, lapT: p.at ?? 0, lap: Math.max( 1, lapOf( R, b.k ) ) } ); bots.push( b );
+
+		}
+
+	};
+	/** let into the race, in a CPU's place: with all it had, from where it was */
+	const seat = ( p ) => {
+
+		const b = bots.find( ( q ) => q.id === p.took ), o = net.others.get( p.took ), st = b ? poseOf( b.k ) : o?.st; k = newKart( 0, 0, tuned( me.tune ) ); if ( st ) goOn( k, st, b ? st : o.shown ?? st, p ); else putBack( R, k, 0 );
+		Object.assign( k, { ghost: 1.8, dizzy: 0 } ); Object.assign( prev, { d: k.d, u: k.u, h: k.h, a: k.a } ); lap = Math.max( 1, lapOf( R, k ) ); lapT = p.at ?? 0; laps = []; done = null; auto = null; cam.watch = null; cam.snap = true; seenAt = k.d; rev.reset(); sound.got(); say( 'You\'re driving!' );
+
+	};
+	/** ask for the place of the CPU I'm watching */
+	const take = () => { if ( hud.take && performance.now() - wantsIn > 600 ) { wantsIn = performance.now(); act( { type: 'take', n: M.state.n, id: cam.watch } ); } };
 	const line = () => { // (everyone to the start, all of them the same way round)
 
-		const ids = net ? [ ...net.session.members ].sort( ( a, b ) => a.order - b.order ).map( ( m ) => m.id ) : [ 'me' ], slot = net ? Math.max( 0, ids.indexOf( myId() ) ) : RIVALS.length, g = R.grid( slot );
+		const S0 = M.state, ids = net ? [ ...net.session.members ].sort( ( a, b ) => a.order - b.order ).map( ( m ) => m.id ) : [ 'me' ], slot = net ? S0.players[ myId() ]?.slot ?? Math.max( 0, ids.indexOf( myId() ) ) : ALONE, g = R.grid( slot );
 		k = newKart( g.d, g.u, tuned( me.tune ) ); Object.assign( prev, { d: k.d, u: k.u, h: 0, a: 0 } ); lap = 1; lapT = 0; laps = []; done = null; slung = 0; tip.t = 0; start = ''; note = { text: '', t: - 9 }; W.start( R ); F.start( R ); wants = wish( who ); over0 = 0; rev.reset(); wrong = 0; cam.snap = true; cam.watch = null; seenAt = k.d; auto = null; rush.update( 9, 0, false );
 		for ( const b of bots ) b.view.dispose(); bots = [];
-		if ( ! net && ! title && M.state.phase !== 'lobby' ) { const free = COLORS.filter( ( c ) => c !== me.color ); bots = RIVALS.map( ( [ name, skill, pace, who, tune ], i ) => { const s = R.grid( i ), v = createKartView( models, scene, who ), color = free[ i * 2 % free.length ]; v.color = color; return { id: `bot${ i }`, name, color, k: newKart( s.d, s.u, tuned( PRESETS[ tune ][ 1 ] ) ), pace, drive: createDriver( { skill, lane: ( i - 2 ) * 1.3 } ), skill, view: v, done: null, best: null, lapT: 0, lap: 1, hold: 2 }; } ); for ( const b of bots ) b.wants = wish( b ); }
+		if ( ! net && ! title && M.state.phase !== 'lobby' ) { const free = COLORS.filter( ( c ) => c !== me.color ); bots = RIVALS.slice( 0, ALONE ).map( ( _, i ) => rival( i, `bot${ i }`, free[ i * 2 % free.length ], i ) ); }
 
 	};
 	const hud = { phase: 'title', place: 1, of: 1, lap: 1, laps: 3, time: 0, speed: 0, level: 0, charge: 0, wrong: false, order: [] };
@@ -163,14 +197,15 @@ export function createGame( { engine, models, input, me } ) {
 	function frame( dt, now ) {
 
 		const S = M.state, paused = net ? net.session.authority === null : false; if ( ! title ) M.update( dt, paused );
-		ready.pump(); loaded( now ); late = ! title && !! net && isLate( S, myId() );
+		const inp0 = input.read(); ready.pump(); loaded( now ); late = ! title && !! net && isLate( S, myId() );
 		const laidOut = lay( calm() ? [ S.opts.track ] : S.route ), first = TRACKS[ calm() ? S.opts.track : S.route[ 0 ] ].name;
 		hud.prep = laidOut ? null : { name: first, done: ready.done, broken: ready.broken.has( S.opts.track ) }; hud.hold = calm() || ( laidOut && ! S.hold ) ? null : { name: first, who: laidOut && net ? net.session.members.filter( ( m ) => m.id !== myId() && S.players[ m.id ]?.has !== S.route.join() && net.session.status.get( m.id )?.active ).map( ( m ) => m.name ) : [], done: ready.done, broken: S.route.some( ( i ) => ready.broken.has( i ) ) };
 		if ( ! laidOut && ! calm() ) { if ( net ) net.frame( now, dt, M.clock(), null, R ); Object.assign( hud, { phase: 'ready', t: 0, rev: null, order: [], items: [], mech: null, threat: null, paused, note: '', done: null } ); return; } // (it's begun, and my tracks aren't here yet: what there was stays to be looked at)
-		const at = `${ title }:${ S.n }:${ net ? net.session.members.length && S.phase === 'lobby' && net.session.members.length : '' }`; if ( at !== key ) { key = at; line(); }
+		const at = `${ title }:${ S.n }:${ net ? net.session.members.length && S.phase === 'lobby' && net.session.members.length : '' }`; if ( at !== key ) { key = at; line(); taken = ''; }
+		if ( net ) { const p = S.players[ myId() ]; if ( p?.took && taken !== p.took ) { taken = p.took; seat( p ); } crew(); if ( late && inp0.drift && ! asked ) take(); asked = !! inp0.drift; }
 		if ( S.phase !== phase ) { if ( S.phase === 'race' && phase === 'ready' ) { sound.go(); const s = rev.start(); start = s.name; give( k, s.boost ); k.spin = s.spin; if ( s.boost ) sound.boost(); for ( const b of bots ) if ( Math.random() < 0.65 * b.skill ) give( b.k, Math.random() < 0.3 * b.skill ? 2.3 : 1.4 ); } if ( S.phase === 'ready' ) beep = 3; phase = S.phase; }
 		if ( S.phase === 'ready' && ! title ) { const n = Math.ceil( READY - S.t ); if ( n <= 3 && n < beep + 1 && n > 0 ) { sound.tick(); beep = n - 1; } }
-		if ( S.phase === 'race' ) raced = M.clock(); const clock = title ? 0 : S.phase === 'final' ? raced + M.clock() : M.clock(), age = title || S.phase === 'lobby' ? now / 1000 : clock, /* (the results' own clock begins again at 0: whoever's still out is timed by the race's) */ racing = ! title && ( S.phase === 'race' || S.phase === 'final' ), inp = input.read(), playing = done === null && ! late;
+		if ( S.phase === 'race' ) raced = M.clock(); const clock = title ? 0 : S.phase === 'final' ? raced + M.clock() : M.clock(), age = title || S.phase === 'lobby' ? now / 1000 : clock, /* (the results' own clock begins again at 0: whoever's still out is timed by the race's) */ racing = ! title && ( S.phase === 'race' || S.phase === 'final' ), inp = inp0, playing = done === null && ! late;
 		tip.t = Math.max( 0, tip.t - dt ); slung = Math.max( 0, slung - dt );
 		if ( S.phase === 'ready' && ! title ) rev.update( dt, input.touch ? inp.drift : inp.gas > 0.3 ); // (by thumbs the gas is always on: they rev with the other button)
 
@@ -185,6 +220,8 @@ export function createGame( { engine, models, input, me } ) {
 
 		// ---- everyone moved, 120 steps a second
 		const solid = []; if ( net && racing ) for ( const q of net.others.values() ) if ( q.shown && q.st.n === ( S.n & 65535 ) && ! q.away && ! q.st.o ) solid.push( { ...q.shown, m: q.tune.mass, b: q.st.b, vd: q.shown.vd / pace(), vu: q.shown.vu / pace() } );
+		// (CPUs keep within reach of the people in it: about the middle of them)
+		const people0 = [ ...late ? [] : [ k.d ], ...( net ? [ ...net.others.values() ].filter( ( q ) => ! q.cpu && q.shown && q.st.n === ( S.n & 65535 ) && ! isLate( S, q.id ) ).map( ( q ) => q.shown.d ) : [] ) ], lead = people0.length ? people0.reduce( ( a, b ) => a + b, 0 ) / people0.length : null;
 		acc = Math.min( acc + dt, 0.1 );
 		const all = racing && ! paused ? everyone() : null, body = ( q ) => ( { d: q.d, u: q.u, h: q.h, vd: speedAlong( q ), vu: speedOver( q ), m: q.tune.mass, b: q.boost > 0 } );
 		if ( inp.trick ) { pushed.t = 0.14; pushed.way = inp.trick; } // (a push still counts for a moment: just off the ramp, or as the last flip ends)
@@ -200,15 +237,15 @@ export function createGame( { engine, models, input, me } ) {
 			if ( k.popped ) { k.popped = false; sound.pop(); }
 			const mineAs = body( k );
 			inp.trick = ( pushed.t = Math.max( 0, pushed.t - DT ) ) ? pushed.way : 0;
-			step( inp, net ? solid : bots.filter( ( b ) => ! b.k.out ).map( ( b ) => body( b.k ) ), racing && ! paused && ! late, S.opts.collide );
+			step( inp, [ ...solid, ...bots.filter( ( b ) => ! b.k.out ).map( ( b ) => body( b.k ) ) ], racing && ! paused && ! late, S.opts.collide );
 			for ( const q of solid ) q.d += q.vd * DT * pace();
 			const were = bots.map( ( b ) => body( b.k ) ); // (as they are before any of them is moved: both of two that meet see the same)
-			if ( racing ) for ( const b of bots ) {
+			if ( racing && ! paused ) for ( const b of bots ) {
 
 				Object.assign( b, { pd: b.k.d, pu: b.k.u, ph: b.k.h, pa: b.k.a } );
-				b.k.pace = b.pace + ( b.done === null ? Math.max( - 0.05, Math.min( 0.035, ( k.d - b.k.d ) / 1200 ) ) : - 0.2 ); stepKart( R, b.k, b.drive( R, b.k, b.wants ), DT * pace() ); if ( b.k.hurt === 'mine' ) blown( b.k );
-				draft( R, b.k, [ mineAs, ...bots.filter( ( c ) => c !== b ).map( ( c ) => ( { d: c.k.d, u: c.k.u, h: c.k.h, vd: speedAlong( c.k ) } ) ) ], DT * pace() );
-				if ( S.opts.collide ) { bump( R, b.k, mineAs ); bots.forEach( ( c, i ) => { if ( c !== b && ! c.k.out ) bump( R, b.k, were[ i ] ); } ); }
+				b.k.pace = b.pace + ( b.done === null ? Math.max( - 0.05, Math.min( 0.035, ( ( lead ?? b.k.d ) - b.k.d ) / 1200 ) ) : - 0.2 ); stepKart( R, b.k, b.drive( R, b.k, b.wants ), DT * pace() ); if ( b.k.hurt === 'mine' ) blown( b.k );
+				draft( R, b.k, [ ...late ? [] : [ mineAs ], ...solid, ...bots.filter( ( c ) => c !== b ).map( ( c ) => ( { d: c.k.d, u: c.k.u, h: c.k.h, vd: speedAlong( c.k ) } ) ) ], DT * pace() );
+				if ( S.opts.collide ) { if ( ! late ) bump( R, b.k, mineAs ); for ( const q of solid ) bump( R, b.k, q ); bots.forEach( ( c, i ) => { if ( c !== b && ! c.k.out ) bump( R, b.k, were[ i ] ); } ); }
 
 			}
 
@@ -220,20 +257,22 @@ export function createGame( { engine, models, input, me } ) {
 		if ( racing ) {
 
 			while ( playing && done === null && lapOf( R, k ) > lap ) { const t = clock - lapT; laps.push( t ); lapT = clock; act( { type: 'lap', n: S.n, t } ); if ( lap >= S.opts.laps ) { done = clock; act( { type: 'done', n: S.n, t: clock } ); auto = createDriver( { skill: 0.6 } ); k.pace = 0.8; sound.goal(); spray( k.d, k.u, 2, { n: 90, speed: 9, up: 7, size: 0.16, life: 1.8, colors: COLORS } ); } else { lap ++; sound.lap(); } }
-			for ( const b of bots ) while ( b.done === null && lapOf( R, b.k ) > b.lap ) { const t = clock - b.lapT; b.best = Math.min( b.best ?? Infinity, t ); b.lapT = clock; if ( b.lap >= S.opts.laps ) b.done = clock; else b.lap ++; }
+			for ( const b of bots ) while ( b.done === null && lapOf( R, b.k ) > b.lap && ! ( net && S.phase !== 'race' ) ) { const t = clock - b.lapT; b.best = Math.min( b.best ?? Infinity, t ); b.lapT = clock; if ( net ) M.act( b.id, { type: 'lap', n: S.n, t } ); if ( b.lap >= S.opts.laps ) { b.done = clock; if ( net ) M.act( b.id, { type: 'done', n: S.n, t: clock } ); } else b.lap ++; }
+			// (for whoever has to go on with them)
+			if ( net ) for ( const b of bots ) { const p = S.players[ b.id ]; if ( p ) Object.assign( p, { at: b.lapT, c: b.k.coins, i: b.k.items.filter( ( q ) => ! q.wait ).map( ( q ) => [ q.id, q.uses ] ) } ); }
 
 		}
-		const people = [ ...late ? [] : [ { id: myId(), d: k.d, done: S.players[ myId() ]?.done ?? done, best: S.players[ myId() ]?.best ?? null } ], ...bots.map( ( b ) => ( { id: b.id, d: b.k.d, done: b.done, best: b.best } ) ) ]; if ( net ) for ( const q of net.others.values() ) if ( ! isLate( S, q.id ) ) people.push( { id: q.id, d: q.st?.n === ( S.n & 65535 ) ? q.shown?.d ?? - 99 : - 99, done: S.players[ q.id ]?.done ?? null, best: S.players[ q.id ]?.best ?? null } );
+		const people = [ ...late ? [] : [ { id: myId(), d: k.d, done: S.players[ myId() ]?.done ?? done, best: S.players[ myId() ]?.best ?? null } ], ...bots.map( ( b ) => ( { id: b.id, d: b.k.d, done: net ? S.players[ b.id ]?.done ?? null : b.done, best: b.best } ) ) ]; if ( net ) for ( const q of net.others.values() ) if ( ! isLate( S, q.id ) ) people.push( { id: q.id, d: q.st?.n === ( S.n & 65535 ) ? q.shown?.d ?? - 99 : - 99, done: S.players[ q.id ]?.done ?? null, best: S.players[ q.id ]?.best ?? null } );
 		order = ranked( people );
 		wrong = racing && playing && my.vd < - 2 ? wrong + dt : 0;
 
 		// ---- everyone drawn
 		const rise = rising( k ); mine.color = me.color; mine.character = me.character; mine.fur = me.fur; mine.visible = ! late && ( ! k.ghost || Math.floor( now / 90 ) % 2 === 0 ); const from = mine.at; dwell( mine, my.d ); if ( from && from !== mine.at && ! cam.snap && racing && ! cam.watch ) crossed( from, mine.at );
 		mine.update( R, { ...my, rise }, dt, title ? Math.sin( now / 2600 ) > 0.5 : done !== null );
-		for ( const b of bots ) { const q = b.k, m = b.pd === undefined || Math.abs( q.d - b.pd ) > 3 ? poseOf( q ) : poseOf( q, mix( b.pd, q.d ), q.u - R.across( q.d, q.u - b.pu ) * ( 1 - f ), mix( b.ph, q.h ), turn( b.pa, q.a ) ); dwell( b.view, m.d ); b.view.update( R, { ...m, rise: rising( q ) }, dt, b.done !== null ); }
+		for ( const b of bots ) { const q = b.k, m = b.pd === undefined || Math.abs( q.d - b.pd ) > 3 ? poseOf( q ) : poseOf( q, mix( b.pd, q.d ), q.u - R.across( q.d, q.u - b.pu ) * ( 1 - f ), mix( b.ph, q.h ), turn( b.pa, q.a ) ); const was = b.view.at; dwell( b.view, m.d ); b.seen = m; if ( b.id === cam.watch && was && was !== b.view.at && ! cam.snap ) crossed( was, b.view.at, b.view, m ); b.view.update( R, { ...m, rise: rising( q ) }, dt, b.done !== null ); }
 		if ( net ) {
 
-			net.frame( now, dt, M.clock(), { ...poseOf( k ), n: S.n & 65535, t: M.clock(), mute: late }, R );
+			net.frame( now, dt, M.clock(), { ...poseOf( k ), n: S.n & 65535, t: M.clock(), mute: late }, R, racing || S.phase === 'ready' ? bots.map( ( b ) => [ b.i, { ...poseOf( b.k ), n: S.n & 65535, t: M.clock() } ] ) : [] );
 			for ( const [ id, v ] of views ) if ( ! net.others.has( id ) ) { v.dispose(); views.delete( id ); }
 			for ( const q of net.others.values() ) { let v = views.get( q.id ); if ( ! v ) views.set( q.id, v = createKartView( models, scene ) ); v.visible = !! q.shown && ! isLate( S, q.id ); if ( ! q.shown ) continue; v.character = q.character; v.color = hex( q.color ) ?? '#cccccc'; v.fur = hex( q.fur ); const was = v.at; dwell( v, q.shown.d ); if ( q.id === cam.watch && was && was !== v.at && ! cam.snap ) crossed( was, v.at, v, q.shown ); v.update( R, { ...q.st, ...q.shown }, dt, S.players[ q.id ]?.done != null ); }
 
@@ -241,10 +280,10 @@ export function createGame( { engine, models, input, me } ) {
 		// ---- whom the picture follows: me; and once I'm in, or if I came too late to be in it, whoever's still at it, one or another of them
 		let view = mine, q = k, others = 0; {
 
-			const all = net && racing && ( late || ( done !== null && S.phase === 'race' && clock - done > 3 ) ) ? [ ...net.others.values() ].filter( ( o ) => o.shown && o.st.n === ( S.n & 65535 ) && views.get( o.id )?.at && ! isLate( S, o.id ) ).sort( ( a, b ) => a.order - b.order ) : [], still = all.filter( ( o ) => ! o.away && S.players[ o.id ]?.done === null );
-			const on = still.length ? still : late ? all : [], w = on.length ? watched( on, cam.watch, inp.pick ) : null; others = on.length;
+			const all = net && racing && ( late || ( done !== null && S.phase === 'race' && clock - done > 3 ) ) ? [ ...[ ...net.others.values() ].filter( ( o ) => o.shown && o.st.n === ( S.n & 65535 ) && views.get( o.id )?.at && ! isLate( S, o.id ) ), ...bots.filter( ( b ) => b.seen && b.view.at ).map( ( b ) => ( { id: b.id, order: 100 + b.i, cpu: true, st: b.seen, shown: b.seen, view: b.view } ) ) ].sort( ( a, b ) => a.order - b.order ) : [], still = all.filter( ( o ) => ! o.away && S.players[ o.id ]?.done === null );
+			const on = still.length ? still : late ? all : [], free = late && S.opts.fill && S.phase === 'race' ? order.find( ( q ) => on.some( ( o ) => o.cpu && o.id === q.id ) )?.id : null, w = on.length ? watched( on, cam.watch ?? free, cam.watch ? inp.pick : 0 ) : null; others = on.length;
 			if ( ( w?.id ?? null ) !== cam.watch ) { cam.watch = w?.id ?? null; cam.snap = true; }
-			if ( w ) { const t = w.st, p = w.shown; view = views.get( w.id ); my = { ...t, ...p }; speed = Math.hypot( p.vd, p.vu ); felt = speed / pace(); q = { d: p.d, u: p.u, h: p.h, slide: t.s, level: t.l, steer: t.st, w: t.w, ground: t.g, dizzy: t.e & 2, boost: t.b, out: t.o, mode: p.mode, charge: 0, draft: 0 }; }
+			if ( w ) { const t = w.st, p = w.shown; view = w.view ?? views.get( w.id ); my = { ...t, ...p }; speed = Math.hypot( p.vd, p.vu ); felt = speed / pace(); q = { d: p.d, u: p.u, h: p.h, slide: t.s, level: t.l, steer: t.st, w: t.w, ground: t.g, dizzy: t.e & 2, boost: t.b, out: t.o, mode: p.mode, charge: 0, draft: 0 }; }
 			seenAt = my.d;
 
 		}
@@ -317,11 +356,11 @@ export function createGame( { engine, models, input, me } ) {
 		else if ( R.portal( i ) && ! title && S.phase !== 'lobby' && half > 0 ) beyond = [ main, worldOf( R.route[ i + 1 ] ), leg.from + leg.T.L - my.d ];
 		if ( beyond ) gate.put( beyond[ 0 ].home, beyond[ 0 ].T, beyond[ 1 ].tint, beyond[ 2 ] ? THREE.MathUtils.smoothstep( half, 0, 40 ) : 1 ); else gate.put( null );
 		const soon = R.portal( i ) && half > 0 && half < 80;
-		Object.assign( hud, { rev: S.phase === 'ready' && ! title ? rev.at : null, start, late, watch: cam.watch ? net.others.get( cam.watch )?.name ?? null : null, others, tip: tip.t > 0 && k.mode !== 2 === ( tip.key !== 'fly' ) ? tip.key : null, items: k.items, mech: F.in( seenAt ) && ! title ? F.view : null, threat, coins: k.coins, pops, note: now - note.t < 1500 ? note.text : '', slung: slung > 0, draft: q.draft / TOW.full, next: soon ? leg.T !== R.laps[ i + 1 ] && R.laps[ i + 1 ].name : null, arrived: R.portal( i - 1 ) ? leg.T.name : null, phase: title ? 'title' : S.phase, t: S.t, clock, time: cam.watch ? Math.max( 0, clock ) : done ?? Math.max( 0, clock ), lapTime: clock - lapT, last: laps.at( - 1 ) ?? null, lap: cam.watch ? Math.max( 1, Math.min( S.opts.laps, lapOf( R, q ) ) ) : lap, laps: S.opts.laps, place: order.findIndex( ( q ) => q.id === ( cam.watch ?? myId() ) ) + 1, mine: order.findIndex( ( q ) => q.id === myId() ) + 1, of: order.length, order, speed, level: q.level, charge: q.charge, slide: q.slide, wrong: wrong > 0.8, out: !! k.out, done, paused, left: S.end - S.t, boost: k.boost } );
+		Object.assign( hud, { rev: S.phase === 'ready' && ! title ? rev.at : null, start, late, watch: cam.watch ? nameOf( cam.watch ) : null, take: late && S.opts.fill && S.phase === 'race' && cam.watch && S.players[ cam.watch ]?.cpu !== undefined && S.players[ cam.watch ].done === null ? nameOf( cam.watch ) : null, others, tip: tip.t > 0 && k.mode !== 2 === ( tip.key !== 'fly' ) ? tip.key : null, items: k.items, mech: F.in( seenAt ) && ! title ? F.view : null, threat, coins: k.coins, pops, note: now - note.t < 1500 ? note.text : '', slung: slung > 0, draft: q.draft / TOW.full, next: soon ? leg.T !== R.laps[ i + 1 ] && R.laps[ i + 1 ].name : null, arrived: R.portal( i - 1 ) ? leg.T.name : null, phase: title ? 'title' : S.phase, t: S.t, clock, time: cam.watch ? Math.max( 0, clock ) : done ?? Math.max( 0, clock ), lapTime: clock - lapT, last: laps.at( - 1 ) ?? null, lap: cam.watch ? Math.max( 1, Math.min( S.opts.laps, lapOf( R, q ) ) ) : lap, laps: S.opts.laps, place: order.findIndex( ( q ) => q.id === ( cam.watch ?? myId() ) ) + 1, mine: order.findIndex( ( q ) => q.id === myId() ) + 1, of: order.length, order, speed, level: q.level, charge: q.charge, slide: q.slide, wrong: wrong > 0.8, out: !! k.out, done, paused, left: S.end - S.t, boost: k.boost } );
 
 	}
 	return {
-		M, act, frame, hud, camera, cam, input, views, mine, get kart() { return k; }, get bots() { return bots; }, get track() { return R.leg( seenAt ).T; }, get route() { return R; }, get main() { return main; },
+		M, act, frame, hud, take, camera, cam, input, views, mine, get kart() { return k; }, get bots() { return bots; }, get track() { return R.leg( seenAt ).T; }, get route() { return R; }, get main() { return main; },
 		/** where someone is, on the map of the track I'm on, or null */
 		spot( d ) { const l = R.leg( d ); return l.T === R.leg( seenAt ).T ? R.at( d ) : null; },
 		/** the picture: what's through the portal, if there's one to be seen, then all the rest */
@@ -337,7 +376,7 @@ export function createGame( { engine, models, input, me } ) {
 		/** back on the road, facing the right way, stood still */
 		reset() { if ( M.state.phase !== 'race' || done !== null || late || k.out ) return; putBack( R, k, k.d, 0 ); Object.assign( prev, { d: k.d, u: k.u, h: 0, a: 0 } ); cam.snap = true; },
 		play( link = null ) { net = link; if ( net ) net.heard = ( from, m ) => { if ( m?.n === ( M.state.n & 65535 ) && net.others.has( from ) ) { if ( m.k === 'honk' ) { const p = net.others.get( from ).shown, t = performance.now(), near = p ? 1 - Math.abs( p.d - seenAt ) / 110 : 0; if ( near > 0 && t - ( horns.get( from ) ?? 0 ) > 250 ) { horns.set( from, t ); honk( from, p, near ); } return; } F.hear( m ); W.hear( m, M.clock() - m.t ); } }; title = false; key = ''; phase = ''; if ( ! net ) M.start( null ); },
-		stopped() { M.stop(); title = true; key = ''; for ( const v of views.values() ) v.dispose(); views.clear(); net = null; },
+		stopped() { M.stop(); title = true; key = ''; for ( const v of views.values() ) v.dispose(); views.clear(); for ( const b of bots ) b.view.dispose(); bots = []; net = null; },
 		/** the first track, and all that's in every one of them, behind the loading screen */
 		async warm( say ) {
 

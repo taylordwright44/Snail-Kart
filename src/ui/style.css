@@ -250,7 +250,7 @@ svg.with { width: 19px; height: 19px; flex: none; vertical-align: -4px; --cut: v
 #garage .pips { display: flex; gap: 4px; } #garage .pips i { width: 15px; height: 24px; border: 3px solid var(--ink); border-radius: 6px; background: #fff; } #garage .pips .on { background: var(--sun); } #garage .left { text-align: center; } #garage .left.some { font-weight: 900; }
 .touch #hud .next { display: none; } .touch #hud .warn { bottom: auto; top: 10px; padding: 2px 10px 2px 4px; } .touch #hud .warn i { width: 34px; height: 34px; } .touch #hud .warn small { font-size: 15px; min-width: 82px; }
 #hud.watching .item, #hud.watching .next, #hud.watching .coins { display: none; }
-#thumbs [data-h=swap], #thumbs [data-h=look], #thumbs [data-h=honk] { position: absolute; width: 58px; height: 58px; bottom: 100px; } #thumbs [data-h=swap] { right: 146px; } #thumbs [data-h=swap] svg { width: 40px; height: 40px; } #thumbs [data-h=look] { right: 238px; font-size: 24px; } #thumbs [data-h=honk] { right: 330px; bottom: 13px; font-size: 24px; } #thumbs [hidden] { display: none; }
+#thumbs [data-h=swap], #thumbs [data-h=look] { position: absolute; width: 58px; height: 58px; bottom: 100px; } #thumbs [data-h=swap] { right: 146px; } #thumbs [data-h=swap] svg { width: 40px; height: 40px; } #thumbs [data-h=look] { right: 238px; font-size: 24px; } #thumbs [hidden] { display: none; }
 @media (max-height: 640px) { #hud .next { width: 46px; height: 46px; top: 32px; margin-left: 40px; } #hud .next i { width: 34px; height: 34px; } }
 @media (max-width: 520px) { #garage .pips i { width: 10px; } }
 @media (prefers-reduced-motion: reduce) { #hud .warn { animation: none; } }
@@ -295,3 +295,6 @@ body.pad :is(button, select, input):focus { outline: 5px solid var(--sky); outli
 #pads ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } #pads li { display: grid; grid-template-columns: 1fr 128px 128px; align-items: center; gap: 8px; }
 #pads li button { box-shadow: none; background: #fff; padding: 6px 4px; font-size: 13px; min-height: 36px; } #pads li .none { opacity: .55; } #pads li .ask { background: var(--sun); } #pads .row { display: flex; justify-content: space-between; align-items: center; gap: 14px; } #pads label { display: flex; justify-content: space-between; align-items: center; gap: 14px; } #pads input { padding: 0; border: 0; accent-color: var(--sky); }
 @media (max-width: 480px) { #pads li { grid-template-columns: 1fr 88px 88px; } }
+/* CPUs: how many, and taking one's place */
+.seg output { min-width: 34px; display: grid; place-items: center; font-weight: 900; font-variant-numeric: tabular-nums; }
+#take { position: absolute; left: 50%; bottom: calc(84px + var(--safe-bottom, env(safe-area-inset-bottom))); transform: translateX(-50%); background: var(--sun); font-size: 19px; font-weight: 900; padding: 11px 20px; white-space: nowrap; } #take[hidden] { display: none; } #take kbd { font: inherit; font-size: 14px; margin-left: 8px; padding: 2px 8px; border: 2px solid var(--ink); border-radius: 8px; background: var(--paper); }
