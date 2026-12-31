@@ -122,7 +122,7 @@ export function createKartView( models, scene, character ) {
 		update( T, k, dt, cheer = false ) {
 
 			T.frame( k.d, k.u, at ); const c = Math.cos( k.a ), s = Math.sin( k.a );
-			Z.set( ...[ 0, 1, 2 ].map( ( i ) => at.f[ i ] * c + at.r[ i ] * s ) ); Y.fromArray( at.n ); if ( first ) up.copy( Y ); up.lerp( Y, 1 - Math.exp( - ( k.g ? 14 : 3 ) * dt ) ).normalize(); Z.addScaledVector( up, - Z.dot( up ) ).normalize(); X.crossVectors( up, Z );
+			Z.set( ...[ 0, 1, 2 ].map( ( i ) => at.f[ i ] * c + at.r[ i ] * s ) ); Y.fromArray( at.n ); /* (on a roof's side, it lies as that does) */ const e = k.g && T.eave( k.d ), lies = e && Math.abs( k.u ) > at.w + 0.7 && k.h < 0 ? Math.sign( k.u ) * e : 0; if ( lies ) for ( const [ i, c ] of [ 'x', 'y', 'z' ].entries() ) Y[ c ] += at.r[ i ] * lies; Y.normalize(); if ( first ) up.copy( Y ); up.lerp( Y, 1 - Math.exp( - ( k.g ? 14 : 3 ) * dt ) ).normalize(); Z.addScaledVector( up, - Z.dot( up ) ).normalize(); X.crossVectors( up, Z );
 			root.quaternion.setFromRotationMatrix( M.makeBasis( X, up, Z ) ); root.position.set( ...T.place( k.d, k.u, k.h ) ); first = false;
 			// (leaning, sliding out, nose up in the air, down on its springs as it lands)
 			st = damp( st, k.st ?? 0, 12, dt ); roll = damp( roll, ( k.st ?? 0 ) * Math.min( 1, Math.abs( k.vd ) / 18 ) * 0.09 + ( k.s ?? 0 ) * 0.07, 8, dt ); yaw = damp( yaw, k.s ? k.s * ( 0.36 + 0.2 * ( k.st ?? 0 ) * k.s ) : 0, 9, dt ); // (drifting: its tail further out the tighter it's steered)

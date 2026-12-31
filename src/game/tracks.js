@@ -629,10 +629,10 @@ export const TRACKS = [
 			{ go: 44, w: 10, tip: 360, room: { look: 'boards', high: 15 }, pads: [ { s: 26, len: 7 } ] },
 			{ go: 60, w: 9, y: 31, room: { look: 'roof' }, open: true, ramps: [ { s: 6, len: 10, rise: 2.4, gap: 14 } ], coins: [ { s: 18, n: 7, u: 0, arc: 2.4 } ] },
 			{ go: 95, turn: - 75, w: 11, y: 36, room: { look: 'roof' }, open: true, pads: [ { s: 8, len: 7 } ], coins: [ { s: 16, n: 14, u: - 3 } ] },
-			{ go: 130, w: 10, y: 43, room: { look: 'roof' }, open: true, rocks: [ [ 30, - 5 ], [ 62, 5 ], [ 94, - 4 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.6, look: 'chimney' } ) ), hazards: [ { kind: 'bat', s: 46, u: 0, by: 8, every: 5, r: 1.3 }, { kind: 'bat', s: 78, u: 0, by: 8, every: 4.6, phase: 0.4, r: 1.3 } ], boxes: [ { s: 50 } ], coins: [ { s: 28, n: 5, u: 4 }, { s: 60, n: 5, u: - 4 } ], pads: [ { s: 110, len: 7 } ] },
+			{ go: 130, w: 10, y: 43, room: { look: 'roof' }, open: true, rocks: [ [ 30, - 5 ], [ 62, 5 ], [ 94, - 4 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.6, look: 'chimney' } ) ), hazards: [ { kind: 'bat', s: 46, u: 0, by: 8, every: 5, r: 1.3 }, { kind: 'bat', s: 78, u: 0, by: 8, every: 4.6, phase: 0.4, r: 1.3 } ], boxes: [ { s: 50 } ], coins: [ { s: 28, n: 5, u: 4 }, { s: 60, n: 5, u: - 4 }, { s: 34, n: 13, u: 14.5, gap: 4 } ], pads: [ { s: 110, len: 7 } ] },
 			// (through the clock)
 			{ go: 90, w: 10, y: 43, room: { look: 'roof' }, open: true, ramps: [ { s: 14, len: 11, rise: 3, gap: 20 } ], hazards: [ { kind: 'wheel', look: 'clock', s: 35, u: 0, hub: 10.5, r: 11, spokes: 3, every: 11 } ], coins: [ { s: 26, n: 6, u: 0, arc: 2.6 } ] },
-			{ go: 95, turn: 45, w: 11, y: 47, room: { look: 'roof' }, open: true, coins: [ { s: 16, n: 14, u: 3 } ] },
+			{ go: 95, turn: 45, w: 11, y: 47, room: { look: 'roof' }, open: true, coins: [ { s: 16, n: 14, u: 3 }, { s: 22, n: 13, u: - 15.5, gap: 4 } ] },
 			{ go: 60, w: 10, y: 48, room: { look: 'roof' }, open: true, hazards: swings( 'bell', [ 34, 3.8 ] ), pads: [ { s: 10, len: 7 } ] },
 			// (down round the bell tower)
 			{ go: 420, turn: - 360, w: 10, y: 8, room: { look: 'tower' }, coins: [ { s: 30, n: 22, u: - 5, gap: 4 }, { s: 200, n: 22, u: - 5, gap: 4 }, { s: 320, n: 14, u: 4, gap: 4 } ], pads: [ { s: 120, len: 7, u: - 5, w: 2.4 }, { s: 190, len: 7, u: 5, w: 2.4 }, { s: 300, len: 7, u: - 5, w: 2.4 } ], boxes: [ { s: 160 } ], hazards: [ { kind: 'bat', s: 250, u: 0, by: 8, every: 5, r: 1.3 } ] },

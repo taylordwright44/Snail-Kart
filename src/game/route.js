@@ -4,7 +4,7 @@
 //
 //   const R = createRoute( [ trackA, trackB, trackA ] )     R.leg( d ) → { T, from, i }: its lap's track, and what d was at its line
 //   R.portal( i )   does lap i (0 …) end in one?
-const ASKED = [ 'at', 'frame', 'round', 'across', 'lid', 'place', 'wall', 'short', 'floor', 'pit', 'surf', 'block', 'rock', 'spring', 'danger', 'swell', 'near', 'lanes', 'pad', 'ice', 'mode', 'air', 'into', 'top', 'hooped', 'hoop', 'wind', 'gale', 'foam', 'wheel', 'slot', 'flip', 'spin', 'wrap' ];
+const ASKED = [ 'at', 'frame', 'round', 'across', 'lid', 'place', 'wall', 'eave', 'short', 'floor', 'pit', 'surf', 'block', 'rock', 'spring', 'danger', 'swell', 'near', 'lanes', 'pad', 'ice', 'mode', 'air', 'into', 'top', 'hooped', 'hoop', 'wind', 'gale', 'foam', 'wheel', 'slot', 'flip', 'spin', 'wrap' ];
 export function createRoute( laps ) {
 
 	const from = [ 0 ]; for ( const T of laps ) from.push( from.at( - 1 ) + T.L );

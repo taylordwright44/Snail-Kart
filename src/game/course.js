@@ -85,7 +85,7 @@ export function createCourse( T, def ) {
 	// (bridges, and ramps: the same thing, a floor over the floor)
 	const tops = [
 		...( def.decks ?? [] ).map( ( d ) => { const o = {}; const at = ( s ) => { const k = max( 0, min( 1, ( s - d.s ) / d.len ) ); let i = 0; while ( i < d.at.length - 2 && k > d.at[ i + 1 ][ 0 ] ) i ++; const a = d.at[ i ], b = d.at[ i + 1 ], e = ease( ( k - a[ 0 ] ) / ( b[ 0 ] - a[ 0 ] ) ); o.u = a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * e; o.h = a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * e; o.w = a[ 3 ] + ( b[ 3 ] - a[ 3 ] ) * e; return o; }; return { ...d, s: wrap( d.s ), at, pts: d.at, kind: DECK }; } ),
-		...ramps.map( ( r ) => { const o = { u: r.u ?? 0, w: r.w ?? 99, h: 0 }; return { ...r, ramp: true, solid: true, kind: ROAD, at: ( s ) => { o.h = r.rise * ( s - r.s ) / r.len; return o; } }; } )
+		...ramps.map( ( r ) => { const o = { u: r.u ?? 0, w: r.w ?? 99, h: 0 }; return { ...r, ramp: true, solid: true, kind: ROAD, at: ( s ) => { o.h = r.rise * ( s - r.s ) / r.len; if ( r.w === undefined ) o.w = T.eave( s ) ? T.at( s ).w + 0.7 : 99; /* (none on a roof's slopes) */ return o; } }; } )
 	];
 	// (trains to ride: their roofs, wherever they've got to. While the track's being made there are none, so that where its coins hang doesn't hang on when that was)
 	let made = false; for ( const r of def.rides ?? [] ) { const o = { u: r.u, h: r.h, w: r.w }, each = r.long + r.gap; tops.push( { ...r, s: wrap( r.s ), kind: DECK, solid: true, train: true, pts: [ [ 0, r.u, r.h, r.w ] ], at: r.rise ? function ( s ) { o.h = r.h + r.rise * min( 1, mod( s - this.s - clock.t * r.speed, each ) / r.long ); return o; } : () => o, here( s ) { return made && mod( s - this.s - clock.t * r.speed, each ) < r.long; } } ); }
@@ -131,8 +131,8 @@ export function createCourse( T, def ) {
 		/** the floor there, for whoever is at h: the highest that's not over them */
 		surf( s, u = 0, h = Infinity, o = out ) {
 
-			s = wrap( s ); const c = near( s ), sea = inside( seas, s ), air = inside( airs, s ); o.kind = sea ? SEA : inside( fields, s ) ? FIELD : ROAD; o.h = 0; o.top = null;
-			if ( air && ! air.w || ( opens.length && abs( u ) > wide( s ) + 0.7 && inside( opens, s ) ) ) o.h = null;
+			s = wrap( s ); const c = near( s ), sea = inside( seas, s ), air = inside( airs, s ); o.kind = sea ? SEA : inside( fields, s ) ? FIELD : ROAD; o.h = 0; o.top = null; o.slope = 0;
+			if ( air && ! air.w || ( opens.length && abs( u ) > wide( s ) + 0.7 && inside( opens, s ) ) ) { const e = air ? 0 : T.eave( s ); if ( ! e || c.holes.some( ( q ) => q.w > 50 && s >= q.s && s < q.s + q.len ) ) o.h = null; else { o.slope = u > 0 ? e : - e; o.h = - e * ( abs( u ) - wide( s ) - 0.7 ); } }
 			else for ( const q of c.holes ) if ( s >= q.s && s < q.s + q.len && abs( du( s, u, q.u ) ) < q.w && gone( q ) ) { o.h = null; break; }
 			const way = shorts.length ? short( s ) : null; if ( way && u * way.side > way.edge( s ) && ! ( way.open( s ) && s > way.from && s < way.to && u * way.side < abs( way.u( s ) ) ) ) { o.h = null; for ( const m of c.caps ) { const d = hypot( m.s - s, m.u - u ) / m.r; if ( m.short && d < 1 ) o.h = max( o.h ?? - 9, - HIGH * m.r / CAP * d * d ); } }
 			if ( bouncy.length && inside( bouncy, s ) ) { o.h = null; for ( const m of c.caps ) { const d = hypot( m.s - s, m.u - u ) / m.r; if ( d < 1 ) o.h = max( o.h ?? - 9, - HIGH * d * d ); } return o; }

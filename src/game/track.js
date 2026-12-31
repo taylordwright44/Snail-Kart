@@ -28,7 +28,7 @@
 import { createCourse } from './course.js';
 import { scaled } from './lay.js';
 const { hypot, max, min, abs, floor, sqrt } = Math;
-export const VERGE = 3.2, EDGE = 0.8, CEIL = 24, SKY = 11, BRINK = 9, HOOP = 2.5, CURL = 80; // m (SKY: how high over its way they can fly; HOOP: a hoop's middle to its rim): grass between the road and the wall (EDGE: where it holds you); nobody gets higher than this
+export const VERGE = 3.2, EDGE = 0.8, CEIL = 24, SKY = 11, BRINK = 9, HOOP = 2.5, CURL = 80, EAVE = 0.7, STEEP = 0.7; // m (SKY: how high over its way they can fly; HOOP: a hoop's middle to its rim): grass between the road and the wall (EDGE: where it holds you); nobody gets higher than this
 const cross = ( a, b ) => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ], dot = ( a, b ) => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ];
 const unit = ( a ) => { const l = hypot( ...a ) || 1; return [ a[ 0 ] / l, a[ 1 ] / l, a[ 2 ] / l ]; };
 
@@ -67,6 +67,8 @@ export function createTrack( def ) {
 	const near = ( i ) => S[ ( i % N + N ) % N ];
 	// (where it's water it lies flat, just on it)
 	const wraps = ( s ) => ( s % L + L ) % L, seas = def.sea ?? [], rivers = seas.filter( ( q ) => q.river ), still = seas.filter( ( q ) => ! q.river ), airs = def.air ?? [], fields = def.field ?? [], opens = def.open ?? [], hoops = def.hoops ?? [], tubes = def.tube ?? [], coasters = def.coaster ?? [], bouncy = def.bouncy ?? [], curled = ( s ) => { for ( const q of tubes ) if ( s > q.s && s < q.s + q.len ) { const k = min( 1, ( s - q.s ) / CURL, ( q.s + q.len - s ) / CURL ); return { k: k * k * ( 3 - 2 * k ), r: q.r, still: q.still }; } return null; }, within = ( list, s, soft ) => { let k = 0; for ( const q of list ) k = max( k, min( 1, ( s - q.s ) / soft, ( q.s + q.len - s ) / soft ) ); return k; };
+	// (a roof: its slopes, either side of the way over it, can be driven on. Runs of it, and how steep: flat where it begins and ends)
+	const roofs = []; for ( const q of def.room ?? [] ) if ( q.look === 'roof' ) { const o = roofs.at( - 1 ); if ( o && abs( o.s + o.len - q.s ) < 0.01 ) o.len += q.len; else roofs.push( { s: q.s, len: q.len } ); } const eased = ( s ) => { const k = within( roofs, s, 18 ); return k * k * ( 3 - 2 * k ); };
 	S.forEach( ( q, i ) => { q.wet = within( seas, i * STEP, 14 ); q.flat = max( within( seas.map( ( w ) => ( { s: w.s - 45, len: w.len + 90 } ) ), i * STEP, 35 ), within( fields, i * STEP, 20 ) ); /* (and leans no more, some way before) */ q.aloft = within( airs.filter( ( a ) => ! a.w ), i * STEP, 1 ) > 0; q.brink = within( opens, i * STEP, 1 ) > 0; q.coast = within( coasters, i * STEP, 16 ); q.meadow = within( fields, i * STEP, 1 ) > 0; q.flow = within( rivers, i * STEP, 14 ); /* (a river lies as its road does, and carries them down) */ const w = within( still, i * STEP, 14 ); q.p[ 1 ] += ( ( def.water ?? 0 ) - q.p[ 1 ] ) * w * w * ( 3 - 2 * w ); } );
 	// ---- the way it goes, and leaning into its bends
 	for ( let i = 0; i < N; i ++ ) S[ i ].f = unit( [ 0, 1, 2 ].map( ( c ) => near( i + 1 ).p[ c ] - near( i - 1 ).p[ c ] ) );
@@ -77,7 +79,7 @@ export function createTrack( def ) {
 		let k = 0, m = 0; for ( let j = - 14; j <= 14; j ++ ) { const g = 15 - abs( j ); k += bend[ ( ( i + j ) % N + N ) % N ] * g; m += g; }
 		const most = q.coast ? 0.3 + 0.5 * q.coast : min( 0.3, 2.4 / q.p[ 3 ] ), lean = max( - most, min( most, k / m * ( 6 + 30 * q.coast ) ) ) * ( 1 - q.tip ) * ( 1 - q.flat ), r = unit( cross( q.f, q.up ) ), up = cross( r, q.f ), c = Math.cos( lean ), s = Math.sin( lean );
 		// (into the bend: turning right, the right side goes down)
-		q.r = [ 0, 1, 2 ].map( ( j ) => r[ j ] * c - up[ j ] * s ); q.n = [ 0, 1, 2 ].map( ( j ) => up[ j ] * c + r[ j ] * s ); q.w = q.p[ 3 ]; q.wall = q.w + VERGE + ( EDGE - VERGE ) * q.ride; if ( q.brink ) q.wall = q.w + BRINK;
+		q.r = [ 0, 1, 2 ].map( ( j ) => r[ j ] * c - up[ j ] * s ); q.n = [ 0, 1, 2 ].map( ( j ) => up[ j ] * c + r[ j ] * s ); q.w = q.p[ 3 ]; q.wall = q.w + VERGE + ( EDGE - VERGE ) * q.ride; if ( q.brink ) { q.wall = q.w + BRINK; if ( within( roofs, i * STEP, 0.01 ) > 0 ) q.wall = q.w + VERGE + ( BRINK - VERGE ) * eased( i * STEP ); }
 		// (how hard it's pulled to the road, of the usual: by its weight, or held)
 		q.pull = q.ride > 0 ? 1 : q.n[ 1 ];
 		const c1 = curled( i * STEP ); q.bend = 0; if ( c1 ) { q.bend = c1.k / c1.r; q.wall = Math.PI * c1.r; q.still = c1.still; q.ride = max( q.ride, min( 1, c1.k * 4 ) ); q.pull = q.pull + ( 1 - q.pull ) * q.ride; if ( c1.k > 0.02 ) q.off = true; } if ( within( bouncy, i * STEP, 1 ) > 0 ) q.off = true;
@@ -112,6 +114,8 @@ export function createTrack( def ) {
 		gap: ( a, b ) => ( ( a - b ) % L + L * 1.5 ) % L - L / 2,
 		/** (u: for whoever is there: past the wall, or where it's open, out over a shortcut, to its rail) */
 		wall( s, u ) { const b = T.at( s ).wall, q = u === undefined ? null : T.short( s ); if ( ! q || u * q.side <= 0 ) return b; s = wrap( s ); return q.open( s ) || abs( u ) > q.edge( s ) + 1.2 ? max( b, abs( q.u( s ) ) + ( q.over( s ) ? q.land : q.wide( s ) ) ) : b; },
+		/** a roof's slopes: how steep, m down for each across, from EAVE past the road's edge; 0: none there */
+		eave: ( s ) => ( roofs.length ? STEEP * eased( wrap( s ) ) : 0 ),
 		/** is there a pad there, or within r? */
 		pad( s, u, r = 0 ) { s = wrap( s ); return pads.some( ( p ) => s >= p.s - r && s < p.s + p.len + r && ( p.u === undefined || abs( T.across( s, u - p.u ) ) < ( p.w ?? 1.6 ) + r ) ); },
 		/** how slippery, 0 … 1 */

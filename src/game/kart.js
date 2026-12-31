@@ -56,6 +56,7 @@ export function strike( k, by = 'item' ) {
 }
 
 const at = {}, sf = {}, bl = {}, wind = {};
+const SLATES = 3; // m/s down a slope as steep as it's wide
 export function stepKart( T, k, i, dt = DT ) {
 
 	k.hit = k.landed = k.gave = k.sprung = k.did = 0; k.burst = k.holed = k.wheeled = k.fired = k.linked = k.turned = k.hooped = k.leapt = k.botched = k.popped = k.won = k.paid = k.flung = k.dinged = k.ramped = false; k.shoved = 0; k.hurt = null; k.swing = max( 0, k.swing - dt ); if ( k.last && ( k.last.t += dt ) > LINK ) k.last = null;
@@ -75,7 +76,7 @@ export function stepKart( T, k, i, dt = DT ) {
 	const air = T.air( k.d ); if ( ! air ) k.wings = false; else if ( ! k.wings && ( ! air.w || ( T.into( k.d, air ) < 10 && abs( k.u - ( air.u ?? 0 ) ) < air.w ) ) ) k.wings = true;
 	const mode = k.wings ? 2 : sf.kind === SEA && k.h < ( sf.h ?? 0 ) + 6 ? 1 : 0, sea = mode === 1, fly = mode === 2; if ( mode !== k.mode ) { k.mode = mode; k.turned = true; k.dip = 0; } if ( fly ) { k.ground = false; k.air = 0; k.spin = 0; k.trick = k.tricks = 0; k.big = false; }
 	const on = ( k.ground || fly ) && ! k.dizzy; // (something to push against)
-	const verge = ! mode && k.ground && sf.kind === ROAD && ! sf.top && abs( k.u ) > at.w + 0.3 && ! k.star && ! ( T.short( k.d )?.side === sign( k.u ) ); /* (off the road for a shortcut: as good as road) */ k.rough = verge;
+	const verge = ! mode && k.ground && sf.kind === ROAD && ! sf.top && ! sf.slope && abs( k.u ) > at.w + 0.3 && ! k.star && ! ( T.short( k.d )?.side === sign( k.u ) ); /* (off the road for a shortcut: as good as road) */ k.rough = verge;
 	const ask = k.dizzy ? 0 : max( - 1, min( 1, i.steer ) ); if ( k.slide ) k.steer += max( - SLIDES.LEAN * dt, min( SLIDES.LEAN * dt, ask - k.steer ) ); else k.steer += ( ask - k.steer ) * min( 1, dt * 12 );
 	const st = k.steer;
 
@@ -140,7 +141,7 @@ export function stepKart( T, k, i, dt = DT ) {
 	k.a = atan2( sin( k.a ), cos( k.a ) );
 
 	// ---- the wind: a stream in the air takes them along with it, round and round if it goes so (steered hard enough, they're out of it); a gale, across
-	k.blown = false; if ( fly ) { const q = T.wind( k.d, wind ); if ( q && hypot( k.u - q.u, k.h - q.h ) < q.r ) { k.blown = true; give( k, 0.3 ); k.u += q.du * ds + ( q.u - k.u ) * 2.4 * dt; k.h += q.dh * ds + ( q.h - k.h ) * 2.4 * dt; } } else if ( ! k.star ) k.u += T.gale( k.d ) * dt;
+	k.blown = false; if ( fly ) { const q = T.wind( k.d, wind ); if ( q && hypot( k.u - q.u, k.h - q.h ) < q.r ) { k.blown = true; give( k, 0.3 ); k.u += q.du * ds + ( q.u - k.u ) * 2.4 * dt; k.h += q.dh * ds + ( q.h - k.h ) * 2.4 * dt; } } else if ( ! k.star ) k.u += T.gale( k.d ) * dt; if ( k.ground && sf.slope ) k.u += sf.slope * SLATES * dt; // (down a roof's side, slowly, unless they steer up it)
 
 	// ---- the walls: along them, slower
 	// (in a cave there are none: over the top, and down the other side)

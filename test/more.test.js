@@ -149,7 +149,8 @@ test( 'coins lead nobody astray: along every row, and straight on from its end, 
 					if ( ( W.def.bouncy ?? [] ).some( ( b ) => W.wrap( k.d ) > b.s - 8 && W.wrap( k.d ) < b.s + b.len + 8 ) ) break; // (caps: up and down anyway)
 					const e = k.d + 13; let want = 0; if ( e < end + 1 ) want = Math.atan2( W.across( k.d, at( e ) - k.u ), 13 ); else { on ??= Math.atan2( at( end ) - at( end - 13 ), 13 ); want = on * Math.max( 0, 1 - ( k.d - end ) / 60 ); }
 					stepKart( W, k, { steer: Math.max( - 1, Math.min( 1, ( want - k.a ) * 3 + ( W.at( W.wrap( k.d ) ).kr ?? 0 ) * k.v ) ), gas: 1 } );
-					assert.ok( ! k.out && k.h > - 0.35, `${ W.name }: the coins at ${ q.s.toFixed( 0 ) } lead into a hole ${ ( k.d - q.s ).toFixed( 0 ) } m on, at ${ v } m/s` );
+					const g0 = W.surf( k.d, k.u, Infinity, {} ), low = g0.slope ? g0.h : 0; /* (a roof's side: ground, though it's lower) */
+					assert.ok( ! k.out && k.h > low - 0.35, `${ W.name }: the coins at ${ q.s.toFixed( 0 ) } lead into a hole ${ ( k.d - q.s ).toFixed( 0 ) } m on, at ${ v } m/s` );
 					assert.ok( ! W.rock( W.wrap( k.d ), k.u, k.h ), `${ W.name }: the coins at ${ q.s.toFixed( 0 ) } lead into a rock ${ ( k.d - q.s ).toFixed( 0 ) } m on, at ${ v } m/s` );
 
 				}

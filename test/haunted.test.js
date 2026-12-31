@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { TRACKS, getTrack } from '../src/game/tracks.js';
 import { newKart, stepKart, DT } from '../src/game/kart.js';
 import { clock, crumble } from '../src/game/course.js';
-import { createRooms, ROLL, HALF } from '../src/render/rooms.js';
+import * as THREE from 'three/webgpu';
+import { landOf } from '../src/render/world.js';
+import { createRooms, growRooms, ROLL, HALF } from '../src/render/rooms.js';
 
 const I = TRACKS.findIndex( ( t ) => t.theme === 'haunted' ), T = getTrack( I ), rooms = createRooms( T ), still = { steer: 0, gas: 1, brake: false, drift: false, lift: 0 };
 
@@ -42,3 +44,30 @@ test( 'what haunts it: an axe can be driven under till it falls, a hand is only 
 
 } );
 test( 'the floorboards: some way over them, whenever anyone comes', () => { const l = T.holes.filter( ( q ) => q.every ), rows = [ ...new Set( l.map( ( q ) => q.s ) ) ]; assert.equal( rows.length, 4 ); for ( const s of rows ) for ( let i = 0; i < 60; i ++ ) { clock.t = i * 0.1; assert.ok( l.filter( ( q ) => q.s === s ).some( ( q ) => ! crumble( q ).fallen ), `${ s } at ${ i }` ); } } );
+test( 'the road goes through no wall, on any way round', () => {
+
+	const root = new THREE.Group(); for ( const _ of growRooms( root, T, rooms, landOf( T ) ) ) void _; for ( const o of root.children ) o.geometry.computeBoundingSphere();
+	const ray = new THREE.Raycaster(), a = new THREE.Vector3(), b = new THREE.Vector3(), D = T.tops.find( ( o ) => o.look === 'nave' ), STEP = 3, bad = new Set(), clear = ( s, p, q ) => { a.set( ...p ); b.set( ...q ); const l = ray.far = a.distanceTo( b ); ray.set( a, b.sub( a ).normalize() ); if ( ray.intersectObjects( root.children.filter( ( o ) => o.geometry.boundingSphere.center.distanceTo( a ) < o.geometry.boundingSphere.radius + l ), false ).length ) bad.add( Math.round( s ) ); };
+	for ( let s = 0; s < T.L - STEP; s += STEP ) {
+
+		const e = s + STEP; for ( const [ f, h ] of [ [ - 0.8, 1.2 ], [ 0, 1.2 ], [ 0.8, 1.2 ], [ - 0.6, 4 ], [ 0, 7 ], [ 0.6, 4 ] ] ) clear( s, T.place( s, f * T.at( s ).w, h ), T.place( e, f * T.at( e ).w, h ) );
+		for ( const q of T.shorts ) if ( s >= q.from && e <= q.to ) clear( s, T.place( s, q.u( s ), 1.2 ), T.place( e, q.u( e ), 1.2 ) );
+		if ( s >= D.s && e < D.s + D.len ) clear( s, T.place( s, D.at( s ).u, D.at( s ).h + 1.2 ), T.place( e, D.at( e ).u, D.at( e ).h + 1.2 ) );
+
+	}
+	assert.deepEqual( [ ...bad ], [] );
+
+} );
+test( 'the roofs: down either side and along it, held by the gutter, and up again; over a gap they fall', () => {
+
+	const q = T.def.room.filter( ( o ) => o.look === 'roof' ), from = q[ 0 ].s + 165; assert.ok( T.eave( from ) > 0.6 ); assert.ok( T.eave( q[ 0 ].s ) < 1e-9 );
+	for ( const d of [ - 1, 1 ] ) {
+
+		const k = newKart( from, d * 4 ); Object.assign( k, { a: d * 0.5, v: 22, ground: true } );
+		let low = 0, back = false; for ( let i = 0; i < 4 / DT && k.d < from + 95; i ++ ) { const down = k.d < from + 45; stepKart( T, k, { ...still, gas: 0.5, steer: Math.max( - 1, Math.min( 1, ( ( down ? 0.25 : - 0.45 ) * d - k.a ) * 5 ) ) } ); assert.ok( ! k.out, 'fell at ' + ( k.d - from ) ); low = Math.min( low, k.h ); if ( ! down && Math.abs( k.u ) < T.at( k.d ).w ) back = true; }
+		assert.ok( low < - 3 && low > - 7, 'as low as ' + low ); assert.ok( back, 'up again' );
+
+	}
+	const gap = T.holes.find( ( h ) => h.w > 50 && h.s > q[ 0 ].s ); assert.equal( T.floor( gap.s + 5, T.at( gap.s ).w + 4 ), null );
+
+} );
