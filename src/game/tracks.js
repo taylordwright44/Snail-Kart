@@ -50,6 +50,14 @@ const greatTube = ( len, r ) => {
 	};
 
 };
+/** ghosts, each to and fro across at [ s, u, by, every, phase? ]; suits of armour, each at [ s, its side ], their axes falling one after another; hands out of the ground at [ s, u ] */
+const ghosts = ( ...l ) => l.map( ( [ s, u, by, every, phase = 0 ] ) => ( { kind: 'ghost', s, u, by, every, phase, r: 1.4 } ) ), axes = ( wall, ...l ) => l.map( ( [ s, side ], i ) => ( { kind: 'axe', s, side, u: side * ( wall - 5.4 ), every: 3.8, phase: i * 0.29, r: 2.3 } ) ), hands = ( ...l ) => l.map( ( [ s, u ], i ) => ( { kind: 'hand', s, u, r: 2.4, every: 3.4, phase: i * 0.37 } ) );
+/** a chandelier (or a bell) swinging over the road */
+const swings = ( look, ...l ) => l.map( ( [ s, every, phase = 0 ] ) => ( { kind: 'swing', look, s, u: 0, r: 2, every, phase } ) );
+/** a ballroom, R m from its middle to its walls: the floor turns, ghosts waltz round it two by two, a piano in the middle */
+const ballroom = ( R, y, more ) => { const n = 8, go = 2 * R, l = Array.from( { length: n }, ( _, i ) => { const x = ( i + 1 ) / n * 2 - 1; return { go: go / n, y, field: true, room: { look: 'ball', high: 24 }, w: Math.max( 11, R * Math.sqrt( 1 - x * x ) - 3 ) }; } ); Object.assign( l[ 0 ], { spins: [ { s: R, r: R - 1, rate: 0.1 } ], rocks: [ { s: R, u: 0, r: 3.4, look: 'piano' } ], ...more } ); return l; };
+/** a way through a wall of books and round behind it, over the inside of a bend to the right */
+const BEHIND = [ 6.5, 8.4, 14.8, 21.1, 24.1, 25.8, 26.5, 26.2, 24.8, 22.2, 15.3, 8.3, 6.5 ];
 export const TRACKS = [
 	{ // (out of the garden, over the meadow as you please, along a log, over the pond, and home by the roots)
 		name: 'Snail Trail', theme: 'garden', tint: 0x6fe04a, seed: 21, about: 'Meadow, logs and mole holes',
@@ -579,6 +587,82 @@ export const TRACKS = [
 			{ go: 100, turn: - 60, w: 11, pads: [ { s: 8, len: 7 }, { s: 76, len: 7 } ] },
 			{ go: 90, w: 11, pads: [ { s: 8, len: 7 } ] }
 		], { w: 11, y: 2 } )
+	},
+	{ // (a graveyard by moonlight; in at the manor's front door, up its stairs, round the inside of a hall till they're on its ceiling; the library, and what's behind
+		//  its books; floorboards that give way; a ball the dead are at; out over the roofs, through the clock, down round the bell tower; then the chapel, or the crypt under it,
+		//  and either way a river of blood through the halls of whoever sleeps there; and home through the catacombs and a wood that watches)
+		name: 'Midnight Manor', theme: 'haunted', seed: 13, tint: 0xb48cff, high: 15, about: 'Drive on the ceiling, dodge the ghosts, find the secret passages, sail a river of blood',
+		...lay( [
+			{ go: 150, w: 10, y: 6, boxes: [ { s: 58 } ], pads: [ { s: 26, len: 7 }, { s: 112, len: 7 } ], coins: [ { s: 70, n: 8, u: 5 } ] },
+			{ go: 95, turn: - 60, w: 9.5, coins: [ { s: 16, n: 16, u: - 5 } ] },
+			// (among the graves: some of them open)
+			{ go: 230, w: 9.5, holes: [ [ 44, - 5 ], [ 92, 5 ], [ 142, - 4 ], [ 196, 4 ] ].map( ( [ s, u ] ) => ( { s, u, len: 7, w: 2.2 } ) ), hazards: ghosts( [ 68, 0, 7, 6 ], [ 118, 0, 7, 5.4, 0.4 ], [ 172, 0, 7, 5.8, 0.7 ] ), coins: [ { s: 40, n: 6, u: 3 }, { s: 90, n: 6, u: - 3 }, { s: 140, n: 6, u: 4 } ], pads: [ { s: 14, len: 7 }, { s: 156, len: 7, u: 5, w: 2.2 } ], boxes: [ { s: 116 } ] },
+			{ go: 95, turn: 75, w: 9.5, coins: [ { s: 16, n: 16, u: 5 } ] },
+			// (over the burial mounds)
+			{ go: 290, w: 25, quick: 50, field: true, mounds: [ { s: 46, u: 0, r: 17, h: 4.4 }, { s: 104, u: - 13, r: 16, h: 4.2 }, { s: 116, u: 14, r: 16, h: 4.6 }, { s: 176, u: 1, r: 18, h: 5 }, { s: 236, u: - 13, r: 16, h: 4.2 }, { s: 246, u: 13, r: 15, h: 4 } ],
+				rocks: [ [ 74, 5 ], [ 78, - 16 ], [ 84, 19 ], [ 142, - 4 ], [ 148, 18 ], [ 144, - 21 ], [ 208, 7 ], [ 212, - 6 ], [ 214, 21 ], [ 268, 1 ] ].map( ( [ s, u ], i ) => ( { s, u, r: 1.4, look: i % 3 ? 'tomb' : 'angel' } ) ),
+				hazards: [ ...ghosts( [ 66, 0, 16, 7.4 ], [ 150, 0, 17, 8, 0.3 ], [ 222, 0, 16, 7, 0.6 ] ), ...hands( [ 132, 7 ], [ 200, - 16 ], [ 204, 15 ], [ 136, - 13 ], [ 72, - 6 ] ) ],
+				coins: [ { s: 34, n: 9, u: 0, arc: 2.6 }, { s: 92, n: 9, u: - 13, arc: 2.6 }, { s: 104, n: 9, u: 14, arc: 2.8 }, { s: 162, n: 10, u: 1, arc: 3 }, { s: 224, n: 8, u: - 13, arc: 2.4 } ], boxes: [ { s: 154, us: [ - 13, - 6, 6, 13 ] } ], pads: [ { s: 22, len: 7, u: 0, w: 3 }, { s: 86, len: 7, u: 8, w: 2.4 }, { s: 214, len: 7, u: 0, w: 2.4 } ] },
+			{ go: 50, w: 9, pads: [ { s: 6, len: 7 } ] },
+			{ go: 95, turn: 75, w: 9, y: 8, coins: [ { s: 16, n: 16, u: 5 } ] },
+			// (up the drive, pumpkins coming down it, to the front door)
+			{ go: 250, w: 10, y: 11, hazards: [ [ - 6.5, 0 ], [ 6.5, 0.3 ], [ - 6.5, 0.55 ], [ 6.5, 0.8 ] ].map( ( [ u, phase ] ) => ( { kind: 'roll', s: 16, len: 220, u, by: 3, every: 18, phase, r: 1.8 } ) ), ramps: [ { s: 96, len: 10, rise: 2.4, u: - 5, w: 3 } ], hoops: [ fire( 119, - 5, 3.4, 4 ) ], coins: [ { s: 26, n: 8, u: 3 }, { s: 160, n: 10, u: 0 } ], boxes: [ { s: 64 } ], pads: [ { s: 40, len: 7 }, { s: 140, len: 7, u: 4, w: 2.4 }, { s: 222, len: 7 } ] },
+			// (the great hall, and its stairs)
+			{ go: 200, w: 12, y: 11, room: { look: 'hall', high: 34 }, hazards: swings( 'chandelier', [ 48, 4.4 ], [ 98, 4, 0.35 ], [ 148, 4.4, 0.7 ] ), coins: [ { s: 26, n: 7, u: 7 }, { s: 74, n: 7, u: - 7 }, { s: 124, n: 7, u: 7 } ], boxes: [ { s: 110, us: [ - 8, - 3, 3, 8 ] } ], pads: [ { s: 30, len: 7, u: - 7, w: 2.4 }, { s: 112, len: 7, u: 0, w: 2.6 }, { s: 172, len: 7 } ] },
+			{ go: 140, w: 12, y: 29, room: { look: 'stair', high: 34, level: true }, coins: [ { s: 20, n: 9, u: - 7 }, { s: 70, n: 9, u: 7 } ], pads: [ { s: 60, len: 7, u: 7, w: 2.4 }, { s: 104, len: 7, u: - 7, w: 2.4 } ] },
+			// (armour)
+			{ go: 40, w: 9, room: { look: 'gallery', high: 16 }, pads: [ { s: 6, len: 7 } ] },
+			{ go: 110, turn: 45, w: 9, room: { look: 'gallery', high: 16 }, hazards: axes( 12, [ 8, 1 ], [ 36, - 1 ], [ 64, 1 ], [ 92, - 1 ] ), coins: [ { s: 14, n: 7, u: - 4 }, { s: 46, n: 6, u: 4 }, { s: 72, n: 6, u: - 4 } ] },
+			{ go: 60, w: 8, room: { look: 'gallery', high: 16 }, boxes: [ { s: 18 } ], pads: [ { s: 40, len: 7 } ] },
+			// (the hall that turns over)
+			{ roll: 13, on: 230, tip: 180, w: 8, room: { look: 'roll' }, coins: [ { s: 30, n: 18, u: 0, sway: 3, gap: 4 }, { s: 130, n: 18, u: 0, sway: 3, gap: 4 } ], pads: [ { s: 110, len: 7, u: - 4, w: 2.2 }, { s: 180, len: 7, u: 4, w: 2.2 } ] },
+			{ roll: 13, on: 170, tip: 180, w: 8, room: { look: 'roll' }, rocks: [ [ 34, 0 ], [ 78, - 4.5 ], [ 82, 4.5 ], [ 126, 0 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.5, look: 'chandelier' } ) ), coins: [ { s: 28, n: 5, u: 5 }, { s: 72, n: 6, u: 0 }, { s: 120, n: 5, u: - 5 } ], boxes: [ { s: 56, us: [ - 4, 0, 4 ] } ], pads: [ { s: 146, len: 7 } ] },
+			{ roll: 13, on: 230, tip: 360, w: 8, room: { look: 'roll' }, coins: [ { s: 30, n: 18, u: 0, sway: 3, gap: 4 }, { s: 130, n: 18, u: 0, sway: - 3, gap: 4 } ], pads: [ { s: 60, len: 7, u: 4, w: 2.2 }, { s: 150, len: 7, u: - 4, w: 2.2 } ] },
+			// (the library: round it, or through the wall)
+			{ go: 60, w: 8, tip: 360, room: { look: 'library', high: 17 }, shorts: [ { s: 30, len: 180, us: BEHIND, w: 3, look: 'book', coins: 14 } ] },
+			{ go: 115, turn: 125, w: 8, tip: 360, room: { look: 'library', high: 17 }, coins: [ { s: 24, n: 20, u: - 4.5 } ], hazards: ghosts( [ 60, - 2, 5, 5 ] ) },
+			{ go: 60, w: 9, tip: 360, room: { look: 'library', high: 17 }, boxes: [ { s: 34 } ] },
+			// (don't stand still)
+			{ go: 190, w: 9, tip: 360, room: { look: 'boards', high: 15 }, holes: [ 0, 1, 2, 3 ].flatMap( ( i ) => [ 0, 1, 2 ].map( ( j ) => ( { s: 22 + 42 * i, len: 10, u: 6 * ( j - 1 ), w: 3, every: 5.6, phase: ( j * ( i % 2 ? 2 : 1 ) ) / 3 + i * 0.21 } ) ) ), pads: [ { s: 4, len: 7 }, { s: 38, len: 7 }, { s: 80, len: 7 }, { s: 122, len: 7 }, { s: 164, len: 7 } ] },
+			...ballroom( 48, 29, { tip: 360, hazards: [ [ 34, 13 ], [ 34, 13, 0.33 ], [ 34, 13, 0.66 ], [ 18, - 9 ], [ 18, - 9, 0.5 ] ].map( ( [ r, every, phase = 0 ] ) => ( { kind: 'waltz', s: 48 - r, len: 2 * r, u: 0, by: r, every, phase, r: 1.8 } ) ), coins: [ { s: 18, n: 11, u: - 22, sway: 5, gap: 5 }, { s: 18, n: 11, u: 22, sway: 5, gap: 5 } ], boxes: [ { s: 48, us: [ - 26, - 12, 12, 26 ] } ], pads: [ - 1, 1 ].flatMap( ( d ) => [ { s: 8, len: 7, u: d * 8, w: 2.6 }, { s: 62, len: 7, u: d * 16, w: 2.6 } ] ) } ),
+			// (out over the balcony, onto the roofs)
+			{ go: 44, w: 10, tip: 360, room: { look: 'boards', high: 15 }, pads: [ { s: 26, len: 7 } ] },
+			{ go: 60, w: 9, y: 31, room: { look: 'roof' }, open: true, ramps: [ { s: 6, len: 10, rise: 2.4, gap: 14 } ], coins: [ { s: 18, n: 7, u: 0, arc: 2.4 } ] },
+			{ go: 95, turn: - 75, w: 11, y: 36, room: { look: 'roof' }, open: true, pads: [ { s: 8, len: 7 } ], coins: [ { s: 16, n: 14, u: - 3 } ] },
+			{ go: 130, w: 10, y: 43, room: { look: 'roof' }, open: true, rocks: [ [ 30, - 5 ], [ 62, 5 ], [ 94, - 4 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.6, look: 'chimney' } ) ), hazards: [ { kind: 'bat', s: 46, u: 0, by: 8, every: 5, r: 1.3 }, { kind: 'bat', s: 78, u: 0, by: 8, every: 4.6, phase: 0.4, r: 1.3 } ], boxes: [ { s: 50 } ], coins: [ { s: 28, n: 5, u: 4 }, { s: 60, n: 5, u: - 4 } ], pads: [ { s: 110, len: 7 } ] },
+			// (through the clock)
+			{ go: 90, w: 10, y: 43, room: { look: 'roof' }, open: true, ramps: [ { s: 14, len: 11, rise: 3, gap: 20 } ], hazards: [ { kind: 'wheel', look: 'clock', s: 35, u: 0, hub: 10.5, r: 11, spokes: 3, every: 11 } ], coins: [ { s: 26, n: 6, u: 0, arc: 2.6 } ] },
+			{ go: 95, turn: 45, w: 11, y: 47, room: { look: 'roof' }, open: true, coins: [ { s: 16, n: 14, u: 3 } ] },
+			{ go: 60, w: 10, y: 48, room: { look: 'roof' }, open: true, hazards: swings( 'bell', [ 34, 3.8 ] ), pads: [ { s: 10, len: 7 } ] },
+			// (down round the bell tower)
+			{ go: 420, turn: - 360, w: 10, y: 8, room: { look: 'tower' }, coins: [ { s: 30, n: 22, u: - 5, gap: 4 }, { s: 200, n: 22, u: - 5, gap: 4 }, { s: 320, n: 14, u: 4, gap: 4 } ], pads: [ { s: 120, len: 7, u: - 5, w: 2.4 }, { s: 190, len: 7, u: 5, w: 2.4 }, { s: 300, len: 7, u: - 5, w: 2.4 } ], boxes: [ { s: 160 } ], hazards: [ { kind: 'bat', s: 250, u: 0, by: 8, every: 5, r: 1.3 } ] },
+			{ free: true, w: 12, y: 8, boxes: [ { s: 24, us: [ - 7, - 2.5, 2.5, 7 ] } ] },
+			// (the chapel, on the right; or down into the crypt)
+			{ go: 170, w: 13, y: - 8, room: { look: 'nave', high: 26, level: true }, decks: [ { s: 0, len: 320, look: 'nave', at: [ [ 0, 6.5, - 0.05, 5.2 ], [ 170 / 320, 0, 15.95, 11 ], [ 1, 0, 15.95, 11 ] ] } ],
+				coins: [ { s: 60, n: 12, u: 4, gap: 5 }, { s: 40, n: 9, u: - 8, low: true }, { s: 120, n: 9, u: 5, low: true } ], hazards: [ ...ghosts( [ 96, - 2, 8, 6 ], [ 140, 0, 10, 6.4, 0.5 ] ) ], pads: [ { s: 24, len: 7, u: - 6, w: 2.4 } ] },
+			{ go: 150, w: 13, y: - 8, room: { look: 'nave', high: 42 }, coins: [ { s: 20, n: 12, u: 0, sway: 5, gap: 6 }, { s: 30, n: 8, u: - 8, low: true }, { s: 80, n: 8, u: 8, low: true } ], boxes: [ { s: 52, us: [ - 4, 0, 4 ] }, { s: 60, us: [ - 8, 0, 8 ], low: true } ],
+				rocks: [ [ 20, 4 ], [ 48, - 6 ], [ 76, 2 ], [ 104, - 5 ], [ 108, 8 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.5, look: 'coffin' } ) ), hazards: [ ...hands( [ 34, - 8 ], [ 64, 7 ], [ 92, - 1 ] ) ], pads: [ { s: 6, len: 7 }, { s: 120, len: 7 } ] },
+			// (the river of blood)
+			{ go: 90, w: 17, y: - 8, sea: { river: true }, room: { look: 'court', high: 42 }, hoops: [ { s: 26, u: 0, h: 9, r: 3.2, coins: 5 } ], coins: [ { s: 40, n: 9, u: 0, sway: 6, gap: 4 } ] },
+			{ go: 270, turn: 75, w: 17, y: - 10, sea: { river: true }, room: { look: 'court', high: 30 }, waves: [ { s: 0, len: 220, every: 56, high: 1.3, speed: 7 } ], rocks: [ [ 44, - 7 ], [ 60, 8 ], [ 108, 0 ], [ 122, 13 ], [ 160, - 12 ], [ 204, - 2 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.9, look: 'pillar' } ) ), hazards: [ { kind: 'coffin', s: 82, u: 0, by: 11, every: 7, r: 1.8 }, { kind: 'coffin', s: 182, u: 0, by: 11, every: 6.4, phase: 0.4, r: 1.8 }, { kind: 'bat', s: 140, u: 0, by: 12, every: 5, r: 1.3 } ], coins: [ { s: 34, n: 8, u: 4 }, { s: 92, n: 7, u: - 6 }, { s: 148, n: 8, u: 6 } ], pads: [ { s: 70, len: 7, u: - 5, w: 2.4 }, { s: 146, len: 7, u: 4, w: 2.4 } ] },
+			{ go: 54, w: 15, y: - 16, sea: { river: true }, room: { look: 'court', high: 32 }, ramps: [ { s: 8, len: 10, rise: 2.4, u: 6, w: 3.6 }, { s: 8, len: 10, rise: 2.4, u: - 6, w: 3.6 } ], hoops: [ { s: 34, u: 6, h: 6, r: 3.2, coins: 4 }, { s: 34, u: - 6, h: 6, r: 3.2, coins: 4 } ] },
+			// (the throne room: along the gallery on the right, or between the spouts)
+			{ go: 230, w: 18, y: - 17, sea: { river: true }, room: { look: 'throne', high: 36, left: 16 }, decks: [ { s: 36, len: 176, at: [ [ 0, 13, - 0.3, 3.4 ], [ 0.2, 13, 5, 3.2 ], [ 0.5, 12, 6, 3.2 ], [ 0.8, 13, 4.4, 3.2 ], [ 1, 13, - 0.1, 3.4 ] ] } ],
+				hazards: [ { kind: 'geyser', s: 60, u: - 8, r: 2.6, up: 17, every: 4 }, { kind: 'geyser', s: 104, u: 1, r: 2.6, up: 17, every: 4, phase: 0.5 }, { kind: 'geyser', s: 150, u: - 10, r: 2.6, up: 17, every: 4, phase: 0.25 }, { kind: 'coffin', s: 82, u: - 3, by: 10, every: 7, r: 1.8 }, { kind: 'coffin', s: 128, u: - 3, by: 10, every: 6.6, phase: 0.5, r: 1.8 }, { kind: 'bat', s: 176, u: - 2, by: 11, every: 5, r: 1.3 } ],
+				coins: [ { s: 74, n: 9, u: 13, u2: 12 }, { s: 124, n: 9, u: 12, u2: 13 }, { s: 56, n: 6, u: - 4, low: true }, { s: 134, n: 7, u: - 5, low: true } ], boxes: [ { s: 116, us: [ 10.6, 13.4 ] }, { s: 158, us: [ - 13, - 8, - 3 ], h: 0.6, low: true } ], pads: [ { s: 30, len: 7, u: - 8, w: 2.4 }, { s: 90, len: 7, u: - 6, w: 2.4 }, { s: 162, len: 7, u: - 6, w: 2.4 } ] },
+			{ go: 230, turn: 90, w: 17, y: - 18, sea: { river: true }, room: { look: 'court', high: 30 }, rocks: [ [ 50, - 8 ], [ 104, - 4 ], [ 160, - 10 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.9, look: 'pillar' } ) ), pads: [ { s: 24, len: 7, u: 4, w: 2.4 }, { s: 130, len: 7, u: 0, w: 2.4 } ], coins: [ { s: 50, n: 8, u: 2 }, { s: 110, n: 8, u: - 3 }, { s: 170, n: 8, u: 5 } ], waves: [ { s: 10, len: 200, every: 50, high: 1.4, speed: 7 } ] },
+			// (the catacombs: and a way behind the bones)
+			{ go: 60, w: 8, y: - 16, room: { look: 'tomb', high: 14 }, pads: [ { s: 26, len: 7 } ], shorts: [ { s: 30, len: 180, us: BEHIND, w: 3, look: 'book', coins: 14 } ] },
+			{ go: 115, turn: 125, w: 8, room: { look: 'tomb', high: 14 }, coins: [ { s: 24, n: 20, u: - 4.5 } ], hazards: hands( [ 50, - 3 ], [ 86, 3 ] ) },
+			{ go: 150, w: 9, y: 0, room: { look: 'tomb', high: 14 }, boxes: [ { s: 34 } ], hazards: [ ...hands( [ 66, - 4 ], [ 96, 4 ] ), ...ghosts( [ 82, 0, 6, 5 ] ) ], coins: [ { s: 60, n: 8, u: 2 } ], pads: [ { s: 14, len: 7 }, { s: 116, len: 7 } ] },
+			// (the wood that watches)
+			{ go: 105, turn: - 105, w: 9, y: 4, coins: [ { s: 14, n: 18, u: - 5 } ] },
+			{ go: 210, w: 9, y: 6, holes: [ { s: 60, len: 8, u: - 5, w: 2.8 }, { s: 130, len: 8, u: 5, w: 2.8 } ], hazards: [ ...ghosts( [ 96, 0, 7, 5.4 ], [ 160, 0, 7, 5, 0.5 ] ), ...hands( [ 30, 5 ] ) ], coins: [ { s: 58, n: 6, u: 3 }, { s: 128, n: 6, u: - 3 } ], ramps: [ { s: 176, len: 10, rise: 2.4 } ], pads: [ { s: 10, len: 7 }, { s: 110, len: 7 } ] },
+			{ go: 95, turn: - 90, w: 9, coins: [ { s: 16, n: 16, u: - 5 } ] },
+			{ free: true, w: 9, y: 6, boxes: [ { s: 30 } ], pads: [ { s: 60, len: 7 } ] },
+			{ go: 80, turn: 35, w: 10, coins: [ { s: 16, n: 12, u: 5 } ] },
+			{ go: 90, w: 10, y: 6, pads: [ { s: 8, len: 7 } ] }
+		], { w: 10, y: 6 } )
 	}
 ];
 

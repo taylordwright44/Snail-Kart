@@ -17,9 +17,10 @@ export function createWayView( scene, T ) {
 	const buoy = ( c ) => mergeGeometries( [ ball( 0.62, 0.15, c, 0.85 ), ring( 0.6, 0.12, 0.2, 0xfff8ec ), paint( new THREE.ConeGeometry( 0.34, 1.1, 10 ).translate( 0, 1.05, 0 ), c ), ball( 0.17, 1.65, 0xffe27a ) ] );
 	const balloon = ( c ) => mergeGeometries( [ ball( 0.62, 0.3, c, 1.2 ), paint( new THREE.ConeGeometry( 0.16, 0.24, 8 ).translate( 0, - 0.52, 0 ), c ), paint( new THREE.CylinderGeometry( 0.02, 0.02, 1.3, 4 ).translate( 0, - 1.2, 0 ), 0xfff8ec ) ] );
 	const beacon = ( c ) => mergeGeometries( [ ball( 0.42, 0.3, c ), ring( 0.75, 0.1, 0.3, 0xffffff ), paint( new THREE.OctahedronGeometry( 0.3 ).translate( 0, 1.1, 0 ), 0xffffff ) ] );
-	const mat = toon( { rim: 0.3, colorNode: attribute( 'color', 'vec3' ) } ); mat.positionNode = positionLocal.add( vec3( 0, bob.mul( 0.12 ), 0 ) );
+	const candle = () => mergeGeometries( [ ring( 0.5, 0.14, 0, 0x2a1c30 ), paint( new THREE.CylinderGeometry( 0.42, 0.46, 0.9, 10 ).translate( 0, 0.4, 0 ), 0xb3182e ), ball( 0.2, 1.15, 0xffc86a, 1.9 ) ] ); // (on a river of blood)
+	const mat = toon( { rim: 0.3, colorNode: attribute( 'color', 'vec3' ) } ); if ( T.theme === 'haunted' ) mat.emissiveNode = mat.emissiveNode.add( attribute( 'color', 'vec3' ).mul( 0.7 ) ); mat.positionNode = positionLocal.add( vec3( 0, bob.mul( 0.12 ), 0 ) );
 	const m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), one = new THREE.Vector3( 1, 1, 1 ), v = new THREE.Vector3();
-	for ( const [ list, make ] of [ [ T.seas, buoy ], [ T.airs.filter( ( q ) => ! q.w ), T.theme === 'space' ? beacon : balloon ] ] ) if ( list.length ) {
+	for ( const [ list, make ] of [ [ T.seas, T.theme === 'haunted' ? candle : buoy ], [ T.airs.filter( ( q ) => ! q.w ), T.theme === 'space' ? beacon : balloon ] ] ) if ( list.length ) {
 
 		const geos = ( T.theme === 'space' ? [ 0xff5fc8, 0x35d6e8 ] : [ 0xff5a36, 0xffc21f ] ).map( make );
 		for ( const { s, len } of list ) { const n = Math.floor( ( len - 12 ) / EVERY ); for ( let a = 0; a < n; a += PIECE ) geos.forEach( ( g, side ) => { const c = Math.min( PIECE, n - a ), m = new THREE.InstancedMesh( g, mat, c ); for ( let i = 0; i < c; i ++ ) { const at = s + 8 + ( a + i ) * EVERY; m.setMatrixAt( i, m4.compose( v.fromArray( T.place( at, ( side ? 1 : - 1 ) * ( T.wall( at ) + 0.4 ), 0 ) ), q0, one ) ); } m.castShadow = true; m.computeBoundingSphere(); root.add( m ); } ); }

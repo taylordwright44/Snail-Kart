@@ -34,6 +34,10 @@
 //            [ { kind: 'orb', s, len, u, by, every, r } ]                   a roulette wheel's ball, round and round: len long, by to either side
 //            [ { kind: 'slot', s, every } ]                                 a slot machine right across: three reels, one of them down at a time ( C.reel ): through there, it pays ( C.slot )
 //            [ { kind: 'flipper', s, u, side, long, every, phase } ]        a pinball flipper, on a pin at u, reaching in from that side; in its way there's a throw in it ( C.arm )
+//            [ { kind: 'ghost' | 'bat' | 'coffin', s, u, h?, by, every, r } ]  to and fro across, as 'cross'
+//            [ { kind: 'waltz', s, len, u, by, every, r } ]                 a pair of ghosts dancing round and round, as an 'orb' goes
+//            [ { kind: 'axe', s, u, side, every, phase, r } ]               a suit of armour at that side of the road lets its axe fall across it, its blade coming down at u
+//            [ { kind: 'hand', s, u, r, every, phase } ]                    up out of the ground, as 'spikes'
 //   spins:   [ { s, r, rate } ]     a table that turns, about the road's middle at s: it takes whoever's on it round, rad/s
 //   songs:   [ { s, name } ]        from there on that's what plays, not the place's own
 //   walls:   [ { s, len, n, every, u?, by, gate } ]                       n of them, one after another down the road at you, right across it, each with a hole gate m to
@@ -48,7 +52,7 @@ export const clock = { t: 0 }, ROAD = 0, SEA = 1, FIELD = 2, DECK = 3, STEP_UP =
 export const WAYS = [ - 1, - 0.5, 0, 0.5, 1 ], FOAM = 6.5; // where a wall's hole can be; m: how high it is
 export const FALL = 1.5, BLAST = 0.35, OVER = 0.62; // s, s; how much of its round a blimp is over the road
 export const LONG_WAVE = 9, SIDES = 0.9, HANG = 11, REACH = 1.05; // (HANG: m, what a swing hangs from; REACH: how far it swings, rad)  // m: a wave, from its crest to where it's flat; a kart, from its middle to its side
-const SHAKE = 0.5, FELL = 0.62, BACK = 0.94; // (of its round: a piece of bridge shakes, falls, is back)
+const FLOATS = new Set( [ 'ghost', 'bat', 'coffin' ] ), SHAKE = 0.5, FELL = 0.62, BACK = 0.94; // (of its round: a piece of bridge shakes, falls, is back)
 const CUT = 32, ease = ( k ) => k * k * ( 3 - 2 * k ), mod = ( v, n ) => ( v % n + n ) % n;
 
 /** where a blimp is at t: { s, u, h } (its corners rounded off) */
@@ -149,25 +153,25 @@ export function createCourse( T, def ) {
 		where( q, t = clock.t, o = {} ) {
 
 			const a = t / q.every + q.phase, k = a - floor( a ); o.s = q.s; o.u = q.u ?? 0; o.h = 0; o.on = true; o.k = k; o.n = floor( a );
-			if ( q.kind === 'cross' || q.kind === 'die' || q.kind === 'twister' || q.kind === 'comet' ) { o.h = q.h ?? 0; o.u += q.by * sin( a * PI * 2 ); o.v = cos( a * PI * 2 ); }
+			if ( q.kind === 'cross' || q.kind === 'die' || q.kind === 'twister' || q.kind === 'comet' || FLOATS.has( q.kind ) ) { o.h = q.h ?? 0; o.u += q.by * sin( a * PI * 2 ); o.v = cos( a * PI * 2 ); }
 			else if ( q.kind === 'roll' ) { o.s = q.s + q.len * ( 1 - k ); o.u += q.by * sin( k * PI * 2 + floor( a ) * 2.4 ); }
 			else if ( q.kind === 'wall' ) { o.s = q.s + q.len * ( 1 - k ); o.way = mod( o.n * 3 + q.i * 2 + ( mod( o.n, 7 ) > 3 ? 1 : 0 ), 5 ); o.u += q.by * WAYS[ o.way ]; o.on = k > 0.05 && k < 0.95; o.h = - FOAM * ( 1 - ease( max( 0, min( 1, k * 20, ( 1 - k ) * 20 ) ) ) ); }
 			else if ( q.kind === 'train' ) { o.s = q.s + q.len * ( 1 - k ); o.u += q.by * ( mod( o.n, 2 ) ? 1 : - 1 ); o.on = k > 0.02 && k < 0.98; }
 			else if ( q.kind === 'crossing' ) { o.u += q.way * q.by * ( 2 * k - 1 ); o.on = k > 0.02 && k < 0.98; }
 			else if ( q.kind === 'car' ) { o.s = q.s + q.len * ( q.way > 0 ? k : 1 - k ); o.on = k > 0.02 && k < 0.98; }
-			else if ( q.kind === 'swan' || q.kind === 'orb' ) { o.s = q.s + q.len * ( 0.5 + 0.5 * sin( a * PI * 2 ) ); o.u += q.by * cos( a * PI * 2 ); }
+			else if ( q.kind === 'swan' || q.kind === 'orb' || q.kind === 'waltz' ) { o.s = q.s + q.len * ( 0.5 + 0.5 * sin( a * PI * 2 ) ); o.u += q.by * cos( a * PI * 2 ); }
 			else if ( q.kind === 'mine' && q.by ) o.u += q.by * sin( a * PI * 2 );
-			else if ( q.kind === 'stomp' ) { const up = 7; o.h = k < 0.55 ? up : k < 0.62 ? up * ( 1 - ( ( k - 0.55 ) / 0.07 ) ** 2 ) : k < 0.78 ? 0 : up * ease( ( k - 0.78 ) / 0.22 ); }
+			else if ( q.kind === 'stomp' || q.kind === 'axe' ) { const up = 7; o.h = k < 0.55 ? up : k < 0.62 ? up * ( 1 - ( ( k - 0.55 ) / 0.07 ) ** 2 ) : k < 0.78 ? 0 : up * ease( ( k - 0.78 ) / 0.22 ); }
 			else if ( q.kind === 'chase' ) { o.s = q.s + q.len * k; o.u += q.by * sin( k * PI * 2 + floor( a ) * 2.4 ); }
 			else if ( q.kind === 'swing' ) { o.a = REACH * sin( a * PI * 2 ); o.u += HANG * sin( o.a ); o.h = HANG * ( 1 - cos( o.a ) ); }
-			else if ( q.kind === 'spikes' ) o.on = k > 0.6 && k < 0.92;
+			else if ( q.kind === 'spikes' || q.kind === 'hand' ) o.on = k > 0.6 && k < 0.92;
 			else if ( q.kind === 'bomb' ) { const t = o.t = k * q.every; o.on = t > FALL && t < FALL + BLAST; o.h = t < FALL ? q.up * ( 1 - ( t / FALL ) ** 2 ) : 0; }
 			else if ( q.kind === 'geyser' ) { o.on = k > 0.5; o.h = o.on ? 1 : 0; }
 			return o;
 
 		},
 		/** the hazard they're in, or null */
-		danger( s, u, h ) { s = wrap( s ); for ( const q of near( s ).hazards ) { if ( q.kind === 'wall' || q.kind === 'wheel' || q.kind === 'slot' || q.kind === 'flipper' ) continue; const o = C.where( q, clock.t, spot ); if ( o.on && hypot( gap( o.s, s ), du( s, o.u, u ) ) < q.r + SIDES * 0.7 && ( q.kind === 'geyser' || q.kind === 'spikes' ? h < 1.2 : h < o.h + q.r * 1.7 && h > o.h - 1.6 ) ) return q; } return null; },
+		danger( s, u, h ) { s = wrap( s ); for ( const q of near( s ).hazards ) { if ( q.kind === 'wall' || q.kind === 'wheel' || q.kind === 'slot' || q.kind === 'flipper' ) continue; const o = C.where( q, clock.t, spot ); if ( o.on && hypot( gap( o.s, s ), du( s, o.u, u ) ) < q.r + SIDES * 0.7 && ( q.kind === 'geyser' || q.kind === 'spikes' || q.kind === 'hand' ? h < 1.2 : h < o.h + q.r * 1.7 && h > o.h - 1.6 ) ) return q; } return null; },
 		/** a wall they're at: { q, through: at its hole? }, or null */
 		foam( s, u, h ) { s = wrap( s ); for ( const q of near( s ).hazards ) if ( q.kind === 'wall' ) { const o = C.where( q, clock.t, spot ); if ( o.on && abs( gap( o.s, s ) ) < 1 && h < FOAM ) return { q, through: abs( u - o.u ) < q.gate - 0.5 }; } return null; },
 		/** is a wheel's spoke there at t? */

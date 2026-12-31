@@ -55,6 +55,7 @@ export function createCourseView( scene, T, theme ) {
 
 	// ---- bridges and narrow ramps: planks, a kerb along each edge, sides and an underside, posts down to what's under them
 	const plank = fract( uv().y.div( 1.3 ) ), deckMat = toon( { side: THREE.DoubleSide, colorNode: mix( mix( U.plankA, U.plankB, step( 0.5, fract( uv().y.div( 2.6 ) ) ) ), U.plankA.mul( 0.4 ), step( 0.94, plank ) ) } ), kerbMat = toon( { side: THREE.DoubleSide, colorNode: mix( U.rail, vec3( 1, 0.98, 0.93 ), step( 0.5, fract( uv().y.div( 4 ) ) ) ) } );
+	if ( name === 'haunted' ) for ( const [ m, k ] of [ [ deckMat, 0.9 ], [ kerbMat, 0.15 ] ] ) m.emissiveNode = m.emissiveNode.add( m.colorNode.mul( k ) ); // (by candlelight)
 	// ---- shortcuts: a sign over where each leaves the road, arrows on the road to it, and rails (a deck has kerbs) as far as they hold
 	if ( T.shorts.length ) {
 
@@ -172,7 +173,7 @@ export function createCourseView( scene, T, theme ) {
 
 	}
 	// ---- what's in the way
-	if ( T.rocks.length ) { const [ kind, k ] = BLOCKS[ name ] ?? BLOCKS.garden, own = attribute( 'own', 'float' ), g = mergeGeometries( KINDS[ kind ]() ), sea = mergeGeometries( KINDS.rock() ), tints = theme.tints?.[ kind ] ?? theme.leaves, mat = ( c ) => toon( { rim: 0.25, colorNode: mix( attribute( 'color', 'vec3' ), color( c ), own.min( 1 ) ) } ), ms = tints.slice( 0, 4 ).map( mat ), grey = mat( name === 'candy' ? 0xffd9ec : theme.lume ? 0x7d78b8 : name === 'canyon' ? 0xb0563a : 0xa39a8c ); if ( theme.lume ) grey.emissiveNode = grey.emissiveNode.add( grey.colorNode.mul( 0.3 ) ); if ( theme.lume ) for ( const m of ms ) m.emissiveNode = m.emissiveNode.add( m.colorNode.mul( own ).mul( 0.6 ) ); T.rocks.forEach( ( q, i ) => { if ( q.h !== undefined || name === 'casino' ) return; /* (casino-view.js) */ const wet = q.look || T.inside( T.seas, T.wrap( q.s ) ), m = add( wet ? sea : g, wet ? grey : ms[ i % ms.length ] ); stand( T, m, q.s, q.u, wet ? - 0.6 : - 0.1, i * 1.7 ); m.scale.setScalar( q.r * ( wet ? 0.42 : k ) ); } ); }
+	if ( T.rocks.length ) { const [ kind, k ] = BLOCKS[ name ] ?? BLOCKS.garden, own = attribute( 'own', 'float' ), g = mergeGeometries( KINDS[ kind ]() ), sea = mergeGeometries( KINDS.rock() ), tints = theme.tints?.[ kind ] ?? theme.leaves, mat = ( c ) => toon( { rim: 0.25, colorNode: mix( attribute( 'color', 'vec3' ), color( c ), own.min( 1 ) ) } ), ms = tints.slice( 0, 4 ).map( mat ), grey = mat( name === 'candy' ? 0xffd9ec : theme.lume ? 0x7d78b8 : name === 'canyon' ? 0xb0563a : 0xa39a8c ); if ( theme.lume ) grey.emissiveNode = grey.emissiveNode.add( grey.colorNode.mul( 0.3 ) ); if ( theme.lume ) for ( const m of ms ) m.emissiveNode = m.emissiveNode.add( m.colorNode.mul( own ).mul( 0.6 ) ); T.rocks.forEach( ( q, i ) => { if ( q.h !== undefined || name === 'casino' || name === 'haunted' ) return; /* (casino-view.js, haunted-view.js) */ const wet = q.look || T.inside( T.seas, T.wrap( q.s ) ), m = add( wet ? sea : g, wet ? grey : ms[ i % ms.length ] ); stand( T, m, q.s, q.u, wet ? - 0.6 : - 0.1, i * 1.7 ); m.scale.setScalar( q.r * ( wet ? 0.42 : k ) ); } ); }
 
 	// ---- the gate to the air
 	for ( const q of T.airs ) if ( q.w ) { const m = add( new THREE.TorusGeometry( q.w + 0.6, 0.42, 10, 44 ), toon( { rim: 0.5, colorNode: mix( color( 0x35b6ff ), vec3( 1 ), step( 0.5, fract( uv().x.mul( 12 ).add( U.time.mul( 0.8 ) ) ) ) ) } ) ), r = T.tops.find( ( g ) => g.ramp && Math.abs( g.s + g.len - q.s ) < 90 && g.w ); m.material.emissiveNode = m.material.emissiveNode.add( m.material.colorNode.mul( 0.3 ) ); stand( T, m, r ? r.s + r.len : q.s, q.u ?? 0, ( r?.rise ?? 0 ) + 1.4 ); }
@@ -181,18 +182,18 @@ export function createCourseView( scene, T, theme ) {
 	const waves = []; if ( T.waves.length ) {
 
 		const shape = ( () => { const P = [], K = [], I = [], N = 14, W = 10; for ( let i = 0; i <= N; i ++ ) for ( let j = 0; j <= W; j ++ ) { const z = ( i / N * 2 - 1 ), x = j / W * 2 - 1; P.push( x, 0.5 + 0.5 * Math.cos( Math.PI * z ), z * LONG_WAVE ); K.push( 0.5 + 0.5 * Math.cos( Math.PI * z ) ); if ( i && j ) { const k = i * ( W + 1 ) + j; I.push( k - W - 2, k - 1, k - W - 1, k - 1, k, k - W - 1 ); } } const g = new THREE.BufferGeometry(); g.setAttribute( 'position', new THREE.Float32BufferAttribute( P, 3 ) ); g.setAttribute( 'crest', new THREE.Float32BufferAttribute( K, 1 ) ); g.setIndex( I ); g.computeVertexNormals(); return g; } )();
-		const w = theme.sea ?? [ 0x58dcd2, 0x22b4dc, 0x1787cf ], c = attribute( 'crest', 'float' ), n = mx_noise_float( vec3( positionWorld.xz.mul( 0.35 ), U.time.mul( 0.8 ) ) ), mat = toon( { rim: 0.2, side: THREE.DoubleSide, colorNode: mix( mix( color( w[ 2 ] ), color( w[ 1 ] ), smoothstep( 0.25, 0.35, c.add( n.mul( 0.15 ) ) ) ), color( 0xffffff ), smoothstep( 0.86, 0.9, c.add( n.mul( 0.12 ) ) ) ) } );
+		const w = theme.sea ?? [ 0x58dcd2, 0x22b4dc, 0x1787cf ], c = attribute( 'crest', 'float' ), n = mx_noise_float( vec3( positionWorld.xz.mul( 0.35 ), U.time.mul( 0.8 ) ) ), mat = toon( { rim: 0.2, side: THREE.DoubleSide, colorNode: mix( mix( color( w[ 2 ] ), color( w[ 1 ] ), smoothstep( 0.25, 0.35, c.add( n.mul( 0.15 ) ) ) ), color( name === 'haunted' ? 0xff7a78 : 0xffffff ), smoothstep( 0.86, 0.9, c.add( n.mul( 0.12 ) ) ) ) } );
 		for ( const q of T.waves ) for ( let i = 0; i < Math.ceil( q.len / q.every ) + 1; i ++ ) { const m = add( shape, mat, false ); m.frustumCulled = false; waves.push( { q, i, m } ); }
 
 	}
 	// ---- what comes at you
 	const made = new Map(), shape = ( id ) => { if ( ! made.has( id ) ) made.set( id, mergeGeometries( SHAPES[ id ]().map( ( g ) => { g.deleteAttribute( 'uv' ); return g; } ) ) ); return made.get( id ); }, looks = HAZARDS[ name ] ?? HAZARDS.garden;
 	const under = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false } ); under.colorNode = vec3( 0.05, 0.05, 0.12 ); under.opacityNode = float( 0.45 );
-	const foam = toon( { rim: 0.3, colorNode: mix( color( 0xffffff ), color( ( theme.sea ?? [ 0x58dcd2 ] )[ 0 ] ), step( 0.55, fract( uv().y.mul( 3 ).sub( U.time.mul( 2.2 ) ).add( uv().x.mul( 6 ).sin().mul( 0.15 ) ) ) ) ) } );
+	const foam = toon( { rim: 0.3, colorNode: mix( color( name === 'haunted' ? 0xff7a78 : 0xffffff ), color( ( theme.sea ?? [ 0x58dcd2 ] )[ 0 ] ), step( 0.55, fract( uv().y.mul( 3 ).sub( U.time.mul( 2.2 ) ).add( uv().x.mul( 6 ).sin().mul( 0.15 ) ) ) ) ) } );
 	const lamp = theme.lume ? toon( { rim: 0.35, colorNode: attribute( 'color', 'vec3' ) } ) : null; if ( lamp ) lamp.emissiveNode = lamp.emissiveNode.add( lamp.colorNode.mul( 0.5 ) );
 	for ( const q of T.hazards ) {
 
-		if ( [ 'bomb', 'twister', 'mine', 'wall', 'swan', 'train', 'crossing', 'wheel', 'comet', 'car', 'die', 'orb', 'slot', 'flipper' ].includes( q.kind ) || name === 'casino' ) continue; // (canyon-view.js, wind-view.js, fair-view.js, space-view.js, casino-view.js)
+		if ( [ 'bomb', 'twister', 'mine', 'wall', 'swan', 'train', 'crossing', 'wheel', 'comet', 'car', 'die', 'orb', 'slot', 'flipper' ].includes( q.kind ) || name === 'casino' || name === 'haunted' && q.kind !== 'geyser' ) continue; // (canyon-view.js, wind-view.js, fair-view.js, space-view.js, casino-view.js, haunted-view.js)
 		if ( q.kind === 'geyser' ) { const m = add( new THREE.CylinderGeometry( 0.8, 1, 1, 18, 1 ).translate( 0, 0.5, 0 ), foam ), r = add( new THREE.TorusGeometry( 1, 0.12, 8, 30 ).rotateX( Math.PI / 2 ), kerbMat, false ); stand( T, m, q.s, q.u, - 0.2 ); stand( T, r, q.s, q.u, 0.15 ); r.scale.setScalar( q.r ); moving.push( { q, m, r } ); continue; }
 		if ( q.kind === 'spikes' ) { // (a plate with a painted rim, and they come up through it)
 

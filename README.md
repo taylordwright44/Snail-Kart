@@ -60,6 +60,10 @@ yellow-edged pieces shake, then fall, and come back a little later (`crumble` in
 door, twice round to its roof, and over the town on what it plays with: cards that shake and turn over, dice, slot machines (one reel is always down: through the gap it pays), roulette tables that carry you round, a flight, or a card road with gaps to leap and tricks to land, from one to the other (as quick, either way),
 and home down a pinball machine whose flippers throw you. The rules are in `game/course.js` (`car`, `die`, `orb`, `slot`, `flipper`, `spins`); `render/city-view.js` draws the city and the casino, `render/casino-view.js` what's on the road; signs and card faces come from Monkey Roll.
 
+*Midnight Manor* is a graveyard by moonlight, then in at a haunted house's front door: up its stairs, past suits of armour that let their axes fall, round the inside of a hall until you're on its ceiling (a stretch with `roll`: the road goes round, the room stays as it is), through the library or the wall
+behind its books, over floorboards that give way, through a ball the dead are at, out over the roofs, through the face of a clock and down round the bell tower. Then along the chapel's floor, or down into the crypt under it; by boat through a vampire's court on a river of blood; and home by the catacombs and a wood with eyes in it.
+Wherever a track says it's indoors (`room` in `game/lay.js`), `render/rooms.js` sweeps walls, ceilings and roofs along the road; `render/haunted-view.js` draws what's in the rooms and what haunts them. The rules are in `game/course.js` (`ghost`, `waltz`, `axe`, `hand`, `bat`, `coffin`).
+
 Laps can be on other tracks (the lobby's *Portals*): the first and last are at home, every other one in between is somewhere else,
 picked at random as the race starts.
 
@@ -100,4 +104,4 @@ picked at random as the race starts.
 ## Whose it is
 
 Snailcat was made with AI by a friend, for this game's owner. The monkey is Monkey Roll's; who made it, and on what terms, isn't recorded there. The songs, by their file names: the title's is "Nyan Cat E-House Remix" by MuckProductions, the garden's
-"Aurec House" (by whom isn't given); Candy Coil's is the one Monkey Roll has for its candy land; Shell Summit's is "The Maximum Value" by yoshiyuki_tatsuya; Seashell Bay's its "Dangerous Love (Eurobeat)" by ztmusic; Temple Tumble's its "Drum and Bass Jungle" by echoes_of_lumen; Glowcap Hollow's is "Enchanted Waveform" by psychronic; their terms aren't recorded here yet.
+"Aurec House" (by whom isn't given); Candy Coil's is the one Monkey Roll has for its candy land; Shell Summit's is "The Maximum Value" by yoshiyuki_tatsuya; Seashell Bay's its "Dangerous Love (Eurobeat)" by ztmusic; Temple Tumble's its "Drum and Bass Jungle" by echoes_of_lumen; Glowcap Hollow's is "Enchanted Waveform" by psychronic; Midnight Manor's is "Halloween Rock Instrumental: A Pumpkin's Farewell" by Back_Drop; their terms aren't recorded here yet.

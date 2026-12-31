@@ -90,10 +90,10 @@ export const THEMES = {
 		tiles: { road: 0x1c1a30, roadB: 0x26223e, tileA: 0x0f8a50, tileB: 0x1fb46c, moveA: 0xc21f3a, moveB: 0xffd36a, plankA: 0x3a2f6e, plankB: 0x453a80, side: 0x5a1846, sideB: 0x7a2560, rail: 0xffc73a, wall: 0x7d2fd6, bumper: 0xff2f92, stem: 0xfff8ea, pad: 0x2f6fff, padB: 0xffe14a, boost: 0xe8246c, boostB: 0xffe14a }
 	},
 	haunted: { // (a graveyard by moonlight, old houses with their lights on)
-		sun: [ - 0.42, 0.55, 0.62 ], sunCol: 0xc9d4ff, strength: 2.5, zenith: 0x140c33, horizon: 0x5c4590, golden: 0, cover: - 1, haze: 260, mottle: 0.6, stars: 0.8, fill: [ 0xa698f0, 0x8c7cc0, 1.9 ], apart: true,
+		sun: [ - 0.42, 0.55, 0.62 ], sunCol: 0xc9d4ff, strength: 2.5, zenith: 0x140c33, horizon: 0x5c4590, golden: 0, cover: - 1, haze: 260, mottle: 0.6, stars: 0.8, moon: 0.15, fill: [ 0xa698f0, 0x8c7cc0, 1.9 ], apart: true,
 		ground: 0x3c4a4a, rock: 0x4a4260, cap: 0x5a5270, capAt: 60, grass: 0x4d6a58, blades: 0.8, land: 'hills', seed: 13,
-		trees: [ 'bare', 'grave', 'bare', 'pumpkin', 'manor', 'grave', 'fence' ], near: [ 'grave', 'pumpkin', 'bare', 'fence' ], thick: 0.16, leaves: [ 0x8d86a8, 0x7a7494, 0xa09ab8 ], pines: [ 0xffffff ],
-		tiles: { tileA: 0x5b3a78, tileB: 0xd8c9ea, moveA: 0x9a5b34, moveB: 0xe0a45c, side: 0x34264e, sideB: 0x46345f, rail: 0xf2a63c, wall: 0x9672b8, bumper: 0xff7a1f, stem: 0xf1e8d6, pad: 0xe8602c, padB: 0xffd98a }
+		trees: [ 'bare', 'grave', 'bare', 'pumpkin', 'manor', 'grave', 'fence' ], near: [ 'grave', 'pumpkin', 'bare', 'fence' ], thick: 0.16, many: 210, sizes: { bare: [ 3.4, 0.9, 2.1 ], grave: [ 2.6, 0.8, 1.4 ], pumpkin: [ 1.5, 0.7, 1.7 ], manor: [ 6.5, 1.3, 2.4 ], fence: [ 2.4, 1, 1.5 ] }, tints: { grave: [ 0x8d86a8, 0x7a7494, 0x9c96b4 ], manor: [ 0x5a4a78, 0x4a4468, 0x6a4a6a ] }, sea: [ 0xd8233a, 0x8f0a1b, 0x5c0410 ], shore: 0x4a2a3a, leaves: [ 0x8d86a8, 0x7a7494, 0xa09ab8 ], pines: [ 0xffffff ],
+		tiles: { tileA: 0x5b3a78, tileB: 0xd8c9ea, moveA: 0x9a5b34, moveB: 0xe0a45c, side: 0x34264e, sideB: 0x46345f, rail: 0xf2a63c, wall: 0x9672b8, bumper: 0xff7a1f, stem: 0xf1e8d6, pad: 0xe8602c, padB: 0xffd98a, plankA: 0x4a281c, plankB: 0x5a341f, road: 0x4a4668, roadB: 0x565276, field: 0x43604c, boost: 0xe8602c, boostB: 0xffd98a }
 	}
 };
 /** the song that goes with a place */

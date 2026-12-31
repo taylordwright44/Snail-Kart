@@ -120,7 +120,7 @@ export function* growFairView( scene, T, land ) {
 
 	yield;
 	// ---- a wheel to jump through: its hub over the road, legs out to either side, cabins hanging from its rim
-	const great = T.hazards.filter( ( q ) => q.kind === 'wheel' ).map( ( q ) => {
+	const great = T.hazards.filter( ( q ) => q.kind === 'wheel' && q.look !== 'clock' ).map( ( q ) => {
 
 		const R = q.r, G = new THREE.Group(), bits = []; stand( T, G, q.s, q.u ?? 0, q.hub ); root.add( G );
 		for ( const z of [ - 0.9, 0.9 ] ) { bits.push( paint( new THREE.TorusGeometry( R, 0.36, 7, 56 ).translate( 0, 0, z ), CREAM ), paint( new THREE.TorusGeometry( R * 0.3, 0.24, 6, 36 ).translate( 0, 0, z ), 0xffc21f ) ); for ( let k = 0; k < q.spokes; k ++ ) bits.push( box( 0.6, R, 0.25, 0, R / 2, z, COL[ k % 6 ] ).rotateZ( - k * PI * 2 / q.spokes ) ); }
