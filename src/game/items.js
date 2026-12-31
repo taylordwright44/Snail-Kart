@@ -15,17 +15,19 @@ const { abs, min, max, sign, hypot } = Math;
 export const ITEMS = {
 	dash: { name: 'Turbo Fizz' }, dash3: { name: 'Triple Fizz', uses: 3 }, shell: { name: 'Snail Shell' }, seeker: { name: 'Homing Shell' }, banana: { name: 'Banana Peel' }, mine: { name: 'Mine' }, slime: { name: 'Slime' }, bubble: { name: 'Bubble' }, star: { name: 'Golden Shell' }, decoy: { name: 'Guard Shell' }, salt: { name: 'Salt Missile' }
 };
-export const COIN_BACK = 0.6, BOX_BACK = 1, ROLL = 1.1, SLOTS = 2; // s (soon back: a line of them taken by one is there again for whoever's 20 m behind)
+export const COIN_BACK = 0.6, BOX_BACK = 1, ROLL = 1.1, SLOTS = 2, SALTS = 3; // s (soon back: a line of them taken by one is there again for whoever's 20 m behind)
 const LIVES = { shell: 7, seeker: 10, banana: 60, mine: 60, slime: 40, decoy: 20, salt: 60 }, REACH = { shell: 1.7, seeker: 1.7, banana: 1.5, mine: 1.8, slime: 2.6, salt: 2 }, MOST = 60, ROUND = 2.4, SPIN = 3.4, GUARDS = 3.4, BLAST = 6, CHAIN = 4, HIGH = 7; // m, rad/s: a guard snail's way round its kart; m: from the kart, what it takes // (m: how far round it a salt missile tells; how high it comes)
 // what stops what's thrown, m to each side: a banana, or a shell thrown behind, stops a shell; a guard snail ( 'decoy' ) goes round its kart and takes the first thing that comes at it, from anywhere
 const STOPS = { banana: 1.6, mine: 1.6, shell: 1.6 }, HOMES = { seeker: true, salt: true };
 // (how likely each is for the first, half way down, and for the last; in between, in between: up front what guards, in the middle what hits, at the back what's fast)
 const ODDS = { banana: [ 3.5, 1.2, 0 ], slime: [ 2.5, 1, 0 ], decoy: [ 2.6, 0.7, 0 ], bubble: [ 3, 1.2, 0.4 ], shell: [ 1.2, 2.2, 0.6 ], dash: [ 0.4, 2.2, 1.6 ], seeker: [ 0, 2.4, 1 ], dash3: [ 0, 1.2, 4 ], star: [ 0, 0.3, 2.6 ], salt: [ 0, 0.5, 1.1 ] };
+// (SALTS: so many salt missiles a race, for everyone together. Each one rolled is told to the others while it's still rolling, and they all
+// keep the same list, by when each was rolled: whoever's comes after the last there may be gets something else before it's known)
 export function pick( place, of, rand = Math.random, salt = true ) { const k = of > 1 ? ( place - 1 ) / ( of - 1 ) * 2 : 1, l = Object.entries( ODDS ).filter( ( [ id ] ) => salt || id !== 'salt' ).map( ( [ id, o ] ) => { const i = min( 1, Math.floor( k ) ); return [ id, o[ i ] + ( o[ i + 1 ] - o[ i ] ) * ( k - i ) ]; } ); let r = rand() * l.reduce( ( t, q ) => t + q[ 1 ], 0 ); for ( const [ id, w ] of l ) if ( ( r -= w ) < 0 ) return id === 'banana' && rand() < 0.5 ? 'mine' : id; return 'dash'; } // (a peel or a mine: as many things to drop as ever)
 
 export function createItems( { rand = Math.random, tell = () => {}, said = () => {} } = {} ) {
 
-	let R = null, things = [], taken = new Map(), n = 0, last = [], crowd = [], age = 0; const me = Math.floor( rand() * 1e9 ).toString( 36 );
+	let R = null, things = [], taken = new Map(), n = 0, last = [], crowd = [], age = 0, salts = [], told = 0; const me = Math.floor( rand() * 1e9 ).toString( 36 );
 	const gone = ( T ) => { let g = taken.get( T ); if ( ! g ) taken.set( T, g = { coins: new Float32Array( T.coins.length ), boxes: new Float32Array( T.boxes.length ), v: 0 } ); return g; };
 	const near = ( list, s, r, f ) => { for ( let i = 0; i < list.length; i ++ ) if ( abs( list[ i ].s - s ) < r ) f( list[ i ], i ); };
 	const add = ( q, late = 0 ) => { const t = { ...q, t: 0, live: LIVES[ q.kind ] }; things.push( t ); if ( things.length > MOST ) things.shift(); for ( ; late > 0; late -= 1 / 60 ) move( t, 1 / 60, [] ); return t; };
@@ -63,12 +65,26 @@ export function createItems( { rand = Math.random, tell = () => {}, said = () =>
 		if ( t.kind === 'mine' && by ) { for ( const q of last ) if ( q.id !== by && hypot( R.gap( q.k.d, t.d ), R.across( t.d, q.k.u - t.u ) ) < BLAST - 1 && abs( q.k.h - t.h ) < 3 && strike( q.k, 'mine' ) ) said( 'hit', q, t ); for ( const o of [ ...things ] ) if ( o.kind === 'mine' && hypot( R.gap( o.d, t.d ), R.across( t.d, o.u - t.u ) ) < CHAIN ) drop( o.id, by ); }
 
 	};
+	/** salt missiles rolled by anyone, the first first; those driven here that came too late: something else */
+	const share = () => tell( { k: 'salts', l: salts.map( ( q ) => [ q.id, q.t ] ) } ), claimed = ( l ) => {
+
+		for ( const [ id, t ] of l ) if ( ! salts.some( ( q ) => q.id === id ) ) salts.push( { id, t } ); salts.sort( ( a, b ) => a.t - b.t || ( a.id < b.id ? - 1 : 1 ) );
+		for ( const { id } of salts.splice( SALTS ) ) for ( const q of last ) { const it = q.k.items.find( ( o ) => o.roll === id && o.wait ); if ( it ) { it.id = pick( q.place, q.of, rand, false ); it.uses = ITEMS[ it.id ].uses ?? 1; delete it.roll; } }
+
+	};
+	/** out of a box: rolled for whoever's there */
+	const roll = ( own, salt ) => {
+
+		const id = pick( own.place, own.of, rand, salt && salts.length < SALTS ), it = { id, wait: ROLL, uses: ITEMS[ id ].uses ?? 1 }; own.k.items.push( it );
+		if ( id === 'salt' ) { it.roll = `${ me }${ n ++ }`; claimed( [ [ it.roll, R.now?.() ?? age ] ] ); share(); }
+
+	};
 	const W = {
 		get things() { return things; }, gone,
-		start( route ) { R = route; things = []; taken = new Map(); last = []; crowd = []; age = 0; },
+		start( route ) { R = route; things = []; taken = new Map(); last = []; crowd = []; age = 0; salts = []; told = 0; },
 		step( dt, mine, all ) {
 
-			last = mine; crowd = all; age += dt;
+			last = mine; crowd = all; age += dt; if ( salts.length && age > told + 4 ) { told = age; share(); } // (again and again: for who came in late, or missed it)
 			for ( const g of taken.values() ) for ( const l of [ g.coins, g.boxes ] ) for ( let i = 0; i < l.length; i ++ ) if ( l[ i ] > 0 && ( l[ i ] -= dt ) <= 0 ) { l[ i ] = 0; g.v ++; }
 			for ( const t of things ) move( t, dt, all );
 			for ( let i = things.length - 1; i >= 0; i -- ) if ( things[ i ].live <= 0 ) { const [ t ] = things.splice( i, 1 ); said( 'broke', null, t ); }
@@ -80,7 +96,9 @@ export function createItems( { rand = Math.random, tell = () => {}, said = () =>
 			for ( const o of all ) { const { T } = R.leg( o.d ), s = R.wrap( o.d ), g = gone( T ), own = mine.find( ( q ) => q.id === o.id );
 				if ( own?.k.out ) continue;
 				near( T.coins, s, 2.1, ( c, i ) => { if ( ! g.coins[ i ] && abs( R.across( o.d, c.u - o.u ) ) < 2 && abs( c.h - 0.8 - o.h ) < 2.2 ) { g.coins[ i ] = COIN_BACK; g.v ++; if ( own ) { own.k.coins = min( COINS, own.k.coins + 1 ); said( 'coin', own, c ); } } } );
-				near( T.boxes, s, 2.3, ( c, i ) => { if ( ! g.boxes[ i ] && abs( R.across( o.d, c.u - o.u ) ) < 2.3 && abs( c.h - 1 - o.h ) < 2.6 ) { g.boxes[ i ] = BOX_BACK; g.v ++; if ( own ) { if ( own.k.items.length < SLOTS ) { const id = pick( own.place, own.of, rand, age > 20 && own.place > 1 && ! things.some( ( t ) => t.kind === 'salt' ) ); own.k.items.push( { id, wait: ROLL, uses: ITEMS[ id ].uses ?? 1 } ); } said( 'box', own, c ); } } } ); }
+				near( T.boxes, s, 2.3, ( c, i ) => { if ( ! g.boxes[ i ] && abs( R.across( o.d, c.u - o.u ) ) < 2.3 && abs( c.h - 1 - o.h ) < 2.6 ) { g.boxes[ i ] = BOX_BACK; g.v ++; if ( own ) { if ( own.k.items.length < SLOTS ) { roll( own, age > 20 && own.place > 1 && ! things.some( ( t ) => t.kind === 'salt' ) ); } said( 'box', own, c ); } } } ); }
+			// (won, not picked up: as from a box)
+			for ( const q of mine ) if ( q.k.gift ) { q.k.gift = 0; if ( q.k.items.length < SLOTS ) { roll( q, false ); } }
 			for ( const q of mine ) {
 
 				const { k } = q; for ( const it of k.items ) if ( it.wait ) { it.wait = max( 0, it.wait - dt ); if ( ! it.wait ) said( 'got', q, it.id ); }
@@ -143,6 +161,7 @@ export function createItems( { rand = Math.random, tell = () => {}, said = () =>
 
 			if ( ! R || ! m ) return;
 			if ( m.k === 'gone' && typeof m.id === 'string' ) drop( m.id, m.by );
+			else if ( m.k === 'salts' && Array.isArray( m.l ) ) claimed( m.l.slice( 0, SALTS ).filter( ( q ) => Array.isArray( q ) && typeof q[ 0 ] === 'string' && q[ 0 ].length < 24 && Number.isFinite( q[ 1 ] ) ) );
 			else if ( m.k === 'use' && Object.hasOwn( LIVES, m.q?.kind ?? '' ) && [ [ m.q.d, 1e6 ], [ m.q.u, 60 ], [ m.q.h, 60 ] ].every( ( [ v, most ] ) => Number.isFinite( v ) && abs( v ) < most ) && typeof m.q.id === 'string' && ! things.some( ( t ) => t.id === m.q.id ) ) { const { id, kind, by, d, u, h, vd, vu, vh, at, up } = m.q, num = ( v, most ) => ( Number.isFinite( v ) ? max( - most, min( most, v ) ) : 0 ); add( { id, kind, by, d, u, h, vd: num( vd, 90 ), vu: num( vu, 30 ), vh: num( vh, 20 ), at, up: !! up }, min( 0.5, max( 0, late ) ) ); }
 
 		},

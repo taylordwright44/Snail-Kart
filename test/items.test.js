@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getTrack } from '../src/game/tracks.js';
 import { createRoute } from '../src/game/route.js';
-import { createItems, pick, ITEMS, BOX_BACK, COIN_BACK, SLOTS } from '../src/game/items.js';
+import { createItems, pick, ITEMS, BOX_BACK, COIN_BACK, SLOTS, SALTS } from '../src/game/items.js';
 import { newKart, COINS } from '../src/game/kart.js';
+import { clock } from '../src/game/course.js';
 import { mulberry32 } from '../src/render/noise.js';
 const T = getTrack( 0 ), R = createRoute( [ T, T ] ), DT = 1 / 60;
 // (two machines, one kart each, a wire between them that takes a while)
@@ -97,3 +98,22 @@ test( 'what is dropped behind stops what is coming: a banana a shell, a decoy ev
 
 } );
 test( 'nonsense from the others does nothing', () => { const { M: [ a ] } = two(); for ( const m of [ null, {}, { k: 'use' }, { k: 'use', q: { kind: 'shell', id: 'x', d: 'no' } }, { k: 'use', q: { kind: 'rocket', id: 'x', d: 1, u: 1, h: 1 } }, { k: 'gone', id: 9 }, { k: 'use', q: { kind: 'constructor', id: 'x', d: 1, u: 1, h: 1 } } ] ) a.W.hear( m, 0 ); assert.equal( a.W.things.length, 0 ); for ( let i = 0; i < 300; i ++ ) a.W.hear( { k: 'use', q: { kind: 'shell', id: `s${ i }`, d: i % 2 ? 1e300 : i, u: 9, h: 1, vd: 1e99 } }, 1e9 ); assert.ok( a.W.things.length <= 60 ); a.W.step( DT, [ a.who ], [] ); } );
+test( 'three salt missiles a race, for everyone together, whoever rolls them and even at the same moment; the next race has its own', () => {
+
+	const ways = new Set();
+	for ( let seed = 1; seed <= 12; seed ++ ) {
+
+		// (four machines, the last of eight all of them, boxes all the time; what's told takes a while)
+		let now = 0; const wire = [], M = [ 0, 1, 2, 3 ].map( ( i ) => { const m = { got: 0, who: { id: 'abcd'[ i ], k: newKart( 0 ), place: 8, of: 8 } }; m.W = createItems( { rand: mulberry32( seed * 10 + i ), tell: ( q ) => { for ( let j = 0; j < 4; j ++ ) if ( j !== i ) wire.push( { to: j, at: now + 0.15, q: JSON.parse( JSON.stringify( q ) ) } ); }, said: ( what, who, x ) => { if ( what === 'got' && x === 'salt' ) m.got ++; } } ); return m; } );
+		for ( let race = 0; race < 2; race ++ ) {
+
+			wire.length = 0; for ( const m of M ) { m.got = 0; m.who.k = newKart( 0 ); m.W.start( R ); }
+			for ( let t = 0; t < 90; t += DT ) { now += DT; clock.t = t; for ( let i = wire.length - 1; i >= 0; i -- ) if ( wire[ i ].at <= now ) { const [ w ] = wire.splice( i, 1 ); M[ w.to ].W.hear( w.q, 0.15 ); } for ( const m of M ) { const { k } = m.who; k.d = R.laps[ 0 ].boxes[ 0 ].s; k.u = R.laps[ 0 ].boxes[ 0 ].u; k.h = 0; if ( k.items.length && ! k.items[ 0 ].wait ) k.items.shift(); m.W.step( DT, [ m.who ], [ { id: m.who.id, d: k.d, u: k.u, h: 0 } ] ); } }
+			assert.equal( M.reduce( ( n, m ) => n + m.got, 0 ), SALTS, `${ seed } ${ race }` ); ways.add( M.map( ( m ) => m.got ).join() );
+
+		}
+
+	}
+	clock.t = 0; assert.equal( SALTS, 3 ); assert.ok( ways.size > 3 );
+
+} );

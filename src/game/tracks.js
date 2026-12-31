@@ -3,6 +3,10 @@ import { createTrack } from './track.js';
 import { lay } from './lay.js';
 /** streams of wind, and hoops along the middle of each */
 const streams = ( winds, more = [] ) => ( { winds, hoops: [ ...more, ...winds.flatMap( ( q ) => { const n = Math.round( q.len / 44 ), l = []; for ( let i = 0; i <= n; i ++ ) { const k = 0.02 + 0.93 * i / n, a = Math.PI * 2 * ( q.turns ?? 0 ) * k, R = q.round ?? 0; l.push( { s: q.s + q.len * k, u: q.u + R * Math.sin( a ), h: q.h - R * Math.cos( a ) } ); } return l; } ) ] } );
+/** a burning hoop: off a ramp, or for who leaps from the water; one that stands in the water, to go through; mines, each at [ s, u ] */
+const fire = ( s, u, h, coins = 0, item = false ) => ( { s, u, h, r: 3.2, fire: true, coins, item } ), lakefire = ( s, u ) => ( { s, u, h: 1.2, r: 2.9, fire: true, coins: 3 } ), mines = ( ...l ) => l.map( ( [ s, u ] ) => ( { kind: 'mine', s, u, r: 0.9 } ) );
+/** a runaway train of three, coming down so much of the track: to one side of it, then to the other */
+const train = ( s, len, by, every, phase = 0 ) => [ 0, 1, 2 ].map( ( car ) => ( { kind: 'train', car, s, len, u: 0, by, every, phase: phase + 1 - car * 3.3 / len, r: 1.4 } ) );
 export const TRACKS = [
 	{ // (out of the garden, over the meadow as you please, along a log, over the pond, and home by the roots)
 		name: 'Snail Trail', theme: 'garden', tint: 0x6fe04a, seed: 21, about: 'Meadow, logs and mole holes',
@@ -285,8 +289,66 @@ export const TRACKS = [
 			{ go: 50, turn: 40, w: 9, y: 40, coins: [ { s: 10, n: 7, u: 5 } ] },
 			{ free: true, w: 9, y: 40 }
 		], { w: 9, y: 40 } )
+	},
+	{ // (the fair, at dusk: through a big top full of mines, up a roller coaster and down it, over what's left of it, through a Ferris wheel, round and down past runaway trains;
+		//  walls of foam with a hole in each, a lake of swan boats, another tent, and the other coaster)
+		name: 'Coaster Carnage', theme: 'carnival', seed: 91, tint: 0xffb52e, water: 0, land: 'hills', about: 'Broken coasters, runaway trains, rings of fire, a jump through a Ferris wheel',
+		...lay( [
+			{ go: 150, w: 9, boxes: [ { s: 60 } ], pads: [ { s: 104, len: 7 } ] },
+			{ go: 81, turn: - 90, w: 11, coins: [ { s: 16, n: 14, u: - 5 } ] },
+			// (the first tent)
+			{ go: 210, w: 13, sights: [ { kind: 'bigtop', s: 24, len: 172 } ], ramps: [ { s: 70, len: 11, rise: 2.8, u: 0, w: 4.4 }, { s: 140, len: 11, rise: 2.8, u: - 6.5, w: 3.6 }, { s: 140, len: 11, rise: 2.8, u: 6.5, w: 3.6 } ],
+				hoops: [ fire( 97, 0, 4.6, 5 ), fire( 167, - 6.5, 4.6, 5 ), fire( 167, 6.5, 4.6, 5 ) ],
+				hazards: mines( [ 46, - 5 ], [ 46, 5 ], [ 60, 0 ], [ 82, - 8.5 ], [ 82, 8.5 ], [ 96, - 6 ], [ 96, 6 ], [ 122, - 10 ], [ 122, 10 ], [ 166, 0 ], [ 178, - 1 ], [ 190, 1 ] ), coins: [ { s: 36, n: 6, u: 9 }, { s: 104, n: 5, u: - 4 } ] },
+			{ go: 90, turn: 100, w: 9, coins: [ { s: 16, n: 14, u: 5 } ], boxes: [ { s: 68 } ] },
+			// (the first coaster)
+			{ go: 130, y: 36, w: 7, coaster: true, pads: [ { s: 24, len: 7 }, { s: 60, len: 7 }, { s: 96, len: 7 } ] },
+			{ go: 85, turn: 60, w: 7, y: 37, coaster: true },
+			{ go: 120, y: 7, w: 7, coaster: true, pads: [ { s: 106, len: 7 } ], coins: [ { s: 24, n: 22, u: 0, sway: 3 } ] },
+			{ loop: 27, over: - 24, w: 6.6, coaster: true },
+			{ go: 60, w: 7, coaster: true, pads: [ { s: 24, len: 7 } ] },
+			{ go: 100, y: 31, w: 9, coaster: true, holes: [ { s: 36, len: 7, u: - 4.8, w: 3 }, { s: 66, len: 7, u: 4.8, w: 3 } ], coins: [ { s: 30, n: 5, u: 4 }, { s: 60, n: 5, u: - 4 } ] },
+			{ go: 85, turn: - 70, w: 7, y: 30, coaster: true, coins: [ { s: 16, n: 18, u: 0, sway: 3 } ] },
+			{ go: 170, tip: 360, w: 6.8, y: 28, coaster: true, coins: [ { s: 24, n: 24, u: 0, sway: 3 } ], pads: [ { s: 150, len: 7 } ] },
+			// (split down the middle: to the left over two gaps through fire, to the right round what's left of the planks, from boost to boost)
+			{ go: 175, w: 11.5, quick: 26, coaster: true, rocks: [ { s: 20, u: 0, r: 1.3 } ], ramps: [ - 6.8, - 6.8 ].map( ( u, i ) => ( { s: 46 + i * 54, len: 10, rise: 2.6, gap: 13, u, w: 5.2 } ) ), hoops: [ fire( 68, - 6.8, 4.4, 6 ), fire( 122, - 6.8, 4.4, 6, true ) ],
+				holes: [ { s: 28, len: 120, u: 0, w: 1.6 }, { s: 50, len: 8, u: 9.4, w: 2.7 }, { s: 76, len: 8, u: 4.2, w: 2.7 }, { s: 102, len: 8, u: 9.4, w: 2.7 }, { s: 128, len: 8, u: 4.2, w: 2.7 } ], pads: [ { s: 60, len: 6, u: 9, w: 1.8 }, { s: 86, len: 6, u: 4.4, w: 1.8 }, { s: 112, len: 6, u: 9, w: 1.8 } ] },
+			// (through a Ferris wheel)
+			{ go: 125, w: 7, quick: 36, coaster: true, ramps: [ { s: 52, len: 11, rise: 2.8, gap: 24 } ], hazards: [ { kind: 'wheel', s: 75, u: 0, hub: 13, r: 20, spokes: 6, every: 14 } ] },
+			{ go: 330, turn: - 280, w: 9, quick: 40, y: 3, coaster: true, hazards: [ ...train( 45, 260, 4.8, 20 ), ...train( 45, 260, 4.8, 20, 0.5 ) ], coins: [ { s: 30, n: 26, u: 3, sway: 3 }, { s: 180, n: 26, u: - 2, sway: 3 } ], pads: [ { s: 60, len: 7 }, { s: 200, len: 7 } ] },
+			// (the ground: a hole in each wall)
+			{ go: 60, w: 11, boxes: [ { s: 40 } ] },
+			{ go: 250, w: 11, walls: [ { s: 24, len: 210, n: 3, every: 21, by: 6.5, gate: 3.4 } ], coins: [ { s: 40, n: 8, u: - 5 }, { s: 110, n: 8, u: 5 }, { s: 180, n: 8, u: 0 } ] },
+			{ go: 113, turn: 125, y: 0.8, w: 9, coins: [ { s: 18, n: 14, u: 5 } ] },
+			// (the lake)
+			{ go: 70, w: 24, y: 0, sea: true, boxes: [ { s: 58, us: [ - 14, - 8, - 3, 3, 8, 14 ], h: 0.5 } ] },
+			{ go: 400, w: 24, turn: - 50, sea: true,
+				hazards: [ [ 30, 60, - 8, 9, 11, 0 ], [ 70, 60, 9, 8, 10, 0.5 ], [ 130, 60, - 4, 13, 13, 0.2 ], [ 190, 60, 10, 8, 10, 0.7 ], [ 220, 60, - 11, 8, 10, 0.1 ], [ 290, 70, 2, 14, 13, 0.6 ] ].map( ( [ s, len, u, by, every, phase ] ) => ( { kind: 'swan', s, len, u, by, every, phase, r: 1.9 } ) ),
+				hoops: [ lakefire( 60, 2 ), lakefire( 110, - 13 ), lakefire( 165, 12 ), lakefire( 215, 0 ), lakefire( 265, - 14 ), lakefire( 265, 14 ), lakefire( 330, - 4 ), fire( 120, 9, 3.6, 12, true ), fire( 222, - 14, 3.6, 12, true ), fire( 335, 14, 3.6, 12, true ) ],
+				coins: [ { s: 48, n: 7, u: - 6, u2: 2 }, { s: 146, n: 8, u: 0, u2: 10 }, { s: 296, n: 8, u: 10, u2: 0 } ] },
+			{ go: 80, w: 12, sea: true, y: 0 },
+			{ go: 60, w: 9, y: 3, pads: [ { s: 40, len: 7 } ] },
+			{ go: 62, turn: - 55, w: 9, coins: [ { s: 18, n: 14, u: - 5 } ] },
+			// (the second tent)
+			{ free: true, w: 13, boxes: [ { s: 24 } ], sights: [ { kind: 'bigtop', s: 34, len: 104 } ], ramps: [ { s: 76, len: 11, rise: 2.8, u: 0, w: 4.4 } ], hoops: [ fire( 103, 0, 4.6, 5, true ) ], hazards: mines( [ 50, 0 ], [ 66, - 7 ], [ 66, 7 ], [ 86, - 7.5 ], [ 86, 7.5 ], [ 102, - 9 ], [ 102, 9 ], [ 126, - 7 ], [ 126, 7 ] ) },
+			// (the second coaster: over and over, and hills)
+			{ go: 130, y: 38, w: 7, coaster: true, pads: [ { s: 24, len: 7 }, { s: 60, len: 7 }, { s: 96, len: 7 } ] },
+			{ go: 142, turn: 135, y: 38, w: 7, coaster: true, coins: [ { s: 16, n: 14, u: 0, sway: 3 } ] },
+			{ go: 260, tip: 720, y: 20, w: 6.8, coaster: true, coins: [ { s: 30, n: 34, u: 0, sway: 3, gap: 5.5 } ], pads: [ { s: 120, len: 7 }, { s: 236, len: 7 } ] },
+			// (three ways over: fire to the left, coins to the right, or straight on along what's left)
+			{ go: 115, w: 9.4, quick: 24, tip: 720, coaster: true, ramps: [ - 5.8, 5.8 ].map( ( u ) => ( { s: 42, len: 11, rise: 2.8, gap: 20, u, w: 3.7 } ) ), hoops: [ fire( 67, - 5.8, 4.6, 6, true ) ], coins: [ { s: 54, n: 7, u: 5.8, h: 3, arc: 1 }, { s: 50, n: 8, u: 0 } ] },
+			// (and planks gone, this side and that, with a train on what's left)
+			{ go: 150, y: 9, w: 9.4, tip: 720, coaster: true, holes: [ { s: 30, len: 9, u: - 5.6, w: 3.8 }, { s: 64, len: 9, u: 5.6, w: 3.8 }, { s: 98, len: 9, u: 0, w: 3.4 } ], coins: [ { s: 26, n: 6, u: 4.5 }, { s: 60, n: 6, u: - 4.5 }, { s: 94, n: 6, u: 6.4 } ] },
+			{ go: 60, y: 19, w: 7, tip: 720, coaster: true, pads: [ { s: 8, len: 7 } ] },
+			{ go: 175, y: 18, w: 7, tip: 1080, coaster: true, coins: [ { s: 24, n: 24, u: 0, sway: 3 } ] },
+			{ go: 85, turn: 70, y: 16, w: 7, tip: 1080, coaster: true, coins: [ { s: 20, n: 18, u: 0, sway: 3 } ] },
+			{ go: 90, y: 3, w: 7, tip: 1080, coaster: true },
+			{ go: 62, turn: 55, w: 9, tip: 1080, y: 3, coins: [ { s: 20, n: 16, u: 5 } ] },
+			{ free: true, w: 9, tip: 1080, y: 3 }
+		], { w: 9, y: 3 } )
 	}
 ];
+
 
 const made = new Map();
 export const getTrack = ( i ) => { if ( ! made.has( i ) ) made.set( i, createTrack( TRACKS[ i ] ) ); return made.get( i ); };

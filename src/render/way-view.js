@@ -34,11 +34,11 @@ export function createWayView( scene, T ) {
 
 	}
 	// ---- the hoops
-	if ( T.hoops.length ) {
+	const plain = T.hoops.filter( ( h ) => ! h.fire ); if ( plain.length ) { // (burning ones: fair-view.js)
 
 		const gold = toon( { rim: 0.5, colorNode: mix( vec3( 1, 0.72, 0.08 ), vec3( 1, 0.96, 0.72 ), step( 0.5, fract( uv().x.mul( 10 ).sub( U.time.mul( 0.7 ) ) ) ) ) } ); gold.emissiveNode = gold.emissiveNode.add( gold.colorNode.mul( float( 0.3 ) ) );
 		const g = new THREE.TorusGeometry( HOOP, 0.24, 9, 40 );
-		for ( const h of T.hoops ) { const o = T.at( h.s ), m = new THREE.Mesh( g, gold ); m.position.set( ...T.place( h.s, h.u, h.h + 0.8 ) ); m.quaternion.setFromRotationMatrix( m4.makeBasis( new THREE.Vector3( ...o.r ).negate(), new THREE.Vector3( ...o.n ), new THREE.Vector3( ...o.f ) ) ); m.castShadow = true; root.add( m ); }
+		for ( const h of plain ) { const o = T.at( h.s ), m = new THREE.Mesh( g, gold ); m.position.set( ...T.place( h.s, h.u, h.h + 0.8 ) ); m.quaternion.setFromRotationMatrix( m4.makeBasis( new THREE.Vector3( ...o.r ).negate(), new THREE.Vector3( ...o.n ), new THREE.Vector3( ...o.f ) ) ); m.castShadow = true; root.add( m ); }
 
 	}
 

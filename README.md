@@ -31,7 +31,7 @@ the more of them; caught half way round, a stumble. At sea, hold Space and let g
 kart faster; a knock or a fall costs some. A "?" box gives an item, and there's room for two: E or a click uses the first (with S or C held, behind you), Q
 swaps them, C looks back (a gamepad: the top button, the right stick pressed, the right stick pulled; on a phone, their pictures and the eye). Up front they're
 to guard with: banana peels or mines (a mine throws everyone near it), slime, a bubble that takes one hit, a guard shell that goes round the kart and takes the next hit from any side. In the middle, shells and homing shells.
-At the back, cans of Turbo Fizz, a golden shell, and the salt missile, which goes for whoever leads. What's coming at you is shown, and heard; a banana dropped behind stops a
+At the back, cans of Turbo Fizz, a golden shell, and the salt missile, which goes for whoever leads (three of them a race, for everyone together). What's coming at you is shown, and heard; a banana dropped behind stops a
 shell, a guard shell or a bubble stops anything.
 
 Karts shove: run into someone harder than they run into you, and they're thrown aside, held up, and lose coins to you. *Tune your kart* shares fifteen points between speed,

@@ -6,6 +6,7 @@ import { createWayView } from '../render/way-view.js';
 import { createCourseView, createItemView } from '../render/course-view.js';
 import { createCaves, createCaps, createFireflies, createSpores } from '../render/cave.js';
 import { createWorld } from '../render/world.js';
+import { createFairView } from '../render/fair-view.js';
 import { createWindView } from '../render/wind-view.js';
 import { createKartView } from '../render/kart-view.js';
 import { createFx } from '../render/fx.js';
@@ -44,7 +45,7 @@ export function createGame( { engine, models, input, me } ) {
 
 		let w = worlds.get( i ); if ( w ) return w;
 		const T = getTrack( i ), home = new THREE.Group(), theme = engine.theme( T.theme ), o = T.at( 0 ); scene.add( home ); createTrackView( home, T ); createWayView( home, T ); const caves = createCaves( home, T ), caps = createCaps( home, T ); if ( theme.lume ) { createSpores( home ); createFireflies( home, T ); } const course = createCourseView( home, T, theme ), drops = createItemView( home );
-		w = { i, T, home, course, caves, caps, drops, wind: createWindView( home, T, theme ), land: createWorld( home, T, theme ), fx: createFx( home, 420 ), tint: T.def.tint ?? 0xffffff, sun: new THREE.Vector3( o.x, o.y, o.z ) }; worlds.set( i, w ); return w;
+		w = { i, T, home, course, caves, caps, drops, wind: createWindView( home, T, theme ), land: createWorld( home, T, theme ), fx: createFx( home, 420 ), tint: T.def.tint ?? 0xffffff, sun: new THREE.Vector3( o.x, o.y, o.z ) }; w.fair = createFairView( home, T, w.land.land ); worlds.set( i, w ); return w;
 
 	};
 	const at = ( d ) => worldOf( R.route[ R.leg( d ).i ] ), dwell = ( v, d ) => { const w = at( d ); if ( v.at !== w ) { v.at = w; w.home.add( v.root ); } };
@@ -52,7 +53,7 @@ export function createGame( { engine, models, input, me } ) {
 	const lay = ( route ) => { const s = route.join(); if ( laid === s ) return; laid = s; for ( const i of new Set( route ) ) worldOf( i ); R = createRoute( route.map( getTrack ) ); R.route = route; key = ''; };
 	// ---- what's picked up and thrown (items.js), and what's said about it
 	const say = ( text ) => { note = { text, t: performance.now() }; }, nameOf = ( id ) => ( id === myId() ? 'you' : bots.find( ( b ) => b.id === id )?.name ?? net?.others.get( id )?.name ?? 'someone' ), teach = ( key ) => { if ( done !== null || auto || told[ key ] || tip.t > 0 ) return; told[ key ] = 1; save( 'told', told ); tip.key = key; tip.t = 5; }; // (each thing once, ever)
-	const BY = { banana: 'Slipped!', mine: 'Boom!', shell: 'Shelled!', seeker: 'Shelled!', star: 'Flattened!', slime: 'Slimed!', cross: 'Ouch!', salt: 'Salted!', roll: 'Bowled over!', stomp: 'Squashed!', bomb: 'Bombed!' }, TINT = { shell: [ 0x37b24d, 0xb2f2bb ], seeker: [ 0xe8362f, 0xffffff ], banana: [ 0xffd21f, 0xfff3b0 ], mine: [ 0xffe27a, 0xff8a1f, 0x3a4152 ], slime: [ 0x8ce04a, 0xd3ff9e ], star: [ 0xffd23f, 0xffffff ], decoy: [ 0xff9a2e, 0xfff4e0 ], salt: [ 0xffffff, 0xdfe9f5 ] };
+	const BY = { banana: 'Slipped!', mine: 'Boom!', shell: 'Shelled!', seeker: 'Shelled!', star: 'Flattened!', slime: 'Slimed!', cross: 'Ouch!', salt: 'Salted!', roll: 'Bowled over!', stomp: 'Squashed!', bomb: 'Bombed!', wall: 'Smack!', swan: 'Honk!', train: 'Choo choo!', wheel: 'Clonk!' }, TINT = { shell: [ 0x37b24d, 0xb2f2bb ], seeker: [ 0xe8362f, 0xffffff ], banana: [ 0xffd21f, 0xfff3b0 ], mine: [ 0xffe27a, 0xff8a1f, 0x3a4152 ], slime: [ 0x8ce04a, 0xd3ff9e ], star: [ 0xffd23f, 0xffffff ], decoy: [ 0xff9a2e, 0xfff4e0 ], salt: [ 0xffffff, 0xdfe9f5 ] };
 	const hurt = ( by ) => { sound.ouch(); jolt = 1; mine.hit(); say( BY[ by ] ?? 'Ouch!' ); }, who = { get id() { return myId(); }, get k() { return k; }, place: 1, of: 1, hold: 1 };
 	const W = createItems( { tell: ( m ) => net?.tell( { ...m, n: M.state.n & 65535, t: M.clock() } ), said( what, q, x, by ) {
 
@@ -90,6 +91,8 @@ export function createGame( { engine, models, input, me } ) {
 	/** through a portal: what the camera remembers goes along */
 	const crossed = ( a, b ) => { gate.map( a.T, b.T, m4 ); cam.on.transformDirection( m4 ); cam.up.transformDirection( m4 ); mine.up.transformDirection( m4 ); if ( done === null ) { sound.warp(); spray( k.d + 1, k.u, k.h + 0.6, { n: 40, speed: 9, up: 3, size: 0.13, life: 0.7, colors: [ b.tint, 0xffffff ] } ); } };
 
+	/** one of a track's own mines, under someone (not one that was dropped: items.js) */
+	const blown = ( q ) => { const l = R.leg( q.d ), near = Math.max( 0, 1 - Math.abs( q.d - k.d ) / 90 ); if ( at( q.d ).fair?.boom( q.d - l.from, q.u ) && near ) { sound.boom( near * 0.8 ); spray( q.d, q.u, q.h + 0.5, { n: 60, speed: 12, up: 7, size: 0.2, life: 0.9, colors: [ 0xffe27a, 0xff8a1f, 0x3a4152 ] } ); } };
 	function step( inp, others, free, hit ) {
 
 		Object.assign( prev, { d: k.d, u: k.u, h: k.h, a: k.a } );
@@ -103,6 +106,10 @@ export function createGame( { engine, models, input, me } ) {
 		if ( k.sprung ) { const l = R.leg( k.d ); at( k.d ).caps?.bounce( k.d - l.from, k.u ); sound.spring( Math.min( 12, k.sprung * 0.6 ) ); spray( k.d, k.u, k.h, { n: 14, speed: 5, up: 3, life: 0.5, colors: [ 0xffffff, 0xffe27a ] } ); }
 		if ( k.leapt ) { sound.jump( true ); sound.splash(); spray( k.d, k.u, k.h, { n: 34, speed: 5, up: 7, size: 0.16, life: 0.8, g: 14, colors: [ 0xffffff, 0x9fe4ff, 0x58dcd2 ] } ); }
 		if ( k.big && ! k.ground && k.mode !== 2 && over0 !== 1 ) teach( 'flip' ); over0 = k.big && ! k.ground ? 1 : 0;
+		if ( k.burst ) { sound.boom( 0.2 ); spray( k.d, k.u, 2.4, { n: 60, speed: 11, up: 5, size: 0.24, life: 1, colors: [ 0xff5fa2, 0x2fa8e8, 0xffb52e, 0xffffff ] } ); }
+		if ( k.holed ) { sound.holed(); sound.boost(); say( 'Clean through!' ); }
+		if ( k.wheeled ) { sound.holed(); sound.boost(); say( 'Through the wheel!' ); }
+		if ( k.hurt === 'swan' || k.hurt === 'train' ) sound.honk(); if ( k.hurt === 'mine' ) blown( k );
 		if ( k.hurt ) { hurt( k.hurt ); spray( k.d, k.u, k.h + 0.6, { n: 20, speed: 7, up: 4, size: 0.13, life: 0.6, colors: [ 0xffd23f, 0xffffff ] } ); }
 		if ( k.turned ) { // (a boat, a plane, a kart again)
 
@@ -110,6 +117,7 @@ export function createGame( { engine, models, input, me } ) {
 			spray( k.d, k.u, k.h + 0.4, k.mode === 1 ? { n: 40, speed: 5, up: 5, size: 0.16, life: 0.8, g: 14, colors: [ 0xffffff, 0x9fe4ff, 0x58dcd2 ] } : { n: 22, speed: 5, up: 2, life: 0.5, size: 0.12, colors: [ 0xffffff, 0xffe27a ] } ); if ( k.mode === 1 ) sound.splash();
 
 		}
+		if ( k.fired ) { sound.flame(); spray( k.d + 1, k.u, k.h + 0.8, { n: 46, speed: 9, up: 3, size: 0.17, life: 0.7, g: 1, colors: [ 0xff4a12, 0xffa21f, 0xfff0a0 ] } ); }
 		if ( k.hooped ) { sound.hoop(); sound.boost(); spray( k.d + 1, k.u, k.h + 0.8, { n: 26, speed: 7, up: 1, size: 0.13, life: 0.6, g: 2, colors: [ 0xffd23f, 0xffffff ] } ); }
 		if ( k.level > level ) sound.spark( k.level );
 		if ( k.gave ) { sound.boost(); }
@@ -159,7 +167,7 @@ export function createGame( { engine, models, input, me } ) {
 			if ( racing ) for ( const b of bots ) {
 
 				Object.assign( b, { pd: b.k.d, pu: b.k.u, ph: b.k.h, pa: b.k.a } );
-				b.k.pace = b.pace + ( b.done === null ? Math.max( - 0.05, Math.min( 0.035, ( k.d - b.k.d ) / 1200 ) ) : - 0.2 ); stepKart( R, b.k, b.drive( R, b.k, b.wants ), DT * pace() );
+				b.k.pace = b.pace + ( b.done === null ? Math.max( - 0.05, Math.min( 0.035, ( k.d - b.k.d ) / 1200 ) ) : - 0.2 ); stepKart( R, b.k, b.drive( R, b.k, b.wants ), DT * pace() ); if ( b.k.hurt === 'mine' ) blown( b.k );
 				draft( R, b.k, [ mineAs, ...bots.filter( ( c ) => c !== b ).map( ( c ) => ( { d: c.k.d, u: c.k.u, h: c.k.h, vd: speedAlong( c.k ) } ) ) ], DT * pace() );
 				if ( S.opts.collide ) { bump( R, b.k, mineAs ); bots.forEach( ( c, i ) => { if ( c !== b && ! c.k.out ) bump( R, b.k, were[ i ] ); } ); }
 
@@ -256,7 +264,7 @@ export function createGame( { engine, models, input, me } ) {
 		/** the picture: what's through the portal, if there's one to be seen, then all the rest */
 		draw() {
 
-			const dress = ( w, p ) => { w.caves?.update( p ); w.caps?.update( p ); w.wind?.update( p ); w.course.update( p, title || M.state.phase === 'lobby' ? null : W.gone( w.T ) ); w.drops.update( w.T, W.things.flatMap( ( t ) => { const l = R.leg( t.d ); return l.T === w.T ? { ...t, d: t.d - l.from } : []; } ) ); };
+			const dress = ( w, p ) => { w.caves?.update( p ); w.caps?.update( p ); w.wind?.update( p ); w.fair?.update( p ); w.course.update( p, title || M.state.phase === 'lobby' ? null : W.gone( w.T ) ); w.drops.update( w.T, W.things.flatMap( ( t ) => { const l = R.leg( t.d ); return l.T === w.T ? { ...t, d: t.d - l.from } : []; } ) ); };
 			const e = beyond && gate.aim( camera, beyond[ 0 ].T, beyond[ 1 ].T, beyond[ 2 ] );
 			if ( e ) { show( beyond[ 1 ] ); beyond[ 1 ].land.update( e.position ); dress( beyond[ 1 ], e.position ); gate.root.visible = false; engine.through( e, gate.rect ); gate.root.visible = true; }
 			show( main ); main.land.update( camera.position ); dress( main, camera.position ); engine.render();

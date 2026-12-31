@@ -39,7 +39,7 @@ const SHAPES = {
 };
 const HAZARDS = { garden: { cross: 'ladybug', roll: 'ladybug', stomp: 'ladybug' }, candy: { cross: 'gumball', roll: 'gumball', stomp: 'donut' }, peaks: { cross: 'snowball', roll: 'snowball', stomp: 'icicle' }, bay: { cross: 'crab', roll: 'coconut', stomp: 'coconut', sea: 'fin' }, jungle: { cross: 'frog', roll: 'boulder', chase: 'boulder', stomp: 'idol', sea: 'croc', swing: 'blade', spikes: 'spikes' }, shrooms: { cross: 'glowsnail', roll: 'puffball', stomp: 'puffball' }, sky: { cross: 'gumball', roll: 'gumball', stomp: 'gumball' } }, ROUND = new Set( [ 'puffball', 'gumball', 'snowball', 'boulder' ] );
 // (what stands in the way: which of props.js's, and how big for one 1 m round)
-const BLOCKS = { garden: [ 'shroom', 0.85 ], candy: [ 'gumdrops', 0.8 ], peaks: [ 'crystals', 0.95 ], bay: [ 'conch', 0.72 ], jungle: [ 'canopy', 0.8 ], shrooms: [ 'puffs', 0.95 ], sky: [ 'balloons', 0.9 ] }, SPRINGS = { garden: [ 0xe8362f, 0xfff4fb ], candy: [ 0x5fd6c4, 0xffffff ], peaks: [ 0x7a5cff, 0xeafaff ], bay: [ 0xffb52e, 0xffffff ], jungle: [ 0xff7a1f, 0xfff3c4 ], shrooms: [ 0xff3f8e, 0xfff2fb ] };
+const BLOCKS = { garden: [ 'shroom', 0.85 ], candy: [ 'gumdrops', 0.8 ], peaks: [ 'crystals', 0.95 ], bay: [ 'conch', 0.72 ], jungle: [ 'canopy', 0.8 ], shrooms: [ 'puffs', 0.95 ], sky: [ 'balloons', 0.9 ], carnival: [ 'balloons', 0.9 ] }, SPRINGS = { garden: [ 0xe8362f, 0xfff4fb ], candy: [ 0x5fd6c4, 0xffffff ], peaks: [ 0x7a5cff, 0xeafaff ], bay: [ 0xffb52e, 0xffffff ], jungle: [ 0xff7a1f, 0xfff3c4 ], shrooms: [ 0xff3f8e, 0xfff2fb ] };
 
 export function createCourseView( scene, T, theme ) {
 
@@ -136,11 +136,12 @@ export function createCourseView( scene, T, theme ) {
 	// ---- pits: a striped rim, walls going down into the dark
 	const holes = T.holes.filter( ( h ) => h.w <= 50 ); if ( holes.length ) {
 
-		const pit = quads(), rim = quads(), D = 3;
+		const pit = quads(), rim = quads();
 		for ( const h of holes ) {
 
+			const thin = !! T.inside( T.coasters, h.s ), D = thin ? 0.9 : 3; // (a coaster's planks: right through, and out below)
 			const n = Math.ceil( h.len / 2 ), a = h.u - h.w, b = h.u + h.w; let was = null;
-			for ( let i = 0; i <= n; i ++ ) { const s = h.s + h.len * i / n, o = T.frame( s, h.u ), now = { s, a: T.place( s, a, 0 ), b: T.place( s, b, 0 ), A: T.place( s, a, - D ), B: T.place( s, b, - D ), ra: T.place( s, a - 0.45, 0.05 ), rb: T.place( s, b + 0.45, 0.05 ), ia: T.place( s, a, 0.05 ), ib: T.place( s, b, 0.05 ) }; if ( was ) { const v = [ 0, 0, D, 0, 0, 0, D, 0 ]; pit.quad( was.a, was.A, now.a, now.A, o.r, v ); pit.quad( was.b, was.B, now.b, now.B, o.r.map( ( c ) => - c ), v ); pit.quad( was.A, was.B, now.A, now.B, o.n, [ D, 0, D, 0, D, 0, D, 0 ] ); const e = [ 0, was.s, 1, was.s, 0, s, 1, s ]; rim.quad( was.ra, was.ia, now.ra, now.ia, o.n, e ); rim.quad( was.ib, was.rb, now.ib, now.rb, o.n, e ); } was = now; }
+			for ( let i = 0; i <= n; i ++ ) { const s = h.s + h.len * i / n, o = T.frame( s, h.u ), now = { s, a: T.place( s, a, 0 ), b: T.place( s, b, 0 ), A: T.place( s, a, - D ), B: T.place( s, b, - D ), ra: T.place( s, a - 0.45, 0.05 ), rb: T.place( s, b + 0.45, 0.05 ), ia: T.place( s, a, 0.05 ), ib: T.place( s, b, 0.05 ) }; if ( was ) { const v = [ 0, 0, D, 0, 0, 0, D, 0 ]; pit.quad( was.a, was.A, now.a, now.A, o.r, v ); pit.quad( was.b, was.B, now.b, now.B, o.r.map( ( c ) => - c ), v ); if ( ! thin ) pit.quad( was.A, was.B, now.A, now.B, o.n, [ D, 0, D, 0, D, 0, D, 0 ] ); const e = [ 0, was.s, 1, was.s, 0, s, 1, s ]; rim.quad( was.ra, was.ia, now.ra, now.ia, o.n, e ); rim.quad( was.ib, was.rb, now.ib, now.rb, o.n, e ); } was = now; }
 			for ( const [ s, d ] of [ [ h.s, 1 ], [ h.s + h.len, - 1 ] ] ) { const o = T.frame( s, h.u ); pit.quad( T.place( s, a, 0 ), T.place( s, a, - D ), T.place( s, b, 0 ), T.place( s, b, - D ), o.f.map( ( c ) => d * c ), [ 0, 0, D, 0, 0, 0, D, 0 ] ); rim.quad( T.place( s - ( d > 0 ? 0.45 : 0 ), a - 0.45, 0.05 ), T.place( s - ( d > 0 ? 0.45 : 0 ), b + 0.45, 0.05 ), T.place( s + ( d > 0 ? 0 : 0.45 ), a - 0.45, 0.05 ), T.place( s + ( d > 0 ? 0 : 0.45 ), b + 0.45, 0.05 ), o.n, [ 0, 0, 0, h.w * 2, 0, 0, 0, h.w * 2 ] ); }
 
 		}
@@ -184,7 +185,7 @@ export function createCourseView( scene, T, theme ) {
 	const lamp = theme.lume ? toon( { rim: 0.35, colorNode: attribute( 'color', 'vec3' ) } ) : null; if ( lamp ) lamp.emissiveNode = lamp.emissiveNode.add( lamp.colorNode.mul( 0.5 ) );
 	for ( const q of T.hazards ) {
 
-		if ( q.kind === 'bomb' || q.kind === 'twister' ) continue; // (wind-view.js)
+		if ( [ 'bomb', 'twister', 'mine', 'wall', 'swan', 'train', 'wheel' ].includes( q.kind ) ) continue; // (wind-view.js, fair-view.js)
 		if ( q.kind === 'geyser' ) { const m = add( new THREE.CylinderGeometry( 0.8, 1, 1, 18, 1 ).translate( 0, 0.5, 0 ), foam ), r = add( new THREE.TorusGeometry( 1, 0.12, 8, 30 ).rotateX( Math.PI / 2 ), kerbMat, false ); stand( T, m, q.s, q.u, - 0.2 ); stand( T, r, q.s, q.u, 0.15 ); r.scale.setScalar( q.r ); moving.push( { q, m, r } ); continue; }
 		if ( q.kind === 'spikes' ) { // (a plate with a painted rim, and they come up through it)
 

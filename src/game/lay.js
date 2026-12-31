@@ -5,13 +5,13 @@
 //     stretch: { go: m, turn: ° (+ right), y: how high at its end, w: half as wide as the road is at its end, tip: ° it's leaned over by
 //                at its end (+ to the right; 90: a wall, 180: a ceiling), free,
 //                loop: r, over: dx     (instead: once up and over, coming down beside itself)
-//                sea, field, ice: true (all of it), open: true (no walls: fall out), air: true | { u, w } (T.airs), tube: { r } and bouncy: true (course.js)
-//                coins, boxes, pads, ramps, holes, decks, mounds, springs, rocks, hazards, hoops, waves, sights, shorts, winds, gales, blimps: [ { s, … } ]  (s: from its start;
+//                sea, field, ice: true (all of it), open: true (no walls: fall out), air: true | { u, w } (T.airs), tube: { r } and bouncy: true (course.js); coaster: true (rails: track.js)
+//                coins, boxes, pads, ramps, holes, decks, mounds, springs, rocks, hazards, hoops, waves, sights, shorts, winds, gales, blimps, walls: [ { s, … } ]  (s: from its start;
 //                quick: as wide as it gets within so many m; sights: only to look at, sights.js) }
 const { sin, cos, PI, max, round } = Math, TURN = PI / 180, STEP = 18;
-export const LISTS = [ 'coins', 'boxes', 'pads', 'ramps', 'holes', 'decks', 'mounds', 'springs', 'rocks', 'hazards', 'hoops', 'waves', 'sights', 'shorts', 'winds', 'gales', 'blimps' ];
+export const LISTS = [ 'coins', 'boxes', 'pads', 'ramps', 'holes', 'decks', 'mounds', 'springs', 'rocks', 'hazards', 'hoops', 'waves', 'sights', 'shorts', 'winds', 'gales', 'blimps', 'walls' ];
 /** what a whole stretch is */
-export const SPANS = [ 'sea', 'field', 'ice', 'open', 'air', 'tube', 'bouncy' ];
+export const SPANS = [ 'sea', 'field', 'ice', 'open', 'air', 'tube', 'bouncy', 'coaster' ];
 const ease = ( k ) => k * k * ( 3 - 2 * k );
 export function lay( list, { w = 8, y = 3 } = {} ) {
 
@@ -49,7 +49,7 @@ export function lay( list, { w = 8, y = 3 } = {} ) {
 		for ( const q of free ) q.go = 0; let a = 0; for ( const q of legs ) { if ( q.free ) q.way = [ - sin( a ), cos( a ) ]; a += ( q.turn ?? 0 ) * TURN; }
 		const e = walk(), [ p, q ] = free.map( ( f ) => f.way ), det = p[ 0 ] * q[ 1 ] - p[ 1 ] * q[ 0 ];
 		free[ 0 ].go = ( - e.x * q[ 1 ] + e.z * q[ 0 ] ) / det; free[ 1 ].go = ( - p[ 0 ] * e.z + p[ 1 ] * e.x ) / det;
-		for ( const f of free ) if ( ! ( f.go > 30 ) ) throw new Error( `free ones come out ${ free.map( ( g ) => g.go.toFixed( 0 ) ) }` );
+		for ( const f of free ) if ( ! ( f.go > 30 && f.go < 5000 ) ) throw new Error( `free ones come out ${ free.map( ( g ) => g.go.toFixed( 0 ) ) }` );
 
 	}
 	const pts = [], end = walk( ( p ) => pts.push( p ) ), out = { points: pts.map( ( p ) => [ p.x, p.y, p.z, p.w, p.up ] ), raw: end.s, turned: end.a / TURN, marks: legs.map( ( q ) => q.from ) };

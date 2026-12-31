@@ -20,6 +20,12 @@
 //            [ { kind: 'swing', s, u, r, every, phase } ]                   to and fro over the road from HANG up: low only in the middle of it
 //            [ { kind: 'spikes', s, u, r, every, phase } ]                  up out of the floor, and gone again; they peep out first
 //            [ { kind: 'twister', s, u, by, every, r, up } ]                to and fro across, and up with you
+//            [ { kind: 'mine', s, u, r, by?, every? } ]                    lying there; throws you up
+//            [ { kind: 'swan', s, len, u, by, every, r } ]                  round and round on the water, len long and by to either side
+//            [ { kind: 'train', s, len, u, by, every, r } ]                 a car of a runaway train, down the track at you on one side of it, on the other the next time
+//            [ { kind: 'wheel', s, u, hub, r, spokes, every } ]             a great wheel across the way, turning, its hub so high: to be jumped through, between two spokes ( C.wheel )
+//   walls:   [ { s, len, n, every, u?, by, gate } ]                       n of them, one after another down the road at you, right across it, each with a hole gate m to
+//              either side of its middle, somewhere else each time ( kind: 'wall' ): through it, or through the wall
 //   blimps:  [ { s, len, n, every, phase?, abreast?, u?, by?, r?, up?, side? } ]             an airship: along over the road, up m high, dropping n times abreast bombs as it goes, by m to either
 //              side; then back round beside it, and again. Each bomb is a hazard ( kind: 'bomb' ): it falls for FALL s, and where it lands r m go up for BLAST s
 //   winds:   [ { s, len, u, h, r?, round?, turns? } ]                      in the air, a stream that carries whoever's in it, fast; its middle goes round turns times, round m out
@@ -27,6 +33,7 @@
 //   createCourse( T, def )  → { surf( s, u, h, o ) → { h, kind } (kind: ROAD, SEA, FIELD, DECK; h null: none), … }
 const { max, min, abs, cos, sin, atan2, hypot, PI, floor, sign } = Math;
 export const clock = { t: 0 }, ROAD = 0, SEA = 1, FIELD = 2, DECK = 3, STEP_UP = 0.6;
+export const WAYS = [ - 1, - 0.5, 0, 0.5, 1 ], FOAM = 6.5; // where a wall's hole can be; m: how high it is
 export const FALL = 1.5, BLAST = 0.35, OVER = 0.62; // s, s; how much of its round a blimp is over the road
 export const LONG_WAVE = 9, SIDES = 0.9, HANG = 11, REACH = 1.05; // (HANG: m, what a swing hangs from; REACH: how far it swings, rad)  // m: a wave, from its crest to where it's flat; a kart, from its middle to its side
 const CUT = 32, ease = ( k ) => k * k * ( 3 - 2 * k ), mod = ( v, n ) => ( v % n + n ) % n;
@@ -77,7 +84,8 @@ export function createCourse( T, def ) {
 	for ( const q of shorts ) if ( q.caps ) { const R = q.w + 1, clear = ( s ) => abs( q.u( s ) ) + q.rim < base( s ).wall + 0.4; let a = q.from, z = q.to; while ( clear( a ) ) a += 0.5; while ( clear( z ) ) z -= 0.5; const n = Math.round( ( z - a ) / ( R * 1.05 ) ); for ( let i = 0; i <= n; i ++ ) { const s = a + ( z - a ) * i / n; caps.push( { s, u: q.u( s ), r: R, up: q.caps, cap: true, short: q } ); } }
 	const blimps = ( def.blimps ?? [] ).map( ( q ) => ( { u: 0, by: 6, r: 3.6, up: 23, side: 1, phase: 0, abreast: 1, ...q } ) ), winds = ( def.winds ?? [] ).map( ( q ) => ( { r: 4, round: 0, turns: 0, ...q } ) ), gales = def.gales ?? [];
 	const bombs = blimps.flatMap( ( q ) => Array.from( { length: q.n * q.abreast }, ( _, j ) => { const i = Math.floor( j / q.abreast ), k = ( i + 0.5 + 0.5 * ( j % q.abreast ) / q.abreast ) / q.n; return { kind: 'bomb', s: q.s + q.len * k, u: q.u + q.by * sin( i * 2.4 + 0.6 + PI * 2 * ( j % q.abreast ) / q.abreast ), r: q.r, every: q.every, phase: q.phase + 1 - OVER * k, up: q.up }; } ) );
-	const lists = { caps, tops, holes, mounds: def.mounds ?? [], springs: def.springs ?? [], rocks: def.rocks ?? [], hazards: [ ...( def.hazards ?? [] ), ...bombs ].map( ( q, id ) => ( { by: 0, len: 0, phase: 0, ...q, id } ) ) };
+	const foams = ( def.walls ?? [] ).flatMap( ( q ) => Array.from( { length: q.n }, ( _, i ) => ( { kind: 'wall', u: 0, gate: 3.2, ...q, i, r: 1, phase: i / q.n } ) ) );
+	const lists = { caps, tops, holes, mounds: def.mounds ?? [], springs: def.springs ?? [], rocks: def.rocks ?? [], hazards: [ ...( def.hazards ?? [] ), ...bombs, ...foams ].map( ( q, id ) => ( { by: 0, len: 0, phase: 0, every: 4, ...q, id } ) ) };
 	// (in cuts along it: only what's near is looked at)
 	const cuts = Array.from( { length: Math.ceil( L / CUT ) + 1 }, () => ( { caps: [], tops: [], holes: [], mounds: [], springs: [], rocks: [], hazards: [] } ) ), n = cuts.length;
 	for ( const [ k, l ] of Object.entries( lists ) ) for ( const q of l ) { const r = q.r ?? 0; for ( let i = floor( ( q.s - r - 4 ) / CUT ); i <= floor( ( q.s + ( q.len ?? 0 ) + r + 4 ) / CUT ); i ++ ) cuts[ mod( i, Math.ceil( L / CUT ) ) ][ k ].push( q ); }
@@ -114,9 +122,13 @@ export function createCourse( T, def ) {
 		/** where a hazard is at t: { s, u, h, on } */
 		where( q, t = clock.t, o = {} ) {
 
-			const a = t / q.every + q.phase, k = a - floor( a ); o.s = q.s; o.u = q.u ?? 0; o.h = 0; o.on = true; o.k = k;
+			const a = t / q.every + q.phase, k = a - floor( a ); o.s = q.s; o.u = q.u ?? 0; o.h = 0; o.on = true; o.k = k; o.n = floor( a );
 			if ( q.kind === 'cross' || q.kind === 'twister' ) { o.u += q.by * sin( a * PI * 2 ); o.v = cos( a * PI * 2 ); }
 			else if ( q.kind === 'roll' ) { o.s = q.s + q.len * ( 1 - k ); o.u += q.by * sin( k * PI * 2 + floor( a ) * 2.4 ); }
+			else if ( q.kind === 'wall' ) { o.s = q.s + q.len * ( 1 - k ); o.way = mod( o.n * 3 + q.i * 2 + ( mod( o.n, 7 ) > 3 ? 1 : 0 ), 5 ); o.u += q.by * WAYS[ o.way ]; o.on = k > 0.05 && k < 0.95; o.h = - FOAM * ( 1 - ease( max( 0, min( 1, k * 20, ( 1 - k ) * 20 ) ) ) ); }
+			else if ( q.kind === 'train' ) { o.s = q.s + q.len * ( 1 - k ); o.u += q.by * ( mod( o.n, 2 ) ? 1 : - 1 ); o.on = k > 0.02 && k < 0.98; }
+			else if ( q.kind === 'swan' ) { o.s = q.s + q.len * ( 0.5 + 0.5 * sin( a * PI * 2 ) ); o.u += q.by * cos( a * PI * 2 ); }
+			else if ( q.kind === 'mine' && q.by ) o.u += q.by * sin( a * PI * 2 );
 			else if ( q.kind === 'stomp' ) { const up = 7; o.h = k < 0.55 ? up : k < 0.62 ? up * ( 1 - ( ( k - 0.55 ) / 0.07 ) ** 2 ) : k < 0.78 ? 0 : up * ease( ( k - 0.78 ) / 0.22 ); }
 			else if ( q.kind === 'chase' ) { o.s = q.s + q.len * k; o.u += q.by * sin( k * PI * 2 + floor( a ) * 2.4 ); }
 			else if ( q.kind === 'swing' ) { o.a = REACH * sin( a * PI * 2 ); o.u += HANG * sin( o.a ); o.h = HANG * ( 1 - cos( o.a ) ); }
@@ -127,7 +139,13 @@ export function createCourse( T, def ) {
 
 		},
 		/** the hazard they're in, or null */
-		danger( s, u, h ) { s = wrap( s ); for ( const q of near( s ).hazards ) { const o = C.where( q, clock.t, spot ); if ( o.on && hypot( gap( o.s, s ), du( s, o.u, u ) ) < q.r + SIDES * 0.7 && ( q.kind === 'geyser' || q.kind === 'spikes' ? h < 1.2 : h < o.h + q.r * 1.7 && h > o.h - 1.6 ) ) return q; } return null; },
+		danger( s, u, h ) { s = wrap( s ); for ( const q of near( s ).hazards ) { if ( q.kind === 'wall' || q.kind === 'wheel' ) continue; const o = C.where( q, clock.t, spot ); if ( o.on && hypot( gap( o.s, s ), du( s, o.u, u ) ) < q.r + SIDES * 0.7 && ( q.kind === 'geyser' || q.kind === 'spikes' ? h < 1.2 : h < o.h + q.r * 1.7 && h > o.h - 1.6 ) ) return q; } return null; },
+		/** a wall they're at: { q, through: at its hole? }, or null */
+		foam( s, u, h ) { s = wrap( s ); for ( const q of near( s ).hazards ) if ( q.kind === 'wall' ) { const o = C.where( q, clock.t, spot ); if ( o.on && abs( gap( o.s, s ) ) < 1 && h < FOAM ) return { q, through: abs( u - o.u ) < q.gate - 0.5 }; } return null; },
+		/** is a wheel's spoke there at t? */
+		spoke( q, u, h, t = clock.t ) { const x = u - ( q.u ?? 0 ), y = h + 0.7 - q.hub, each = PI * 2 / q.spokes, a = mod( atan2( x, y ) - ( t / q.every + ( q.phase ?? 0 ) ) * PI * 2 + each / 2, each ) - each / 2; return hypot( x, y ) * abs( sin( a ) ) < 1; },
+		/** a wheel they go through, from s − ds to s: { q, through: between its spokes? }, or null */
+		wheel( s, ds, u, h ) { s = wrap( s ); for ( const q of near( s ).hazards ) if ( q.kind === 'wheel' && s >= q.s && s - ds < q.s && h > - 1 ) return { q, through: ! C.spoke( q, u, h ) }; return null; },
 		/** the stream there: { q, u, h, r, du, dh (how its middle goes, a metre along) }, or null */
 		wind( s, o = {} ) { s = wrap( s ); const q = winds.length ? inside( winds, s ) : null; if ( ! q ) return null; const a = PI * 2 * q.turns * ( s - q.s ) / q.len, w = PI * 2 * q.turns / q.len; o.q = q; o.r = q.r; o.u = q.u + q.round * sin( a ); o.h = q.h - q.round * cos( a ); o.du = q.round * w * cos( a ); o.dh = q.round * w * sin( a ); return o; },
 		/** how fast a gale takes them across there now, m/s, + right */

@@ -36,7 +36,7 @@ const PLAIN = tuned();
 /** tune: from tune.js */
 export const newKart = ( d = 0, u = 0, tune = PLAIN ) => ( { tune,
 	d, s: d, u, h: 0, a: 0, v: 0, w: 0, vh: 0, ground: true, air: 0, slide: 0, charge: 0, level: 0, boost: 0, held: false, was: false, out: 0, steer: 0, pace: 1, spin: 0, last: null, swing: 0, ghost: 0, mode: 0, wings: false, tow: 0, draft: 0, rest: 0,
-	big: false, trick: 0, flip: 0, tricks: 0, turns: 0, dip: 0, soft: 0, coins: 0, items: [], knock: 0, bashed: 0, hopped: false, sunk: false, blown: false, reel: 0, crawl: 0, shoved: 0, won: false, dizzy: 0, star: 0, bubble: 0, slime: 0,
+	big: false, trick: 0, flip: 0, tricks: 0, turns: 0, dip: 0, soft: 0, coins: 0, items: [], knock: 0, bashed: 0, hopped: false, sunk: false, blown: false, thru: 0, gift: 0, holed: false, fired: false, wheeled: false, reel: 0, crawl: 0, shoved: 0, won: false, dizzy: 0, star: 0, bubble: 0, slime: 0,
 	hit: 0, landed: 0, gave: 0, linked: false, turned: false, hooped: false, slung: false, padded: false, sprung: 0, leapt: false, did: 0, botched: false, hurt: null, popped: false
 } );
 export const lapOf = ( T, k ) => T.lap( k.d );
@@ -50,15 +50,15 @@ export function strike( k, by = 'item' ) {
 	if ( k.star || k.ghost || k.dizzy || k.out ) return false;
 	if ( k.bubble ) { k.bubble = 0; k.ghost = 0.7; k.popped = true; return false; }
 	const hard = by === 'salt';
-	Object.assign( k, { dizzy: ( hard ? 1.7 : 1.05 ) * k.tune.daze, slide: 0, charge: 0, level: 0, boost: 0, trick: 0, tricks: 0, dip: 0, held: false, v: k.v * ( hard ? KEEPS.salt : KEEPS.else ), w: k.w * 0.3 - sign( k.u ) * 2.5, hurt: by, crawl: hard ? CRAWL.salt : CRAWL.else } ); k.coins -= LOST( k.coins, hard ? 2 : 1 ); if ( ( by === 'mine' || by === 'bomb' ) && k.mode !== 2 ) { launch( k, 9 ); k.big = false; } return true; // (a mine throws them up, and so does a bomb)
+	Object.assign( k, { dizzy: ( hard ? 1.7 : 1.05 ) * k.tune.daze, slide: 0, charge: 0, level: 0, boost: 0, trick: 0, tricks: 0, dip: 0, held: false, v: k.v * ( hard ? KEEPS.salt : KEEPS.else ), w: k.w * 0.3 - sign( k.u ) * 2.5, hurt: by, crawl: hard ? CRAWL.salt : CRAWL.else } ); k.coins -= LOST( k.coins, hard ? 2 : 1 ); if ( ( by === 'mine' || by === 'bomb' || by === 'wheel' ) && k.mode !== 2 ) { launch( k, 9 ); k.big = false; } return true; // (a mine throws them up, and so does a bomb; a wheel's spoke, on over the gap)
 
 }
 
 const at = {}, sf = {}, bl = {}, wind = {};
 export function stepKart( T, k, i, dt = DT ) {
 
-	k.hit = k.landed = k.gave = k.sprung = k.did = 0; k.linked = k.turned = k.hooped = k.leapt = k.botched = k.popped = k.won = false; k.shoved = 0; k.hurt = null; k.swing = max( 0, k.swing - dt ); if ( k.last && ( k.last.t += dt ) > LINK ) k.last = null;
-	for ( const q of [ 'ghost', 'star', 'bubble', 'slime', 'soft', 'knock', 'bashed', 'reel' ] ) if ( k[ q ] ) k[ q ] = max( 0, k[ q ] - dt );
+	k.hit = k.landed = k.gave = k.sprung = k.did = 0; k.burst = k.holed = k.wheeled = k.fired = k.linked = k.turned = k.hooped = k.leapt = k.botched = k.popped = k.won = false; k.shoved = 0; k.hurt = null; k.swing = max( 0, k.swing - dt ); if ( k.last && ( k.last.t += dt ) > LINK ) k.last = null;
+	for ( const q of [ 'ghost', 'star', 'bubble', 'slime', 'soft', 'knock', 'bashed', 'reel', 'thru' ] ) if ( k[ q ] ) k[ q ] = max( 0, k[ q ] - dt );
 	if ( k.dizzy && ! ( k.dizzy = max( 0, k.dizzy - dt ) ) ) k.ghost = max( k.ghost, 1.4 );
 	const tap = i.drift && ! k.was; k.was = !! i.drift;
 	if ( k.out ) { // (fallen: lifted back to where there's road again)
@@ -124,7 +124,7 @@ export function stepKart( T, k, i, dt = DT ) {
 		else if ( k.boost || k.star ) k.v += 46 * dt * ( 1.05 - k.v / top );
 		else if ( gas && k.spin <= 0 ) k.v += ACC * k.tune.acc * ( k.reel ? 0.35 : 1 ) * gas * dt * ( 1.05 - max( 0, k.v ) / top ); // (quick off the line, the last of it a while coming)
 		else k.v -= sign( k.v ) * min( abs( k.v ), 6 * dt );
-		k.v -= G * at.f[ 1 ] * cos( k.a ) * 0.35 * dt;
+		k.v -= G * at.f[ 1 ] * cos( k.a ) * ( at.coast && at.f[ 1 ] * cos( k.a ) < 0 ? 0.9 : 0.35 ) * dt; // (down a coaster's drop: faster and faster)
 
 	}
 
@@ -174,7 +174,6 @@ export function stepKart( T, k, i, dt = DT ) {
 
 		const most = T.top( k.d ), low = max( 0, next ?? 0 ), ask = max( - 1, min( 1, i.lift ?? 0 ) ); k.vh += ( ask * CLIMB - k.vh ) * min( 1, dt * 4 ); k.h += k.vh * dt;
 		if ( k.h > most ) { k.h = min( T.lid( k.d ), max( most, k.h - 16 * dt ) ); k.vh = min( 0, k.vh ); } if ( k.h < low ) { if ( air.w && ask < - 0.5 && next !== null && T.into( k.d, air ) > 25 ) { k.wings = false; k.ground = true; } k.h = low; k.vh = max( 0, k.vh ); }
-		if ( ds > 0 && T.hooped( k.d, ds, k.u, k.h ) ) { k.hooped = true; give( k, 1.4 ); }
 
 	} else if ( k.ground ) {
 
@@ -198,6 +197,11 @@ export function stepKart( T, k, i, dt = DT ) {
 		}
 
 	}
+	const hoop = ds > 0 && T.hooped( k.d, ds, k.u, k.h ); if ( hoop ) { k.hooped = true; k.fired = !! hoop.fire; give( k, hoop.fire ? 2 : 1.4 ); k.coins = min( COINS, k.coins + ( hoop.coins ?? 0 ) ); if ( hoop.item ) k.gift ++; }
+	// (a great wheel: between its spokes, a boost)
+	const wheel = ds > 0 && T.wheel( k.d, ds, k.u, k.h ); if ( wheel ) { if ( wheel.through ) { k.wheeled = true; give( k, 1.6 ); } else strike( k, 'wheel' ); }
+	// (a wall of foam: through its hole, a boost; through the wall itself, a knock)
+	const foam = ! fly && ! k.thru && T.foam( k.d, k.u, k.h ); if ( foam ) { k.thru = 0.5; if ( foam.through ) { k.holed = true; give( k, 1.2 ); } else { strike( k, 'wall' ); k.burst = true; } }
 	k.s = T.wrap( k.d );
 
 }

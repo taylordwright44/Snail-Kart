@@ -15,7 +15,7 @@ export function createDriver( { skill = 1, lane = 0, rand = Math.random } = {} )
 	/** how bad it is to steer for u, seen from here */
 	const cost = ( T, k, u, home, v, wants ) => {
 
-		let c = ( T.round( k.d ) ? 0.012 : 0.02 ) * ( u - home ) ** 2 + 0.012 * ( u - k.u ) ** 2;
+		const fire = T.hoop( k.d, 48 ); let c = ( fire?.fire && skill > 0.5 && abs( u - fire.u ) < 1.6 ? - 9 : 0 ) + ( T.round( k.d ) ? 0.012 : 0.02 ) * ( u - home ) ** 2 + 0.012 * ( u - k.u ) ** 2;
 		for ( const a of [ 5, 10, 16, 24, 34 ] ) {
 
 			const d = k.d + a, x = k.u + ( u - k.u ) * min( 1, a / ( 6 + v * 0.45 ) ), s = T.surf( d, x, k.h + 0.4, sf ), near = 34 / ( a + 6 );
@@ -25,7 +25,7 @@ export function createDriver( { skill = 1, lane = 0, rand = Math.random } = {} )
 			const n = T.near( T.wrap( d ) ), S = T.wrap( d );
 			for ( const q of n.rocks ) if ( q.h === undefined &&  abs( q.s - S ) < q.r + 5 && abs( q.u - x ) < q.r + 1.9 && k.h < 4 ) c += 30 * near;
 			for ( const q of n.springs ) if ( abs( q.s - S ) < 5 && abs( q.u - x ) < q.r ) c -= 4 * skill;
-			if ( skill > 0.55 ) for ( const q of n.hazards ) { T.where( q, T.now() + a / v, bl ); if ( q.kind === 'bomb' && ( bl.t < 0.9 || bl.t > 2.2 ) ) continue; if ( abs( bl.s - S ) < q.r + 6 && abs( bl.u - x ) < q.r + 1.8 && k.h < 4 ) c += q.kind === 'geyser' || q.kind === 'twister' ? - 4 : q.kind === 'bomb' ? 22 * near : bl.h > 3 && q.kind === 'stomp' ? 6 : bl.h > 3 && q.kind === 'swing' || q.kind === 'spikes' && ! bl.on ? 0 : 22 * near; }
+			if ( skill > 0.55 ) for ( const q of n.hazards ) { T.where( q, T.now() + a / v, bl ); if ( q.kind === 'wall' ) { if ( bl.on && abs( bl.s - S ) < 9 && abs( bl.u - x ) > q.gate - 1.2 ) c += 20 * near; continue; } if ( q.kind === 'wheel' ) { if ( abs( q.s - S ) < 5 && T.spoke( q, x, 3.6, T.now() + a / v ) ) c += 10 * near; continue; } if ( q.kind === 'bomb' && ( bl.t < 0.9 || bl.t > 2.2 ) ) continue; if ( abs( bl.s - S ) < q.r + 6 && abs( bl.u - x ) < q.r + 1.8 && k.h < 4 ) c += q.kind === 'geyser' || q.kind === 'twister' ? - 4 : q.kind === 'bomb' ? 22 * near : bl.h > 3 && q.kind === 'stomp' ? 6 : bl.h > 3 && q.kind === 'swing' || q.kind === 'spikes' && ! bl.on ? 0 : 22 * near; }
 			if ( T.pad( d, x ) && k.h < 1 ) c -= 3; if ( wants ) c += wants( d, x );
 
 		}

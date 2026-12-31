@@ -3,6 +3,7 @@
 //   totems, torches: one either side      vines: a gate of branches      head, ruin, falls: off at u      temple: straight on
 //   from s, on m further, where the road turns off      tree: in the middle of the turn that goes round it ( round: m, once about ), its crown over it all; great: a mushroom there instead      snake: its coils round a loop      log: to drive through, from s, len
 //   mouth: the way in through a monkey's      hall: columns and beams from s, len      glows: mushrooms along both edges from s, len, their light on it
+//   bigtop: a tent to drive through, from s, len (fair-view.js)
 //   smoker: the caterpillar with his hookah, off at u, his face to whoever's coming (caterpillar.js)
 //   spotsOf( T )  → [ { kind, x, z, yaw, k, r, level? } ]     what stands on the ground, and how much room it needs     no graphics made
 //   createSights( root, T, land )  → { update( camera position ) } or null
@@ -27,6 +28,7 @@ export function spotsOf( T ) {
 		else if ( q.kind === 'head' ) spot( 'head', q.s, q.u, { k: 1.6 } ); else if ( q.kind === 'ruin' ) spot( 'ruin', q.s, q.u, { k: 1.4 } );
 		else if ( q.kind === 'falls' ) { const [ x, , z ] = T.place( q.s, 0, 0 ); spot( 'falls', q.s, q.u, { k: 1.7 } ); const o = out.at( - 1 ); o.yaw = Math.atan2( x - o.x, z - o.z ); }
 		else if ( q.kind === 'smoker' ) { const [ x, , z ] = T.place( q.s - 50, 0, 0 ); spot( 'smoker', q.s, q.u, { r: 7, top: T.at( q.s ).y + 2.4 } ); const o = out.at( - 1 ); o.yaw = Math.atan2( x - o.x, z - o.z ); for ( const k of [ 8, 16, 24 ] ) spot( 'clear', q.s - k, q.u * ( 1 - k / 50 ), { r: 3.5 } ); } // (and nothing in the way of the sight of him)
+		else if ( q.kind === 'bigtop' ) for ( let a = - 4; a <= q.len + 4; a += 8 ) spot( 'clear', q.s + a, 0, { r: T.wall( q.s + a ) + 4.5 } );
 		else if ( q.kind === 'log' ) for ( let a = 0; a <= q.len; a += 8 ) spot( 'log', q.s + a, 0, { r: LOG + 2.5 } ); // (nothing grows in it)
 		else if ( q.kind === 'temple' ) { const o = T.at( q.s ), l = Math.hypot( o.f[ 0 ], o.f[ 2 ] ), x = o.x + o.f[ 0 ] / l * q.on, z = o.z + o.f[ 2 ] / l * q.on; out.push( { kind: 'temple', x, z, yaw: Math.atan2( o.x - x, o.z - z ), k: 1.7, r: 40, level: o.y - 3 } ); }
 		else if ( q.kind === 'tree' || q.kind === 'great' ) { let x = 0, z = 0, n = 0; for ( let a = - q.round / 2; a < q.round / 2; a += 2 ) { const p = T.at( q.s + a ); x += p.x; z += p.z; n ++; } x /= n; z /= n; out.push( { kind: q.kind, x, z, yaw: 0, k: 1, r: q.kind === 'great' ? 30 : 34, level: 4, top: T.at( q.s + q.round / 2 ).y } ); }

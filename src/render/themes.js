@@ -67,8 +67,9 @@ export const THEMES = {
 	carnival: { // (a fair at dusk)
 		sun: [ - 0.55, 0.42, 0.45 ], sunCol: 0xffc48a, strength: 3, zenith: 0x4a3fa8, horizon: 0xffb58f, golden: 0.45, cover: 0.44, haze: 480, fill: [ 0xcdb8ff, 0x7a5a68, 1.5 ],
 		ground: 0x5e9a48, rock: 0x8a7a86, cap: 0x7fb65a, capAt: 120, grass: 0x6aa84e, blades: 0.8, land: 'fair', seed: 91,
-		trees: [ 'tent', 'round', 'balloons', 'round', 'stall', 'round' ], near: [ 'stall', 'balloons', 'tent' ], thick: 0.15, leaves: [ 0x5f9e48, 0x7fb550, 0x4c8a4a ], pines: [ 0x2c6a3c ], bright: [ 0xe8362f, 0x2f7fe8, 0xffb52e, 0x8f4dff, 0x21b8a6, 0xff5fa2 ],
-		tiles: { tileA: 0xe5383b, tileB: 0xfff3dd, moveA: 0x2f6fe0, moveB: 0xffd23f, side: 0x8c2f39, rail: 0xffc53d, wall: 0x2f6fe0, bumper: 0xff4d8d, stem: 0xf7efe4 }
+		trees: [ 'tent', 'round', 'balloons', 'round', 'stall', 'round' ], near: [ 'stall', 'balloons', 'tent' ], thick: 0.15, leaves: [ 0x5f9e48, 0x7fb550, 0x4c8a4a ], pines: [ 0x2c6a3c ], bright: [ 0xe8362f, 0x2f7fe8, 0xffb52e, 0x8f4dff, 0x21b8a6, 0xff5fa2 ], many: 420,
+		sizes: { tent: [ 5.4, 0.8, 1.9 ], round: [ 2.6, 0.9, 1.6 ], balloons: [ 1.4, 1, 1.7 ], stall: [ 2.3, 1, 1.4 ] }, tints: { tent: [ 0xe8362f, 0x2f7fe8, 0xffb52e, 0x8f4dff, 0x21b8a6 ], stall: [ 0xe8362f, 0x2f7fe8, 0xffb52e, 0x21b8a6 ], balloons: [ 0xe8362f, 0x8f4dff, 0xff5fa2, 0x2f7fe8 ] }, sea: [ 0x5fd0d8, 0x2f9fd0, 0x2a6fbe ], shore: 0xe0b98a,
+		tiles: { road: 0x7d7390, roadB: 0x8a80a0, tileA: 0xe5383b, tileB: 0xfff3dd, moveA: 0x2f6fe0, moveB: 0xffd23f, side: 0x8c2f39, rail: 0xffc53d, wall: 0x2f6fe0, bumper: 0xff4d8d, stem: 0xf7efe4 }
 	},
 	candy: { // (pink icing, sweets for trees)
 		sun: [ 0.42, 0.7, - 0.38 ], sunCol: 0xfff0e2, strength: 2.7, zenith: 0x9a86f0, horizon: 0xffd3e8, golden: 0.06, cover: 0.5, haze: 420, fill: [ 0xffe2f2, 0xe6b4cc, 1.5 ], apart: true,

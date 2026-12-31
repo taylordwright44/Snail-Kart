@@ -4,7 +4,7 @@
 //
 //   const R = createRoute( [ trackA, trackB, trackA ] )     R.leg( d ) → { T, from, i }: its lap's track, and what d was at its line
 //   R.portal( i )   does lap i (0 …) end in one?
-const ASKED = [ 'at', 'frame', 'round', 'across', 'lid', 'place', 'wall', 'short', 'floor', 'pit', 'surf', 'block', 'rock', 'spring', 'danger', 'swell', 'near', 'lanes', 'pad', 'ice', 'mode', 'air', 'into', 'top', 'hooped', 'hoop', 'wind', 'gale', 'wrap' ];
+const ASKED = [ 'at', 'frame', 'round', 'across', 'lid', 'place', 'wall', 'short', 'floor', 'pit', 'surf', 'block', 'rock', 'spring', 'danger', 'swell', 'near', 'lanes', 'pad', 'ice', 'mode', 'air', 'into', 'top', 'hooped', 'hoop', 'wind', 'gale', 'foam', 'wheel', 'wrap' ];
 export function createRoute( laps ) {
 
 	const from = [ 0 ]; for ( const T of laps ) from.push( from.at( - 1 ) + T.L );
@@ -14,7 +14,7 @@ export function createRoute( laps ) {
 	const ask = ( name ) => ( d, ...rest ) => { const l = leg( d ); return l.T[ name ]( d - l.from, ...rest ); };
 	return {
 		laps, legs, leg, end: from.at( - 1 ), ...Object.fromEntries( ASKED.map( ( n ) => [ n, ask( n ) ] ) ),
-		now: laps[ 0 ].now, where: laps[ 0 ].where,
+		now: laps[ 0 ].now, where: laps[ 0 ].where, spoke: laps[ 0 ].spoke,
 		firm( d ) { const l = leg( d ), p = l.T.firm( d - l.from ); return { s: p.s + l.from, u: p.u }; },
 		lap: ( d ) => ( d < from.at( - 1 ) ? leg( d ).i + 1 : last + 1 + Math.floor( ( d - from[ last ] ) / laps[ last ].L ) ),
 		gap( a, b ) { if ( Math.abs( a - b ) < 30 ) return a - b; const p = leg( a ), q = leg( b ); return p.T === q.T ? p.T.gap( a - p.from, b - q.from ) : Infinity; },

@@ -108,6 +108,8 @@ export const sound = {
 	/** a crossing's bell, and a train's whistle; near: 0 … 1 */
 	bell( near ) { tone( 1480, 1440, 0.3, { gain: 0.2 * near } ); tone( 2210, 2180, 0.18, { type: 'sine', gain: 0.1 * near } ); },
 	whistle( near ) { for ( const [ at, t ] of [ [ 0, 0.35 ], [ 0.45, 0.8 ] ] ) for ( const f of [ 466, 587, 698 ] ) tone( f * 0.97, f, t, { type: 'sawtooth', gain: 0.05 * near, at } ); },
+	/** through fire; a swan, run into; through a wall's hole */
+	flame() { sound.pad(); tone( 90, 260, 0.35, { type: 'sawtooth', gain: 0.1 } ); }, honk() { for ( const at of [ 0, 0.16 ] ) { tone( 330, 290, 0.13, { type: 'sawtooth', gain: 0.1, at } ); tone( 495, 440, 0.13, { type: 'square', gain: 0.05, at } ); } }, holed() { [ 659, 880, 1319 ].forEach( ( f, i ) => tone( f, f, 0.16, { gain: 0.16, at: i * 0.055 } ) ); },
 	/** a bomb let go, near by */
 	falls( near ) { tone( 1500, 420, 1.35, { type: 'sine', gain: 0.05 * near } ); },
 	/** a puffball bursting near by; a lamp touched */

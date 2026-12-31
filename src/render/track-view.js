@@ -10,8 +10,8 @@ const KIND = { road: 0, verge: 1, wall: 2, bank: 3, field: 4 };
 const soft = ( edge, v ) => { const f = fwidth( v ).max( 1e-4 ); return smoothstep( float( edge ).sub( f ), float( edge ).add( f ), v ); };
 const roadMaterial = ( L ) => {
 
-	const k = attribute( 'kind', 'float' ), is = ( n ) => step( n - 0.5, k ).mul( step( k, n + 0.5 ) ), u = uv().x, s = uv().y, edge = attribute( 'edge', 'float' ), sharp = attribute( 'sharp', 'float' ), slick = attribute( 'slick', 'float' );
-	const patch = mx_noise_float( vec3( uv().mul( 0.35 ), 2 ) ), crack = smoothstep( 0.035, 0.015, abs( mx_noise_float( vec3( uv().mul( vec2( 0.22, 0.13 ) ), 7 ) ) ) ).mul( 0.6 ), ice = mix( mix( U.ice, U.iceB, smoothstep( - 0.05, 0.05, patch ) ), vec3( 1 ), crack ), base = mix( mix( U.road, U.roadB, smoothstep( - 0.05, 0.05, patch ) ), ice, slick );
+	const k = attribute( 'kind', 'float' ), is = ( n ) => step( n - 0.5, k ).mul( step( k, n + 0.5 ) ), u = uv().x, s = uv().y, edge = attribute( 'edge', 'float' ), sharp = attribute( 'sharp', 'float' ), slid = attribute( 'slick', 'float' ), slick = slid.max( 0 ), coast = slid.negate().max( 0 ); /* (two in one: ice, or less than 0, a coaster's planks: a mesh has only so many attributes) */
+	const patch = mx_noise_float( vec3( uv().mul( 0.35 ), 2 ) ), crack = smoothstep( 0.035, 0.015, abs( mx_noise_float( vec3( uv().mul( vec2( 0.22, 0.13 ) ), 7 ) ) ) ).mul( 0.6 ), ice = mix( mix( U.ice, U.iceB, smoothstep( - 0.05, 0.05, patch ) ), vec3( 1 ), crack ), board = floor( s.div( 1.5 ) ), planks = mix( mix( vec3( 0.86, 0.5, 0.24 ), vec3( 0.95, 0.64, 0.33 ), fract( sin( board.mul( 12.9 ) ).mul( 437.5 ) ) ), mix( U.tileA, vec3( 0.36, 0.17, 0.1 ), step( 0.94, fract( s.div( 1.5 ) ) ) ), step( 0.94, fract( s.div( 1.5 ) ) ).max( step( 0.86, fract( board.div( 7 ) ) ) ) ), base = mix( mix( mix( U.road, U.roadB, smoothstep( - 0.05, 0.05, patch ) ), ice, slick ), planks, step( 0.5, coast ) );
 	const dash = float( 1 ).sub( soft( 0.13, abs( u ) ) ).mul( soft( 0.5, fract( s.div( 6 ) ) ) ), line = float( 1 ).sub( soft( 0.1, abs( edge.sub( 0.95 ) ) ) );
 	const kerb = float( 1 ).sub( soft( 0.62, edge ) ), kerbs = mix( vec3( 0.93, 0.2, 0.2 ), vec3( 1, 0.97, 0.92 ), step( 0.5, fract( s.div( 3 ) ) ) );
 	const at = s.sub( 1.5 ), checks = step( abs( at ), 1.5 ), sq = floor( s.div( 0.75 ) ).add( floor( u.div( 0.75 ) ) ).mul( 0.5 ), check = mix( vec3( 0.06, 0.07, 0.12 ), vec3( 1 ), step( 0.25, fract( sq ) ) );
@@ -47,7 +47,7 @@ export function createTrackView( scene, T ) {
 			for ( const { s, o } of rows ) {
 
 				const A = p( o ), B = r( o ); u0 = A[ 0 ]; u1 = B[ 0 ]; const low = sunk( s ), first = P.length / 3, nn = n( o );
-				for ( const [ [ u, h ], up ] of [ [ A, 0 ], [ B, 1 ] ] ) { for ( let c = 0; c < 3; c ++ ) P.push( [ o.x, o.y, o.z ][ c ] + o.r[ c ] * u + o.n[ c ] * ( h + low ) ); Nn.push( ...[ 0, 1, 2 ].map( ( c ) => o.r[ c ] * nn[ 0 ] + o.n[ c ] * nn[ 1 ] ) ); K.push( o.field && kind !== KIND.bank ? KIND.field : kind ); Uv.push( u, s ); E.push( o.w - Math.abs( u ) ); H.push( Math.abs( o.kr ) > 1 / 48 ? o.kr : 0 ); Up.push( up ); Sl.push( T.ice( s ) ); }
+				for ( const [ [ u, h ], up ] of [ [ A, 0 ], [ B, 1 ] ] ) { for ( let c = 0; c < 3; c ++ ) P.push( [ o.x, o.y, o.z ][ c ] + o.r[ c ] * u + o.n[ c ] * ( h + low ) ); Nn.push( ...[ 0, 1, 2 ].map( ( c ) => o.r[ c ] * nn[ 0 ] + o.n[ c ] * nn[ 1 ] ) ); K.push( o.field && kind !== KIND.bank ? KIND.field : kind ); Uv.push( u, s ); E.push( o.w - Math.abs( u ) ); H.push( Math.abs( o.kr ) > 1 / 48 ? o.kr : 0 ); Up.push( up ); Sl.push( T.ice( s ) || - ( o.coast ?? 0 ) ); }
 				if ( last >= 0 && ! none.some( ( [ x, y ] ) => { const m = ( s + was ) / 2; return m > x && m < y; } ) && ! ( open && holes.some( ( [ x, y ] ) => { const m = ( s + was ) / 2; return m > x && m < y; } ) ) && ! ( open === 2 && mine.some( ( h ) => { const m = ( s + was ) / 2, c = ( u0 + u1 ) / 2; return m > h.s && m < h.s + h.len && Math.abs( c - h.u ) < h.w; } ) ) ) I.push( last, last + 1, first, first, last + 1, first + 1 );
 				last = first; was = s;
 
@@ -74,7 +74,13 @@ export function createTrackView( scene, T ) {
 
 		}
 		// (where it's off the ground, its underside)
-		if ( rows.some( ( { s } ) => T.S[ Math.floor( s / T.STEP ) % T.N ].off ) ) for ( const d of [ - 1, 1 ] ) strip( KIND.bank, ( o ) => [ 0, - deep( o ) ], ( o ) => [ d * off( o ), - deep( o ) ], () => [ 0, - 1 ], true );
+		if ( rows.some( ( { s } ) => T.S[ Math.floor( s / T.STEP ) % T.N ].off ) ) {
+
+			// (a coaster's: open right through where its planks are gone)
+			const cut = [ ...new Set( [ - 99, 0, 99, ...mine.filter( ( h ) => T.inside( T.coasters, h.s ) ).flatMap( ( h ) => [ h.u - h.w, h.u + h.w ] ) ] ) ].sort( ( x, y ) => x - y ), held = ( c, o ) => Math.max( - off( o ), Math.min( off( o ), c ) );
+			for ( let c = 1; c < cut.length; c ++ ) strip( KIND.bank, ( o ) => [ held( cut[ c - 1 ], o ), - deep( o ) ], ( o ) => [ held( cut[ c ], o ), - deep( o ) ], () => [ 0, - 1 ], cut.length > 3 ? 2 : true );
+
+		}
 		const g = new THREE.BufferGeometry(); g.setAttribute( 'position', new THREE.Float32BufferAttribute( P, 3 ) ); g.setAttribute( 'normal', new THREE.Float32BufferAttribute( Nn, 3 ) ); g.setAttribute( 'uv', new THREE.Float32BufferAttribute( Uv, 2 ) );
 		for ( const [ n, v ] of Object.entries( { kind: K, edge: E, sharp: H, up: Up, slick: Sl } ) ) g.setAttribute( n, new THREE.Float32BufferAttribute( v, 1 ) );
 		if ( ! I.length ) continue;

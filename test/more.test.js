@@ -8,6 +8,8 @@ import { clock } from '../src/game/course.js';
 import { mulberry32 } from '../src/render/noise.js';
 import { drive } from './help.js';
 import { createRev } from '../src/game/rev.js';
+import { createItems } from '../src/game/items.js';
+import { createRoute } from '../src/game/route.js';
 const T = getTrack( TRACKS.findIndex( ( t ) => t.name === 'Seashell Bay' ) ), sea = T.seas[ 0 ], air = T.airs.find( ( q ) => ! q.w ), gate = T.airs.find( ( q ) => q.w ), run = ( k, i, s, each = () => {} ) => { for ( let t = 0; t < s; t += DT ) { stepKart( T, k, i ); each(); } };
 
 test( 'the sea lies flat at its level, all the way across', () => { for ( let s = sea.s + 16; s < sea.s + sea.len - 16; s += 7 ) for ( const u of [ - 12, 0, 12 ] ) assert.ok( Math.abs( T.place( s, u, 0 )[ 1 ] - T.def.water ) < 0.12, `${ s } ${ u } ${ T.place( s, u, 0 )[ 1 ] }` ); } );
@@ -170,5 +172,62 @@ test( 'a stream of wind carries a plane along its middle, fast, and lets it out 
 
 	const T = getTrack( TRACKS.findIndex( ( q ) => q.winds?.length ) ), q = T.winds[ 0 ], go = ( steer ) => { const w = T.wind( q.s + 2, {} ), k = newKart( q.s + 2, w.u ); Object.assign( k, { h: w.h, v: 36, ground: false, wings: true } ); let blown = 0, n = 0; while ( k.d < q.s + q.len - 4 && n < 1200 ) { stepKart( T, k, { steer, gas: 1, lift: 0 } ); n ++; if ( k.blown ) blown ++; } return { share: blown / n, v: k.v }; };
 	const along = go( 0 ), away = go( 1 ); assert.ok( along.share > 0.7 && along.v > 40, JSON.stringify( along ) ); assert.ok( away.share < along.share - 0.2, JSON.stringify( [ along, away ] ) );
+
+} );
+// ---- the fair
+const F = getTrack( TRACKS.findIndex( ( q ) => q.walls?.length ) ), thru = ( q ) => { const k = newKart( q.s - 2, q.u ); Object.assign( k, { h: q.h, v: 36, ground: false } ); for ( let i = 0; i < 12; i ++ ) { stepKart( F, k, { steer: 0, gas: 1 } ); if ( k.hooped ) return k; } return null; };
+test( 'a burning hoop, off a ramp or on the water: a boost for whoever goes through it, its coins and what it has for them; none for who goes by it', () => {
+
+	clock.t = 0; const all = F.hoops.filter( ( q ) => q.fire ); assert.ok( all.length > 12 );
+	for ( const q of all ) { const k = thru( q ); assert.ok( k?.fired && k.boost > 0, `${ q.s }` ); assert.equal( k.coins, q.coins ?? 0 ); assert.equal( k.gift, q.item ? 1 : 0 ); assert.equal( thru( { ...q, u: q.u + q.r + 0.5 } ), null, `by ${ q.s }` ); }
+	const W = createItems( { rand: mulberry32( 3 ) } ), k = newKart( 10 ); W.start( createRoute( [ F ] ) ); k.gift = 1; const me = { id: 'me', k, place: 1, of: 2 }; W.step( DT, [ me ], [] ); assert.equal( k.items.length, 1 ); assert.equal( k.gift, 0 );
+	k.items.push( { id: 'dash', wait: 0, uses: 1 } ); k.gift = 1; W.step( DT, [ me ], [] ); assert.equal( k.items.length, 2 ); // (no room for a third)
+
+} );
+test( 'the burning hoops behind ramps are where a kart that goes straight over the ramp flies', () => {
+
+	for ( const r of F.tops.filter( ( q ) => q.ramp ) ) { const q = F.hoops.find( ( h ) => h.fire && h.s > r.s && h.s < r.s + 45 && Math.abs( h.u - ( r.at( r.s + 1 ).u ) ) < 1 ); if ( ! q ) continue; for ( const v of [ 30, 36, 44 ] ) { clock.t = 0; const k = newKart( r.s - 12, q.u ); k.v = v; let hit = false; for ( let i = 0; i < 200 && k.d < q.s + 3; i ++ ) { k.v = v; k.dizzy = 0; k.u = q.u; stepKart( F, k, { steer: 0, gas: 1 } ); hit ||= k.fired; } assert.ok( hit, `${ r.s } at ${ v }` ); } }
+
+} );
+test( 'a wall of foam: through its hole, a boost; through the wall, a knock, once; its hole always on the road, and somewhere else next time', () => {
+
+	const walls = F.hazards.filter( ( q ) => q.kind === 'wall' ); assert.ok( walls.length >= 3 );
+	for ( const q of walls ) { const ways = new Set(); for ( let t = 0; t < q.every * 8; t += 0.5 ) { const o = F.where( q, t, {} ); if ( ! o.on ) continue; ways.add( o.way ); assert.ok( Math.abs( o.u ) + 2 < F.wall( o.s ), `${ o.u }` ); } assert.ok( ways.size >= 3, `${ ways.size }` );
+		for ( const miss of [ false, true ] ) { let t = 0; while ( ! F.where( q, t, {} ).on || F.where( q, t, {} ).s > q.s + q.len * 0.6 ) t += 0.25; const o = F.where( q, t, {} ), u = miss ? ( o.u > 0 ? o.u - q.gate - 2 : o.u + q.gate + 2 ) : o.u, k = newKart( o.s - 12, u ); k.v = 36; let holed = 0, burst = 0; for ( let i = 0; i < 60; i ++ ) { clock.t = t + i * DT; k.u = u; stepKart( F, k, { steer: 0, gas: 1 } ); if ( k.holed ) holed ++; if ( k.burst ) burst ++; } assert.deepEqual( [ holed, burst ], miss ? [ 0, 1 ] : [ 1, 0 ], `${ q.i } ${ miss }` ); } }
+	clock.t = 0;
+
+} );
+test( 'swan boats keep to the lake, and off its edges; mines lie on the road, none among the coins', () => {
+
+	for ( const q of F.hazards ) if ( q.kind === 'swan' ) for ( let t = 0; t < q.every; t += 0.25 ) { const o = F.where( q, t, {} ); assert.equal( F.mode( o.s, o.u, 0 ), 1, `${ o.s }` ); assert.ok( Math.abs( o.u ) + q.r < F.wall( o.s ), `${ o.s } ${ o.u }` ); }
+	else if ( q.kind === 'mine' ) { assert.ok( Math.abs( q.u ) + q.r < F.wall( q.s ) ); for ( const c of F.coins ) assert.ok( Math.hypot( c.s - q.s, c.u - q.u ) > 2.2, `a coin by the mine at ${ q.s }, ${ q.u }` ); }
+
+} );
+test( 'a great wheel: between two spokes, a boost; into one, a knock, but on over the gap all the same; time and place both matter', () => {
+
+	const q = F.hazards.find( ( h ) => h.kind === 'wheel' ), g = F.tops.find( ( r ) => r.ramp && r.gap && ! r.w && r.s < q.s && q.s < r.s + r.len + r.gap ); assert.ok( g );
+	let through = 0, hit = 0; for ( let t = 0; t < q.every; t += 0.35 ) for ( const u of [ - 4.5, 0, 4.5 ] ) for ( const v of [ 34, 42 ] ) { const k = newKart( g.s - 14, u ); k.v = v; k.boost = 0; let w = 0, x = 0; for ( let i = 0; i < 260; i ++ ) { clock.t = t + i * DT; k.u = Math.max( u - 0.1, Math.min( u + 0.1, k.u ) ); stepKart( F, k, { steer: 0, gas: 1 } ); if ( k.wheeled ) w ++; if ( k.hurt === 'wheel' ) x ++; assert.ok( ! k.out, `down the gap at ${ t } ${ u } ${ v }` ); } assert.equal( w + x, 1 ); through += w; hit += x; }
+	clock.t = 0; assert.ok( through > hit * 2 && hit > 5, `${ through } ${ hit }` );
+
+} );
+test( 'a runaway train keeps to one side of the track, to the other the next time, and there is room beside it', () => {
+
+	const l = F.hazards.filter( ( q ) => q.kind === 'train' ); assert.equal( l.length, 6 );
+	for ( const q of l ) { const sides = new Set(); for ( let t = 0; t < q.every * 3; t += 0.2 ) { const o = F.where( q, t, {} ); if ( ! o.on ) continue; sides.add( Math.sign( o.u ) ); assert.ok( Math.abs( o.u ) + q.r < F.wall( o.s ) && Math.abs( o.u ) - q.r - 0.9 > 1, `${ o.s }` ); assert.notEqual( F.floor( o.s, o.u, 0 ), null ); } assert.equal( sides.size, 2 ); }
+
+} );
+test( 'every way across what is broken of the coaster can be driven', () => {
+
+	const go = ( from, to, us, v = 36 ) => { const k = newKart( from, us( from ) ); k.v = v; let fired = 0; for ( let i = 0; i < 1200 && k.d < to; i ++ ) { clock.t = 0; k.u = us( k.d ); k.w = 0; k.a = 0; stepKart( F, k, { steer: 0, gas: 1 } ); if ( k.fired ) fired ++; assert.ok( ! k.out, `down at ${ k.d - from }, ${ k.u }` ); } assert.ok( k.d >= to ); return fired; };
+	const slit = F.holes.find( ( h ) => h.len > 100 ), a = slit.s - 2, side = F.tops.filter( ( r ) => r.ramp && r.s > slit.s && r.s < slit.s + slit.len );
+	assert.equal( go( a, slit.s + slit.len + 20, () => side[ 0 ].u ), 2 ); // (left: both fires)
+	const right = F.holes.filter( ( h ) => h.u > 2 && ! h.over && h.s > slit.s && h.s < slit.s + slit.len ), way = ( d ) => { const s = F.wrap( d ), h = right.find( ( q ) => s < q.s + q.len + 9 ) ?? right.at( - 1 ); return h.u > 6 ? 4 : 9; }; go( a, slit.s + slit.len + 20, way );
+	const beam = F.tops.filter( ( r ) => r.ramp && r.gap === 20 ); assert.equal( beam.length, 2 ); go( beam[ 0 ].s - 5, beam[ 0 ].s + 40, () => 0 ); for ( const b of beam ) go( b.s - 5, b.s + 45, () => b.u );
+
+} );
+test( 'every track can be driven as the game does, laps one after another', () => {
+
+	for ( const i of TRACKS.keys() ) { const T = getTrack( i ), R = createRoute( [ T, T ] ), k = newKart( T.L - 1200 ), go = createDriver( { skill: 0.9, rand: mulberry32( 4 ) } ); clock.t = 0; for ( let n = 0; n < 120 * 100 && k.d < R.end; n ++ ) { clock.t += DT; stepKart( R, k, go( R, k ) ); } const z = newKart( 0 ); for ( let n = 0; n < 120 * 130 && z.d < T.L - 1200; n ++ ) { clock.t += DT; stepKart( R, z, go( R, z ) ); } assert.ok( k.d >= R.end - T.L - 1 && z.d >= T.L - 1200, `${ T.name } ${ k.d } ${ z.d }` ); }
+	clock.t = 0;
 
 } );
