@@ -108,7 +108,7 @@ h1, h2, h3 { margin: 0; font-weight: 900; }
 #tags span { position: absolute; left: 0; top: 0; background: rgba(20, 33, 61, .72); color: #fff; border: 2px solid; border-radius: 99px; padding: 1px 10px; font-size: 13px; white-space: nowrap; will-change: transform; }
 #chat { position: absolute; left: 20px; bottom: 50px; width: min(360px, 60vw); display: grid; gap: 8px; }
 #lobby:not([hidden]) ~ #chat { left: 390px; }
-#chat .log div { color: #fff; text-shadow: 0 1px 2px var(--ink), 0 0 3px var(--ink); transition: opacity .5s; overflow-wrap: anywhere; user-select: text; } #chat .old { opacity: 0; }
+#chat .line { color: #fff; text-shadow: 0 1px 2px var(--ink), 0 0 3px var(--ink); transition: opacity .5s; overflow-wrap: anywhere; user-select: text; } #chat .old { opacity: 0; }
 #asks { position: absolute; right: 18px; top: 74px; display: grid; gap: 8px; } #asks > div { background: var(--paper); border: 3px solid var(--ink); border-radius: 14px; padding: 8px 10px; display: flex; gap: 8px; align-items: center; } #asks button { padding: 4px 10px; box-shadow: none; }
 #toasts { position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); display: grid; gap: 6px; } #toasts div { background: var(--ink); color: #fff; border-radius: 99px; padding: 8px 16px; }
 #reset-btn { position: absolute; width: 44px; height: 44px; padding: 0; background: var(--paper); box-shadow: none; font-size: 22px; line-height: 1; touch-action: manipulation; }
@@ -187,10 +187,10 @@ body:has(#results:not([hidden])) #tags { visibility: hidden; } /* (the names ove
 
 /* the chat: closed, its last few words; open, all of it, to scroll through */
 #chat .log { max-height: 170px; overflow: hidden; } #chat.open { z-index: 6; }
-#chat.open .log { max-height: min(40vh, 320px); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; pointer-events: auto; touch-action: pan-y; padding: 8px 12px; border-radius: 14px; background: rgba(20, 33, 61, .88); } #chat.open .old { opacity: 1; }
-.touch #lobby:not([hidden]) ~ #chat.open { display: grid; } .touch #chat.open .log { position: fixed; left: 12px; right: 12px; top: calc(116px + var(--safe-top, env(safe-area-inset-top))); max-height: 28vh; }
+#chat.open .log { position: relative; box-sizing: border-box; height: min(40vh, 320px); max-height: none; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; pointer-events: auto; touch-action: pan-y; padding: 8px 12px; border-radius: 14px; background: rgba(20, 33, 61, .88); } #chat.open .old { opacity: 1; }
+.touch #lobby:not([hidden]) ~ #chat.open { display: grid; } .touch #chat.open .log { position: fixed; left: 12px; right: 12px; top: calc(116px + var(--safe-top, env(safe-area-inset-top))); height: 28vh; }
 @media (max-width: 700px) { #lobby:not([hidden]) ~ #chat.open { display: grid; left: 20px; } }
-@media (max-height: 480px) { .touch #chat.open input { top: 8px; } .touch #chat.open .log { top: 58px; max-height: 38vh; } }
+@media (max-height: 480px) { .touch #chat.open input { top: 8px; } .touch #chat.open .log { top: 58px; height: 38vh; } }
 
 /* the sticks put away for tilting: jump where the right one was, and boost where the left one was, for the thumbs that are there anyway */
 .touch.bare-right #powers [data-p=jump], .touch.bare-left #powers [data-p=boost] { width: 112px; height: 112px; font-size: 19px; bottom: calc(28px + var(--safe-bottom, env(safe-area-inset-bottom))); }
@@ -201,15 +201,15 @@ body:has(#results:not([hidden])) #tags { visibility: hidden; } /* (the names ove
 svg.with { width: 19px; height: 19px; flex: none; vertical-align: -4px; --cut: var(--paper); } .board svg.with, #tags svg.with { --cut: #2b3650; } #tags svg.with { width: 17px; height: 17px; margin-right: 5px; } .touch .board svg.with { width: 15px; height: 15px; }
 
 /* ---- racing: the place, laps and clock, the map, how fast, the thumbs' buttons */
-#hud .place { position: absolute; left: 22px; bottom: 16px; line-height: .8; color: var(--sun); text-shadow: none; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; } #hud .place b { font-size: 104px; font-variant-numeric: tabular-nums; } #hud .place sup { font-size: 38px; vertical-align: 46px; } #hud .place small { font-size: 22px; color: #fff; margin-left: 8px; }
+#hud .place { display: flex; align-items: baseline; position: absolute; left: 22px; bottom: 16px; line-height: .8; color: var(--sun); text-shadow: none; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; } #hud .place b { font-size: 104px; font-variant-numeric: tabular-nums; } #hud .place sup { font-size: 38px; align-self: flex-start; } #hud .place small { font-size: 22px; color: #fff; margin-left: 8px; }
 #hud .laps { position: absolute; right: 78px; top: 16px; font-size: 27px; text-shadow: none; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; } #hud .times { position: absolute; right: 78px; top: 50px; font-size: 20px; font-variant-numeric: tabular-nums; text-shadow: none; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
 #hud .map { position: absolute; right: 18px; bottom: 100px; width: 190px; height: 190px; overflow: visible; }
 #hud .speed { right: 22px; bottom: 18px; text-align: right; font-size: 16px; text-shadow: none; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; } #hud .speed b { font-size: 46px; line-height: 1; } #hud .speed small { margin-left: 6px; }
 #hud .speed i { display: block; width: 170px; height: 13px; border: 3px solid var(--ink); border-radius: 99px; margin-top: 4px; background: linear-gradient(to right, var(--l, #fff) var(--f, 0%), rgba(255, 255, 255, .35) 0); } #hud .l1 { --l: #4fc3ff; } #hud .l2 { --l: #ff9a2e; } #hud .l3 { --l: #ff5fd0; }
 #thumbs { position: absolute; right: calc(22px + var(--safe-right, env(safe-area-inset-right))); bottom: calc(22px + var(--safe-bottom, env(safe-area-inset-bottom))); display: flex; align-items: end; gap: 14px; } #thumbs button { width: 84px; height: 84px; border-radius: 50%; padding: 0; background: var(--paper); touch-action: none; } #thumbs [data-h=drift] { width: 122px; height: 122px; background: var(--sun); font-size: 21px; font-weight: 900; }
-.touch #hud .map { width: 110px; height: 110px; bottom: auto; top: 64px; right: 14px; } .touch #hud .place { bottom: auto; top: 12px; left: 16px; } .touch #hud .place b { font-size: 60px; } .touch #hud .place sup { font-size: 24px; vertical-align: 26px; } .touch #hud .laps { right: 126px; font-size: 20px; } .touch #hud .times { right: 126px; top: 42px; font-size: 16px; } .touch .board { display: none; }
+.touch #hud .map { width: 110px; height: 110px; bottom: auto; top: 64px; right: 14px; } .touch #hud .place { bottom: auto; top: 12px; left: 16px; } .touch #hud .place b { font-size: 60px; } .touch #hud .place sup { font-size: 24px; } .touch #hud .laps { right: 126px; font-size: 20px; } .touch #hud .times { right: 126px; top: 42px; font-size: 16px; } .touch .board { display: none; }
 .touch #chat-btn { top: 190px; } .touch #reset-btn { right: 66px; } .touch #talk { top: 190px; right: 66px; }
-@media (max-height: 640px) { body:not(.touch) #hud .map { width: 130px; height: 130px; } body:not(.touch) #hud .place b { font-size: 72px; } }
+@media (max-height: 640px) { body:not(.touch) #hud .map { width: 130px; height: 130px; } body:not(.touch) #hud .place b { font-size: 72px; } body:not(.touch) #hud .place sup { font-size: 28px; } }
 
 /* ---- who drives; the slipstream's bar */
 .picks { display: flex; gap: 8px; }
@@ -298,3 +298,7 @@ body.pad :is(button, select, input):focus { outline: 5px solid var(--sky); outli
 /* CPUs: how many, and taking one's place */
 .seg output { min-width: 34px; display: grid; place-items: center; font-weight: 900; font-variant-numeric: tabular-nums; }
 #take { position: absolute; left: 50%; bottom: calc(84px + var(--safe-bottom, env(safe-area-inset-bottom))); transform: translateX(-50%); background: var(--sun); font-size: 19px; font-weight: 900; padding: 11px 20px; white-space: nowrap; } #take[hidden] { display: none; } #take kbd { font: inherit; font-size: 14px; margin-left: 8px; padding: 2px 8px; border: 2px solid var(--ink); border-radius: 8px; background: var(--paper); }
+/* open: what's out of sight is skipped; nothing said yet; more below, while scrolled up */
+#chat.open .line { content-visibility: auto; contain-intrinsic-size: auto 1.35em; } #chat.open .lines:empty::before { content: 'No messages yet'; color: rgba(255, 255, 255, .65); }
+#chat .more { display: none; } #chat.open .more:not([hidden]) { display: block; position: sticky; bottom: 0; margin: 6px auto 0; padding: 3px 12px; font-size: 13px; box-shadow: none; pointer-events: auto; }
+#chat .slow[hidden] { display: none; } #chat .slow { justify-self: start; padding: 3px 12px; border-radius: 99px; background: rgba(20, 33, 61, .88); color: #fff; } .touch #chat.open .slow { position: fixed; left: 12px; top: calc(4px + var(--safe-top, env(safe-area-inset-top))); z-index: 7; }

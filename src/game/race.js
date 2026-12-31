@@ -13,6 +13,7 @@
 // Whoever comes in while a race is on watches it ( players[ id ].late ): nobody waits for them, they've no place in it; they're in the next.
 // CPUs ( opts.cpus: how many, as far as there's room ) are players too: players.cpu0 … { cpu: which of them (rivals.js), color, … }. Whoever runs the
 // race drives them, and keeps here what the next one needs to go on: c, i (coins, items), at (when their lap began). opts.fill: someone who came in late may
+// (also where someone who was still racing has left: { was: their id, … }, in their colour ( color( id ) ), with what they last told of: { type: 'bag', n, c, i })
 // take one's place, { type: 'take', n, id }: they're then { took: its id, … }, with all it had. slot: where on the grid
 // Phases: lobby → ready (READY s) → race → final → lobby
 import { MAX_PLAYERS } from './name.js';
@@ -27,7 +28,7 @@ export function routeOf( { track, laps, portals }, tracks, rand = Math.random ) 
 
 }
 
-export function createRace( { roster, tracks = 1, wait = 0, colors = () => [], most = MAX_PLAYERS } ) {
+export function createRace( { roster, tracks = 1, wait = 0, colors = () => [], color = () => '#cccccc', most = MAX_PLAYERS } ) {
 
 	let S = { tick: 0, phase: 'lobby', t: 0, n: 0, end: LONG, opts: { track: 0, laps: 3, speed: 1, portals: true, collide: true, cpus: 0, fill: true }, route: [ 0 ], next: [ 0 ], hold: false, held: 0, players: {} }, acc = 0; S.next = routeOf( S.opts, tracks );
 	const fresh = () => ( { done: null, best: null } ), under = () => S.phase === 'race' || S.phase === 'final';
@@ -41,7 +42,13 @@ export function createRace( { roster, tracks = 1, wait = 0, colors = () => [], m
 		for ( const p of here ) if ( ! Object.hasOwn( S.players, p.id ) ) { S.players[ p.id ] = under() ? { ...fresh(), late: true } : fresh(); M.changed = true;
 			// (just in time for the start: onto the grid; if it's full, a CPU makes room)
 			if ( S.phase === 'ready' ) { const l = cpus(); if ( l.length && here.length + l.length > most ) delete S.players[ l.at( - 1 ) ]; S.players[ p.id ].slot = spot(); } }
-		for ( const id of Object.keys( S.players ) ) if ( ! ids.has( id ) && S.players[ id ].cpu === undefined ) { delete S.players[ id ]; M.changed = true; }
+		for ( const id of Object.keys( S.players ) ) if ( ! ids.has( id ) && S.players[ id ].cpu === undefined ) {
+
+			// (they left. Still racing: a CPU goes on in their place, one that isn't in it yet)
+			const p = S.players[ id ], on = ( S.phase === 'ready' || S.phase === 'race' ) && ! p.late && p.done === null, i = on ? Array.from( { length: MOST }, ( _, q ) => q ).find( ( q ) => ! Object.hasOwn( S.players, cpuId( q ) ) ) : undefined;
+			delete S.players[ id ]; if ( i !== undefined ) S.players[ cpuId( i ) ] = { ...fresh(), best: p.best, cpu: i, color: color( id ), was: id, slot: p.slot, at: p.at ?? 0, c: p.c ?? 0, i: p.i ?? [] }; M.changed = true;
+
+		}
 		return here;
 
 	};
@@ -82,7 +89,9 @@ export function createRace( { roster, tracks = 1, wait = 0, colors = () => [], m
 				case 'end': if ( ! host || S.phase !== 'race' ) return false; go( 'final' ); break;
 				case 'lobby': if ( ! host || S.phase === 'lobby' ) return false; home(); break;
 				case 'loaded': if ( ! me || typeof a.key !== 'string' ) return false; me.has = a.key.slice( 0, 60 ); break;
-				case 'lap': if ( ! racing ) return false; me.best = Math.min( me.best ?? Infinity, a.t ); break;
+				case 'lap': if ( ! racing ) return false; me.best = Math.min( me.best ?? Infinity, a.t ); me.at = S.t; break;
+				// (nothing to hurry about: it goes round with the next snapshot)
+				case 'bag': if ( ! me || me.late || a.n !== S.n || ! Number.isInteger( a.c ) || a.c < 0 || a.c > 100 || ! Array.isArray( a.i ) ) return false; me.c = a.c; me.i = a.i.slice( 0, 3 ).filter( ( q ) => Array.isArray( q ) && typeof q[ 0 ] === 'string' && q[ 0 ].length < 12 && Number.isInteger( q[ 1 ] ) && q[ 1 ] > 0 && q[ 1 ] <= 10 ).map( ( q ) => [ q[ 0 ], q[ 1 ] ] ); return true;
 				case 'done': if ( ! racing ) return false; me.done = Math.min( a.t, S.t + 0.5 ); if ( me.cpu === undefined ) S.end = Math.min( S.end, S.t + HURRY ); break;
 				default: return false;
 

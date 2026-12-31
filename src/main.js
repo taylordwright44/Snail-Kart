@@ -40,7 +40,7 @@ try {
 	let online = null, voice = null; const transport = () => ( q.get( 't' ) === 'loop' ? new LoopbackTransport( { lag: + ( q.get( 'lag' ) ?? 0 ) } ) : new NetlibTransport() );
 	const enter = ( s ) => {
 
-		online = s; s.fit = ( look, members ) => ownColor( look, members, Object.values( state().players ).filter( ( p ) => p.cpu !== undefined ).map( ( p ) => p.color ) ); ui.chatOf( s.code );
+		online = s; s.fit = ( look, members ) => ownColor( look, members, Object.values( state().players ).filter( ( p ) => p.cpu !== undefined ).map( ( p ) => p.color ) ); ui.chatOf( s.code, s.said );
 		// (someone had my colour: the host gave me another, for this game; the one I like stays saved)
 		const mine = s.member( s.me )?.look?.color, other = COLORS.includes( mine ) && mine !== me.color; if ( other ) { me.color = mine; ui.redraw(); }
 		voice = createVoice( { transport: s.t, session: s } ); voice.volume = saved( 'voices', 1 ); voice.input = saved( 'mic', 'ptt' );
@@ -110,10 +110,11 @@ try {
 		track( i ) { opts( { track: + i } ); }, laps( n ) { opts( { laps: + n } ); }, speed( i ) { opts( { speed: + i } ); }, portals() { opts( { portals: ! state().opts.portals } ); }, cpus( by ) { opts( { cpus: ( state().opts.cpus ?? 0 ) + + by } ); }, fill() { opts( { fill: ! state().opts.fill } ); }, take() { G.take(); }, collide() { opts( { collide: ! state().opts.collide } ); }, start() { G.act( { type: 'start' } ); }, reset() { G.reset(); },
 		again() { G.act( { type: 'lobby' } ); G.act( { type: 'start' } ); ui.menu( false ); }, lobby() { G.act( { type: 'lobby' } ); ui.menu( false ); }, resume() { ui.menu( false ); },
 		leave() { ui.menu( false ); if ( online ) online.leave(); else { G.act( { type: 'lobby' } ); G.stopped(); } }, title() { location.assign( location.pathname + ( outerPage() ? '?in=1' : '' ) ); },
-		chat( text ) { const t = online?.chat( text ); if ( t ) ui.say( myName(), t, me.color ); },
+		chat( text ) { const t = online?.chat( text ); if ( t ) ui.say( myName(), t, me.color ); return t || ! online ? 0 : online.wait; },
 		tricks( v ) { input.tricks = v; save( 'tricks', v ); }, invert( v ) { input.invert = v; save( 'invert', v ); ui.redraw(); }, rush( v ) { engine.speedFx.enabled = v; save( 'rush', v ); }, music( v ) { music.volume = v; save( 'music', v ); }, volume( v ) { setVolume( v ); save( 'volume', v ); }, full( v ) { full.wanted = v; }, scale( v ) { engine.scale = v; engine.resize(); save( 'scale', v ); }
 	} } );
 	// (the page closed or reloaded: the host's part goes to someone else at once)
+	G.said = ( t ) => ui.say( '', t );
 	addEventListener( 'pagehide', () => online?.leave( true ) );
 	let last = performance.now();
 	engine.renderer.setAnimationLoop( () => { const now = performance.now(), dt = Math.min( 0.1, ( now - last ) / 1000 ); last = now; U.time.value = now / 1000; input.pad.poll( now ); if ( input.pad.using && input.pad.any ) music.start( unlock() ); ui.pads.tick( now ); G.frame( dt, now ); voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : song( G.track.theme ) ); ui.update( G ); awake.on = input.touch && ! G.title; G.draw(); } );

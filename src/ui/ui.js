@@ -11,6 +11,7 @@ import { ITEMS } from '../game/items.js';
 import { STATS, POINTS, MOST, PRESETS, spent, called } from '../game/tune.js';
 import { ICONS, CANS, COIN } from './icons.js';
 import { createChatLog } from './chatlog.js';
+import { createChatBox } from './chatbox.js';
 import { createFinderPanel } from './finder.js';
 import { createPadUI } from './pad-ui.js';
 
@@ -67,12 +68,8 @@ export function createUI( { me, on } ) {
 	addEventListener( 'keyup', ( e ) => { if ( e.code === 'KeyT' ) on.talk( false ); } ); addEventListener( 'blur', () => on.talk( false ) );
 	talk.addEventListener( 'pointerdown', ( e ) => { e.preventDefault(); talk.setPointerCapture?.( e.pointerId ); on.talk( true ); } ); for ( const t of [ 'pointerup', 'pointercancel', 'lostpointercapture' ] ) talk.addEventListener( t, () => on.talk( false ) );
 
-	// ---- chat: closed, its last few words, fading; open, all of it
-	const log = $( '#chat .log' ), words = $( '#chat input' ), kept = createChatLog( { saved, save } );
-	const openChat = ( v ) => { if ( v === ! words.hidden ) return; words.hidden = ! v; $( '#chat' ).classList.toggle( 'open', v ); log.scrollTop = log.scrollHeight; if ( v ) words.focus(); else words.blur(); };
-	const put = ( who, said, color, old ) => { const d = document.createElement( 'div' ); d.classList.toggle( 'old', !! old ); if ( who ) { const n = document.createElement( 'b' ); n.style.color = safe( color ); n.textContent = who + ' '; d.append( n ); } d.append( said ); log.append( d ); while ( log.children.length > kept.KEPT ) log.firstChild.remove(); log.scrollTop = log.scrollHeight; if ( ! old ) setTimeout( () => d.classList.add( 'old' ), 9000 ); };
-	words.addEventListener( 'keydown', ( e ) => { e.stopPropagation(); if ( e.key === 'Enter' ) { if ( words.value.trim() ) on.chat( words.value ); words.value = ''; } if ( e.key === 'Enter' || e.key === 'Escape' ) openChat( false ); } );
-	addEventListener( 'pointerdown', ( e ) => { if ( ! words.hidden && ! e.target.closest?.( '#chat, #chat-btn' ) ) openChat( false ); } ); $( '#chat-btn' ).addEventListener( 'click', () => openChat( true ) );
+	// ---- chat
+	const chat = createChatBox( { root, kept: createChatLog( { saved, save } ), send: ( t ) => on.chat( t ), touch: () => !! input?.touch } ), openChat = chat.open; $( '#chat-btn' ).addEventListener( 'click', () => openChat( true ) );
 	$( '#menu-btn' ).addEventListener( 'click', () => ui.menu() );
 
 	// ---- the map
@@ -89,7 +86,7 @@ export function createUI( { me, on } ) {
 
 	const ui = {
 		finder,
-		say( who, said, color = '#fff' ) { put( who, said, color ); kept.add( who, said, color ); }, chatOf( c ) { log.innerHTML = ''; for ( const l of kept.open( c ) ) put( ...l, true ); },
+		say: chat.say, chatOf: chat.of,
 		status( t ) { $( '#title .status' ).textContent = t; }, reload() { const b = document.createElement( 'button' ); b.dataset.a = 'reload'; b.textContent = 'Reload'; $( '#title .status' ).append( ' ', b ); }, busy( b ) { for ( const x of root.querySelectorAll( '#title button' ) ) x.disabled = b; }, set code( c ) { code.value = c; },
 		menu( open = $( '#menu' ).hidden ) { $( '#menu' ).hidden = ! open; }, over( why ) { $( '#over p' ).textContent = why; $( '#over' ).hidden = false; ui.menu( false ); },
 		redraw() { html( $( '#title .swatches' ), swatches() ); html( $( '#title .picks' ), picks() ); }, clearAsks() { $( '#asks' ).innerHTML = ''; },
@@ -97,7 +94,7 @@ export function createUI( { me, on } ) {
 		update( G ) {
 
 			const h = G.hud, S = G.M.state, title = h.phase === 'title', touch = G.input.touch, host = ! G.net || G.net.session.isOwner, menu = ! $( '#menu' ).hidden, s = G.net?.session, pad = G.input.pad, padded = pad.using, n = pad.name; input = G.input;
-			if ( titled !== title ) { titled = title; $( '#title' ).hidden = ! title; $( '#menu-btn' ).textContent = title ? '⚙️' : '☰'; if ( title ) { log.innerHTML = ''; ui.clearAsks(); } }
+			if ( titled !== title ) { titled = title; $( '#title' ).hidden = ! title; $( '#menu-btn' ).textContent = title ? '⚙️' : '☰'; if ( title ) { chat.of( null ); ui.clearAsks(); } }
 			input.active = ! menu && $( '#over' ).hidden; const list = people( G ), by = new Map( list.map( ( p ) => [ p.id, p ] ) ), inRace = h.phase === 'ready' || h.phase === 'race';
 			document.body.classList.toggle( 'touch', touch ); $( '#chat-btn' ).hidden = ! touch || ! s || title; $( '#chat' ).hidden = title;
 			const playing = h.done === null && ! h.late; resets = h.phase === 'race' && playing && ! menu; $( '#reset-btn' ).hidden = ! touch || ! resets; input.sticks = inRace && playing && ! menu; $( '#thumbs' ).hidden = ! touch || ! inRace || ! playing || menu;

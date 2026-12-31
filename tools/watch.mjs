@@ -24,7 +24,7 @@ try {
 	await a.ev( `Object.assign(__sk.G.kart,{d:__sk.G.route.laps[0].L-40,u:0,a:0,v:28,h:0});0` ); await a.until( '__sk.G.hud.done!==null', 9000 ); await sleep( 3600 ); h = await hud( a ); ok( h.watch === 'Bo' && ! h.late && h.others === 1, 'Ann, in: watching Bo' ); await a.shot( `${ out }/watch-in.png` );
 	ok( ( await hud( d ) ).watch === 'Bo' && ( await hud( d ) ).others === 1, 'only Bo is left to watch' );
 	await b.ev( `document.querySelector('[data-a=leave]').click()` ); await a.until( `__sk.G.net.others.size===1`, 8000 ); ok( true, 'Bo leaves in the middle of it' ); for ( const t of [ a, d ] ) await t.until( `__sk.G.hud.phase==='final'`, 9000 ); await sleep( 300 ); await d.shot( `${ out }/watch-final.png` );
-	ok( await d.ev( `document.querySelectorAll('#results tbody tr').length` ) === 1, 'and it\'s over: Ann alone in the results' );
+	ok( await d.ev( `(l=>l.length===2&&/Ann/.test(l[0].innerText)&&/CPU/.test(l[1].innerText))(document.querySelectorAll('#results tbody tr'))` ), 'and it\'s over, nobody waiting for the CPU that drove on for Bo: ' + ( await d.ev( `document.querySelector('#results tbody').innerText` ) ).replace( /\s+/g, ' ' ) );
 	await a.ev( `document.querySelector('#results [data-a=start]').click()` ); await d.until( `__sk.G.M.state.phase==='race'`, 20000 ); await d.ev( `__sk.G.input.keys.add('KeyW');0` ); await sleep( 1800 ); h = await hud( d ); ok( ! h.late && ! h.watch && h.of === 2 && h.speed > 8, 'the next race: Cat drives' );
 	for ( const t of [ a, b, d ] ) ok( ! t.log.length, 'no errors ' + [ ...new Set( t.log ) ].join( ' ' ).slice( 0, 500 ) );
 

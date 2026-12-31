@@ -24,7 +24,7 @@ import { createRev } from './rev.js';
 import { COLORS, hex } from './colors.js';
 import { CHARACTERS } from './characters.js';
 import { sound } from './audio.js';
-import { createItems } from './items.js';
+import { createItems, ITEMS } from './items.js';
 import { createMech, BEAM, BLASTS, SWEEP, WAVE } from './mech.js';
 import { tuned, PRESETS } from './tune.js';
 import { clock as world, FALL } from './course.js';
@@ -40,9 +40,9 @@ export function createGame( { engine, models, input, me } ) {
 	const members = () => ( net ? net.session.members.map( ( m ) => ( { id: m.id, active: m.id === net.session.me || !! net.session.status.get( m.id )?.active } ) ) : [ { id: 'me', active: true } ] );
 	/** colours nobody has first, then the rest */
 	const spare = ( had ) => [ ...COLORS.filter( ( c ) => ! had.includes( c ) ), ...COLORS.filter( ( c ) => had.includes( c ) ) ];
-	const myId = () => net?.session.me ?? 'me', M = createRace( { roster: members, tracks: TRACKS.length, wait: 25, colors: () => ( net ? spare( net.session.members.map( ( m ) => ( m.id === myId() ? me.color : m.look?.color ) ) ).slice( 0, MOST ) : [] ) } ), act = ( a ) => ( net ? net.act( a ) : M.act( 'me', a, { ownerId: 'me' } ) );
+	const myId = () => net?.session.me ?? 'me', M = createRace( { roster: members, tracks: TRACKS.length, wait: 25, colors: () => ( net ? spare( net.session.members.map( ( m ) => ( m.id === myId() ? me.color : m.look?.color ) ) ).slice( 0, MOST ) : [] ), color: ( id ) => hex( net?.gone.get( id )?.color ) ?? spare( members().map( ( m ) => net?.others.get( m.id )?.color ) )[ 0 ] } ), act = ( a ) => ( net ? net.act( a ) : M.act( 'me', a, { ownerId: 'me' } ) );
 
-	const pushed = { t: 0, way: 0 }, horns = new Map(); let late = false, taken = '', asked = false, wantsIn = 0, seenAt = 0, honked = false, quiet = 0; // (late: only watching; seenAt: how far along whoever the picture follows is)
+	const pushed = { t: 0, way: 0 }, horns = new Map(); let late = false, taken = '', asked = false, wantsIn = 0, bagged = '', bagAt = 0, stood = new Set(), seenAt = 0, honked = false, quiet = 0; // (late: only watching; seenAt: how far along whoever the picture follows is)
 	 let k = newKart(), prev = { d: 0, u: 0, h: 0, a: 0 }, bots = [], acc = 0, key = '', phase = '', beep = 9, lap = 1, lapT = 0, laps = [], done = null, slung = 0, start = '', wrong = 0, puff = 0, shook = 0, jolt = 0, was = 0, order = [], auto = null, wants = null, had = false, swapped = false, beeps = 0, threat = null, nth = 0, over0 = 0, pops = 0, roll = 0, trigger = false, cool = 0, note = { text: '', t: - 9 };
 	const fuses = new Map(), told = saved( 'told', {} ), tip = { key: '', t: 0 };
 	const rev = createRev();
@@ -107,7 +107,7 @@ export function createGame( { engine, models, input, me } ) {
 	const goOn = ( k, st, at, p ) => {
 
 		const v = at.vd / pace(), u = at.vu / pace(), c = Math.cos( at.a ), s = Math.sin( at.a );
-		Object.assign( k, { d: at.d, s: R.wrap( at.d ), u: at.u, h: at.h, a: at.a, v: v * c + u * s, w: u * c - v * s, vh: st.vh / pace(), ground: !! st.g, mode: at.mode, wings: at.mode === 2, steer: st.st, boost: st.b ? 0.6 : 0, turns: st.k >> 3, flip: st.k & 7, dizzy: st.e & 2 ? 0.5 : 0, bubble: st.e & 4 ? 4 : 0, star: st.e & 8 ? 3 : 0, coins: p.c ?? 0, items: ( p.i ?? [] ).map( ( [ id, uses ] ) => ( { id, uses, wait: 0 } ) ) } );
+		Object.assign( k, { d: at.d, s: R.wrap( at.d ), u: at.u, h: at.h, a: at.a, v: v * c + u * s, w: u * c - v * s, vh: st.vh / pace(), ground: !! st.g, mode: at.mode, wings: at.mode === 2, steer: st.st, boost: st.b ? 0.6 : 0, turns: st.k >> 3, flip: st.k & 7, dizzy: st.e & 2 ? 0.5 : 0, bubble: st.e & 4 ? 4 : 0, star: st.e & 8 ? 3 : 0, coins: p.c ?? 0, items: ( p.i ?? [] ).filter( ( [ id ] ) => Object.hasOwn( ITEMS, id ) ).map( ( [ id, uses ] ) => ( { id, uses, wait: 0 } ) ) } );
 		if ( st.o ) putBack( R, k, k.d ); return k;
 
 	};
@@ -118,7 +118,7 @@ export function createGame( { engine, models, input, me } ) {
 		for ( const b of [ ...bots ] ) if ( ! mineNow || ! Object.hasOwn( players, b.id ) ) { bots.splice( bots.indexOf( b ), 1 ); if ( Object.hasOwn( players, b.id ) ) { const o = net.rival( b.id ); Object.assign( o, { st: { ...poseOf( b.k ), n: n & 65535, t: M.clock() }, at: now, fresh: false, shown: null } ); views.set( b.id, b.view ); } else b.view.dispose(); }
 		if ( mineNow ) for ( const id in players ) { const p = players[ id ]; if ( p.cpu === undefined || bots.some( ( b ) => b.id === id ) ) continue;
 
-			const o = net.others.get( id ), b = rival( p.cpu, id, p.color, p.slot ?? p.cpu, views.get( id ) ?? null ); views.delete( id ); net.others.delete( id );
+			const o = net.others.get( id ) ?? net.gone.get( p.was ), b = rival( p.cpu, id, p.color, p.slot ?? p.cpu, views.get( id ) ?? null ); views.delete( id ); net.others.delete( id );
 			if ( o?.st && o.st.n === ( n & 65535 ) ) goOn( b.k, o.st, o.shown ?? o.st, p ); Object.assign( b, { done: p.done, best: p.best, lapT: p.at ?? 0, lap: Math.max( 1, lapOf( R, b.k ) ) } ); bots.push( b );
 
 		}
@@ -201,8 +201,12 @@ export function createGame( { engine, models, input, me } ) {
 		const laidOut = lay( calm() ? [ S.opts.track ] : S.route ), first = TRACKS[ calm() ? S.opts.track : S.route[ 0 ] ].name;
 		hud.prep = laidOut ? null : { name: first, done: ready.done, broken: ready.broken.has( S.opts.track ) }; hud.hold = calm() || ( laidOut && ! S.hold ) ? null : { name: first, who: laidOut && net ? net.session.members.filter( ( m ) => m.id !== myId() && S.players[ m.id ]?.has !== S.route.join() && net.session.status.get( m.id )?.active ).map( ( m ) => m.name ) : [], done: ready.done, broken: S.route.some( ( i ) => ready.broken.has( i ) ) };
 		if ( ! laidOut && ! calm() ) { if ( net ) net.frame( now, dt, M.clock(), null, R ); Object.assign( hud, { phase: 'ready', t: 0, rev: null, order: [], items: [], mech: null, threat: null, paused, note: '', done: null } ); return; } // (it's begun, and my tracks aren't here yet: what there was stays to be looked at)
-		const at = `${ title }:${ S.n }:${ net ? net.session.members.length && S.phase === 'lobby' && net.session.members.length : '' }`; if ( at !== key ) { key = at; line(); taken = ''; }
-		if ( net ) { const p = S.players[ myId() ]; if ( p?.took && taken !== p.took ) { taken = p.took; seat( p ); } crew(); if ( late && inp0.drift && ! asked ) take(); asked = !! inp0.drift; }
+		const at = `${ title }:${ S.n }:${ net ? net.session.members.length && S.phase === 'lobby' && net.session.members.length : '' }`; if ( at !== key ) { key = at; line(); taken = bagged = ''; stood.clear(); }
+		if ( net ) { const p = S.players[ myId() ]; if ( p?.took && taken !== p.took ) { taken = p.took; seat( p ); } crew(); if ( late && inp0.drift && ! asked ) take(); asked = !! inp0.drift;
+			// (someone left, and a CPU goes on for them: said once, by those who saw them)
+			for ( const id in S.players ) { const q = S.players[ id ], o = q.was && net.gone.get( q.was ); if ( o && ! stood.has( q.was ) ) { stood.add( q.was ); api.said?.( `${ RIVALS[ q.cpu ][ 0 ] } drives on for ${ o.name }` ); } }
+			// (what I have, told now and then: for whoever would go on with my kart)
+			if ( S.phase === 'race' && done === null && ! late && now - bagAt > 1000 ) { const i = k.items.filter( ( q ) => ! q.wait ).map( ( q ) => [ q.id, q.uses ] ), b = JSON.stringify( [ k.coins, i ] ); if ( b !== bagged ) { bagged = b; bagAt = now; act( { type: 'bag', n: S.n, c: k.coins, i } ); } } }
 		if ( S.phase !== phase ) { if ( S.phase === 'race' && phase === 'ready' ) { sound.go(); const s = rev.start(); start = s.name; give( k, s.boost ); k.spin = s.spin; if ( s.boost ) sound.boost(); for ( const b of bots ) if ( Math.random() < 0.65 * b.skill ) give( b.k, Math.random() < 0.3 * b.skill ? 2.3 : 1.4 ); } if ( S.phase === 'ready' ) beep = 3; phase = S.phase; }
 		if ( S.phase === 'ready' && ! title ) { const n = Math.ceil( READY - S.t ); if ( n <= 3 && n < beep + 1 && n > 0 ) { sound.tick(); beep = n - 1; } }
 		if ( S.phase === 'race' ) raced = M.clock(); const clock = title ? 0 : S.phase === 'final' ? raced + M.clock() : M.clock(), age = title || S.phase === 'lobby' ? now / 1000 : clock, /* (the results' own clock begins again at 0: whoever's still out is timed by the race's) */ racing = ! title && ( S.phase === 'race' || S.phase === 'final' ), inp = inp0, playing = done === null && ! late;
@@ -359,8 +363,8 @@ export function createGame( { engine, models, input, me } ) {
 		Object.assign( hud, { rev: S.phase === 'ready' && ! title ? rev.at : null, start, late, watch: cam.watch ? nameOf( cam.watch ) : null, take: late && S.opts.fill && S.phase === 'race' && cam.watch && S.players[ cam.watch ]?.cpu !== undefined && S.players[ cam.watch ].done === null ? nameOf( cam.watch ) : null, others, tip: tip.t > 0 && k.mode !== 2 === ( tip.key !== 'fly' ) ? tip.key : null, items: k.items, mech: F.in( seenAt ) && ! title ? F.view : null, threat, coins: k.coins, pops, note: now - note.t < 1500 ? note.text : '', slung: slung > 0, draft: q.draft / TOW.full, next: soon ? leg.T !== R.laps[ i + 1 ] && R.laps[ i + 1 ].name : null, arrived: R.portal( i - 1 ) ? leg.T.name : null, phase: title ? 'title' : S.phase, t: S.t, clock, time: cam.watch ? Math.max( 0, clock ) : done ?? Math.max( 0, clock ), lapTime: clock - lapT, last: laps.at( - 1 ) ?? null, lap: cam.watch ? Math.max( 1, Math.min( S.opts.laps, lapOf( R, q ) ) ) : lap, laps: S.opts.laps, place: order.findIndex( ( q ) => q.id === ( cam.watch ?? myId() ) ) + 1, mine: order.findIndex( ( q ) => q.id === myId() ) + 1, of: order.length, order, speed, level: q.level, charge: q.charge, slide: q.slide, wrong: wrong > 0.8, out: !! k.out, done, paused, left: S.end - S.t, boost: k.boost } );
 
 	}
-	return {
-		M, act, frame, hud, take, camera, cam, input, views, mine, get kart() { return k; }, get bots() { return bots; }, get track() { return R.leg( seenAt ).T; }, get route() { return R; }, get main() { return main; },
+	const api = {
+		said: null, /* ( text ): something for the chat */ M, act, frame, hud, take, camera, cam, input, views, mine, get kart() { return k; }, get bots() { return bots; }, get track() { return R.leg( seenAt ).T; }, get route() { return R; }, get main() { return main; },
 		/** where someone is, on the map of the track I'm on, or null */
 		spot( d ) { const l = R.leg( d ); return l.T === R.leg( seenAt ).T ? R.at( d ) : null; },
 		/** the picture: what's through the portal, if there's one to be seen, then all the rest */
@@ -388,5 +392,6 @@ export function createGame( { engine, models, input, me } ) {
 
 		}
 	};
+	return api;
 
 }

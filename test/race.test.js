@@ -67,3 +67,12 @@ test( 'a latecomer takes a CPU\'s place, with what it had; only if that\'s allow
 
 } );
 test( 'several places at once', () => { const p = { d: 912.345, u: 7.25, h: 1.5, a: - 1.25, vd: 40.5, vu: - 3.25, vh: - 4.5, w: 6.5, st: - 0.5, n: 7, t: 93.25, s: - 1, g: 1, b: 0, l: 3, o: 0, e: 21, k: 251 }, l = [ [ 0, p ], [ 10, { ...p, d: 5 } ] ]; assert.deepEqual( unpacks( packs( l ) ), l ); for ( const s of [ '=', '=0', '=!AAAA', '=0' + '%'.repeat( 36 ) ] ) assert.deepEqual( unpacks( s ), [] ); } );
+test( 'someone still racing leaves: a CPU goes on for them, with what they had; not for one who\'s in, who only watched, or in the lobby', () => {
+
+	const { M, here, act, run, cpus } = crowd( 4, { cpus: 1 } ), out = ( id ) => { here.splice( here.findIndex( ( p ) => p.id === id ), 1 ); run( 0.1 ); }; run( READY + 5 ); const { n } = M.state;
+	assert.ok( act( 'b', { type: 'bag', n, c: 12, i: [ [ 'shell', 1 ], [ 'x'.repeat( 99 ), 1 ], 7 ] } ) ); for ( const c of [ - 1, 101, 1.5, 'x' ] ) assert.equal( act( 'b', { type: 'bag', n, c, i: [] } ), false ); act( 'b', { type: 'lap', n, t: 5 } ); const { slot } = M.state.players.b;
+	out( 'b' ); const p = M.state.players.cpu1; assert.ok( ! M.state.players.b && p.was === 'b' && p.cpu === 1 && p.c === 12 && p.best === 5 && p.at > 4 && p.slot === slot && p.done === null ); assert.deepEqual( p.i, [ [ 'shell', 1 ] ] );
+	act( 'c', { type: 'done', n, t: 5 } ); out( 'c' ); assert.equal( cpus().length, 2, 'in already' ); here.push( { id: 'z', active: true } ); run( 0.1 ); assert.equal( act( 'z', { type: 'bag', n, c: 1, i: [] } ), false ); out( 'z' ); assert.equal( cpus().length, 2, 'only watched' );
+	here.push( { id: 'b2', active: true } ); run( 0.1 ); assert.ok( act( 'b2', { type: 'take', n, id: 'cpu1' } ), 'back again: they can have it' ); out( 'b2' ); assert.equal( M.state.players.cpu1.was, 'b2' ); act( 'a', { type: 'lobby' } ); out( 'd' ); assert.equal( cpus().length, 0 );
+
+} );

@@ -38,7 +38,7 @@ shell, a guard shell or a bubble stops anything.
 
 Come in while a race is on and you watch it: a click, E, or A and D go from one racer to the next (`game/watch.js`), and you're in the next race. Once you're in yourself, you watch whoever's still racing the same way.
 
-Online, the host can add CPU racers in the lobby, up to twelve karts in all (`game/rivals.js`). Whoever runs the race drives them, and what the next one needs goes round with the race's state, so they carry on when that player tabs out or leaves. With *Latecomers can take over a CPU* on, someone who comes in during a race can take the place of the one they're watching (Space, the drift button, or the button on the screen). `tools/cpus.mjs` checks it.
+Online, the host can add CPU racers in the lobby, up to twelve karts in all (`game/rivals.js`). Whoever runs the race drives them, and what the next one needs goes round with the race's state, so they carry on when that player tabs out or leaves. With *Latecomers can take over a CPU* on, someone who comes in during a race can take the place of the one they're watching (Space, the drift button, or the button on the screen). Whoever leaves in the middle of a race has a CPU drive on for them, in their color, from where they were. `tools/cpus.mjs` checks it.
 
 Karts shove: run into someone harder than they run into you, and they're thrown aside, held up, and lose coins to you. *Tune your kart* shares fifteen points between speed,
 acceleration, power (how hard it shoves, how soon it shakes a hit off, its grip on grass and ice), boost and handling.
