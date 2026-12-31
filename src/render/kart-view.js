@@ -12,7 +12,7 @@ import { FLIP } from '../game/kart.js';
 import { CHARACTERS, known } from '../game/characters.js';
 
 const WHEELS = [ [ - 0.78, 0.33, 0.82, 0.33 ], [ 0.78, 0.33, 0.82, 0.33 ], [ - 0.84, 0.4, - 0.78, 0.4 ], [ 0.84, 0.4, - 0.78, 0.4 ] ];
-const { damp } = THREE.MathUtils;
+const { damp } = THREE.MathUtils, HELM = 0.6; // (rad: how far the steering wheel is tipped up to the driver)
 let made = null;
 // a flame, from its foot up y: an orange one, seen only from inside ( so it's an edge about the other ), and in it a yellow one
 let fire = null; function flame() {
@@ -38,9 +38,10 @@ function parts() {
 		paint( blob( 0, 0.48, 1.52, 0.13, 0.13, 0.1 ), 0xffd23f ), ...[ - 0.27, 0.27 ].map( ( x ) => paint( blob( x, 0.55, 1.33, 0.12, 0.13, 0.1 ), 0xfffbe8 ) ),
 		...[ - 0.36, 0.36 ].flatMap( ( x ) => [ paint( rod( 0.13, 0.1, 0.8 ).rotateX( - 1.2 ).translate( x, 0.5, - 1.32 ), 0xb9c3da ), paint( new THREE.TorusGeometry( 0.13, 0.03, 8, 18 ).rotateX( Math.PI / 2 - 1.2 ).translate( x, 0.64, - 1.69 ), 0x7c88a8 ), paint( rod( 0.11, 0.11, 0.03 ).rotateX( - 1.2 ).translate( x, 0.65, - 1.7 ), 0x343b57 ) ] ), // (the exhausts)
 		...[ - 0.5, 0.5 ].map( ( x ) => paint( new THREE.BoxGeometry( 0.08, 0.5, 0.2 ).translate( x, 0.72, - 1.08 ), 0x2a3350 ) ), paint( new THREE.BoxGeometry( 1.5, 0.08, 0.42 ).rotateX( - 0.15 ).translate( 0, 0.98, - 1.13 ), 0xffffff, 1 ),
-		paint( new THREE.TorusGeometry( 0.17, 0.035, 6, 16 ).rotateX( - 0.6 ).translate( 0, 0.88, 0.36 ), 0x2a3350 ), paint( rod( 0.03, 0.03, 0.4 ).rotateX( - 0.6 - Math.PI / 2 + Math.PI ).translate( 0, 0.76, 0.52 ), 0x2a3350 ), // (the wheel)
 		...[ 0.82, - 0.78 ].map( ( z ) => paint( rod( 0.06, 0.06, 1.5 ).rotateZ( Math.PI / 2 ).translate( 0, 0.34, z ), 0x2a3350 ) )
 	] );
+	// (what it's steered with: its face to -z, to the driver, its column down +z, into the kart; tipped and turned below)
+	const helm = mergeGeometries( [ paint( new THREE.TorusGeometry( 0.19, 0.035, 8, 22 ), 0x2a3350 ), ...[ 0, 1, 2 ].map( ( k ) => paint( new THREE.BoxGeometry( 0.045, 0.18, 0.03 ).translate( 0, - 0.09, 0 ).rotateZ( k * Math.PI * 2 / 3 ), 0xb9c3da ) ), paint( rod( 0.055, 0.055, 0.06 ).rotateX( Math.PI / 2 ), 0xffd23f ), paint( rod( 0.03, 0.03, 0.46 ).rotateX( Math.PI / 2 ).translate( 0, 0, 0.23 ), 0x2a3350 ) ] );
 	const wheel = mergeGeometries( [ paint( new THREE.TorusGeometry( 0.7, 0.32, 10, 22 ).rotateY( Math.PI / 2 ), 0x23283c ), paint( rod( 0.62, 0.62, 0.42 ).rotateZ( Math.PI / 2 ), 0xffe9b0 ), ...[ 0, 1, 2 ].map( ( k ) => paint( new THREE.BoxGeometry( 0.46, 1.1, 0.16 ).rotateX( k * Math.PI / 3 ), 0xf2a63c ) ) ] );
 	const floats = mergeGeometries( [ - 1, 1 ].flatMap( ( d ) => [ paint( blob( d * 0.92, 0.1, 0, 0.3, 0.27, 1.55 ), 0xffffff, 1 ), paint( blob( d * 0.92, 0.2, 0, 0.315, 0.09, 1.5 ), 0xfff8ec ), ...[ - 0.6, 0.6 ].map( ( z ) => paint( rod( 0.05, 0.05, 0.7 ).rotateZ( Math.PI / 2 ).translate( d * 0.6, 0.3, z ), 0x2a3350 ) ) ] ) );
 	const wings = mergeGeometries( [ - 1, 1 ].flatMap( ( d ) => [ paint( blob( d * 1.35, 0.52, 0.12, 1.2, 0.07, 0.46 ), 0xffffff, 1 ), paint( blob( d * 1.95, 0.53, 0.12, 0.17, 0.08, 0.45 ), 0xfff8ec ), paint( blob( d * 2.5, 0.7, - 0.02, 0.06, 0.32, 0.34 ), 0xffd23f ) ] ) );
@@ -52,7 +53,7 @@ function parts() {
 	void fade;
 	const film = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false } ), edge = float( 1 ).sub( normalView.dot( positionViewDirection ).abs() ), hue = edge.mul( 5 ).add( time.mul( 2 ) );
 	film.colorNode = vec3( hue.sin(), hue.add( 2.1 ).sin(), hue.add( 4.2 ).sin() ).mul( 0.25 ).add( vec3( 0.7, 0.92, 1 ) ); film.opacityNode = edge.pow( 1.6 ).mul( 0.85 ).add( 0.1 ); film.mrtNode = mrt( { normal: vec4( normalView, 0 ) } );
-	return made = { ball: new THREE.SphereGeometry( 1.75, 26, 18 ), film, body, wheel, floats, wings, prop, mat };
+	return made = { ball: new THREE.SphereGeometry( 1.75, 26, 18 ), film, body, helm, wheel, floats, wings, prop, mat };
 
 }
 
@@ -96,13 +97,14 @@ export function createKartView( models, scene, character ) {
 	const hull = new THREE.Mesh( P.body, P.mat ); hull.userData.paint = paint; hull.castShadow = true; hull.receiveShadow = true; tilt.add( hull );
 	const wheels = WHEELS.map( ( [ x, y, z, r ], i ) => { const g = new THREE.Group(), w = new THREE.Mesh( P.wheel, P.mat ); w.userData.paint = paint; w.scale.setScalar( r ); w.castShadow = true; g.position.set( x, y, z ); g.add( w ); tilt.add( g ); return { g, w, x, y, z, r, front: i < 2 }; } );
 	const more = ( g, x, y, z ) => { const m = new THREE.Mesh( g, P.mat ); m.userData.paint = paint; m.castShadow = true; m.position.set( x, y, z ); m.visible = false; tilt.add( m ); return m; }, floats = more( P.floats, 0, 0, 0 ), wings = more( P.wings, 0, 0, 0 ), prop = more( P.prop, 0, 0.62, - 1.62 );
+	const helm = more( P.helm, 0, 0, 0 ); helm.visible = true;
 	const film = new THREE.Mesh( P.ball, P.film ); film.position.y = 0.75; film.visible = false; film.renderOrder = 3; root.add( film );
 	const fur = new THREE.Vector4( 0, 0, 0, 0 ); let id = null, who, mixer, idle, cheers, ouch, head, neck, sat, limbs;
 	const leave = () => { mixer.stopAllAction(); mixer.uncacheRoot( who ); who.traverse( ( o ) => o.skeleton?.dispose() ); who.removeFromParent(); };
 	const be = ( as ) => {
 
 		as = known( as ); if ( as === id ) return; if ( id ) leave(); id = as;
-		const C = CHARACTERS[ id ], m = models.who[ id ]; who = clone( m.body ); who.scale.setScalar( C.size ); who.position.set( ...C.seat ); sat = m.sat; if ( sat ) who.position.y -= sat.high * C.size; tilt.add( who ); who.traverse( ( o ) => { if ( o.isMesh ) o.userData.fur = fur; } );
+		const C = CHARACTERS[ id ], m = models.who[ id ]; who = clone( m.body ); who.scale.setScalar( C.size ); who.position.set( ...C.seat ); helm.position.set( ...C.helm ); sat = m.sat; if ( sat ) who.position.y -= sat.high * C.size; tilt.add( who ); who.traverse( ( o ) => { if ( o.isMesh ) o.userData.fur = fur; } );
 		mixer = new THREE.AnimationMixer( who ); const clip = ( n ) => mixer.clipAction( m.clips.find( ( c ) => c.name === n ) ); idle = clip( 'Idle' ); cheers = clip( 'Victory_Cheer' ); ouch = clip( 'Collision_Hit' );
 		idle.play(); idle.time = Math.random() * 2; cheers.play().setEffectiveWeight( 0 ); ouch.setLoop( THREE.LoopOnce ); head = who.getObjectByName( C.head ); neck = who.getObjectByName( C.neck );
 		limbs = sat?.turns.map( ( [ n, q, leg ] ) => [ who.getObjectByName( n ), q, leg ] );
@@ -129,6 +131,7 @@ export function createKartView( models, scene, character ) {
 			climb = damp( climb, dt > 0 && Math.abs( k.h - high ) < 3 ? ( k.h - high ) / dt : 0, 7, dt ); high = k.h;
 			tilt.rotation.set( pitch * ( 1 - air ) - sea * ( 0.1 * quick - Math.sin( age * 3.1 ) * 0.035 ) - air * Math.max( - 0.5, Math.min( 0.5, climb * 0.045 ) ), - yaw, roll + sea * ( st * 0.1 + Math.sin( age * 2.3 ) * 0.04 ) + air * ( st * 0.42 + ( k.s ?? 0 ) * 0.4 ) ); tilt.position.y = squash * 0.6 + sea * ( 0.05 + Math.sin( age * 2.7 ) * 0.07 ) + air * 0.25;
 			floats.visible = sea > 0; wings.visible = air > 0; prop.visible = fold > 0; floats.scale.setScalar( Math.max( 0.01, sea ) ); wings.scale.set( Math.max( 0.01, air ), 1, 1 ); prop.scale.setScalar( Math.max( 0.01, fold ) ); prop.rotation.z += dt * ( 12 + 22 * quick ); hull.scale.set( 1 - squash * 0.4, 1 + squash, 1 );
+			helm.rotation.set( HELM, 0, ( st - ( k.s ?? 0 ) * 0.7 ) * 1.3 ); // (with the front wheels)
 			for ( const w of wheels ) { const d = Math.sign( w.x ); w.g.rotation.set( 0, w.front ? ( - st * 0.42 + ( k.s ?? 0 ) * 0.3 ) * ( 1 - fold ) : 0, d * 1.45 * fold ); w.g.position.set( w.x * ( 1 - 0.3 * fold ), w.y - 0.06 * fold, w.z ); w.w.rotation.x += k.vd * dt / w.r; }
 			// (a flip: right over, about its own middle; hit: round and round; a bubble about it; gold)
 			if ( seen === null ) seen = k.k ?? 0; if ( ( k.k ?? 0 ) !== seen ) { seen = k.k ?? 0; way = seen & 7; if ( way ) flip = FLIP; }
