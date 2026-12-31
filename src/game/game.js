@@ -39,7 +39,7 @@ export function createGame( { engine, models, input, me } ) {
 	const members = () => ( net ? net.session.members.map( ( m ) => ( { id: m.id, active: m.id === net.session.me || !! net.session.status.get( m.id )?.active } ) ) : [ { id: 'me', active: true } ] );
 	const myId = () => net?.session.me ?? 'me', M = createRace( { roster: members, tracks: TRACKS.length, wait: 25 } ), act = ( a ) => ( net ? net.act( a ) : M.act( 'me', a, { ownerId: 'me' } ) );
 
-	let k = newKart(), prev = { d: 0, u: 0, h: 0, a: 0 }, bots = [], acc = 0, key = '', phase = '', beep = 9, lap = 1, lapT = 0, laps = [], done = null, slung = 0, start = '', wrong = 0, puff = 0, jolt = 0, was = 0, order = [], auto = null, wants = null, had = false, swapped = false, beeps = 0, threat = null, nth = 0, over0 = 0, pops = 0, roll = 0, trigger = false, cool = 0, note = { text: '', t: - 9 };
+	let k = newKart(), prev = { d: 0, u: 0, h: 0, a: 0 }, bots = [], acc = 0, key = '', phase = '', beep = 9, lap = 1, lapT = 0, laps = [], done = null, slung = 0, start = '', wrong = 0, puff = 0, shook = 0, jolt = 0, was = 0, order = [], auto = null, wants = null, had = false, swapped = false, beeps = 0, threat = null, nth = 0, over0 = 0, pops = 0, roll = 0, trigger = false, cool = 0, note = { text: '', t: - 9 };
 	const fuses = new Map(), told = saved( 'told', {} ), tip = { key: '', t: 0 };
 	const rev = createRev();
 	const cam = { on: new THREE.Vector3( 0, 0, 1 ), up: new THREE.Vector3( 0, 1, 0 ), snap: true, back: 0, orbit: 0 }, gate = createPortal( engine );
@@ -125,7 +125,7 @@ export function createGame( { engine, models, input, me } ) {
 		if ( ! free ) return;
 		const level = k.level, dry = ! k.out, turns = k.turns; stepKart( R, k, auto ? auto( R, k, done === null ? wants : null ) : inp, DT * pace() );
 		if ( k.linked ) { sound.spark( Math.max( 1, k.level ) ); spray( k.d, k.u, k.h + 0.2, { n: 14, speed: 5, up: 1.5, life: 0.45, colors: SPARKS[ Math.max( 1, k.level ) ] } ); }
-		if ( dry && k.out ) { const w = at( k.d ), [ x, , z ] = R.place( k.d, k.u, - 3 ), l = w.land.land, wet = l.water !== undefined ? l.heightAt( x, z ) < l.water : l.lake( x, z ) < 1; sound.fall(); if ( wet ) { sound.splash(); spray( k.d, k.u, - 1.2, { n: 70, speed: 6, up: 8, size: 0.2, life: 1.2, g: 16, colors: [ 0xffffff, 0x9fe4ff, 0x35b6e6 ] } ); } }
+		if ( dry && k.out ) { input.pad.hit( 0.75 ); const w = at( k.d ), [ x, , z ] = R.place( k.d, k.u, - 3 ), l = w.land.land, wet = l.water !== undefined ? l.heightAt( x, z ) < l.water : l.lake( x, z ) < 1; sound.fall(); if ( wet ) { sound.splash(); spray( k.d, k.u, - 1.2, { n: 70, speed: 6, up: 8, size: 0.2, life: 1.2, g: 16, colors: [ 0xffffff, 0x9fe4ff, 0x35b6e6 ] } ); } }
 		if ( k.turns !== turns ) { sound.flip(); spray( k.d, k.u, k.h + 0.7, { n: 10, speed: 4, up: 0, size: 0.1, life: 0.4, g: 1, colors: [ 0xffffff, 0x9fe4ff, 0xffe27a ] } ); }
 		if ( k.did ) { sound.tricks( k.did ); sound.boost(); if ( k.did > 1 ) say( [ 'Double flip!', 'Triple flip!', 'Unreal!' ][ Math.min( 2, k.did - 2 ) ] ); spray( k.d, k.u, k.h + 0.3, { n: 16 + 8 * k.did, speed: 7, up: 3, size: 0.13, life: 0.6, colors: [ 0xffd23f, 0x4fc3ff, 0xff5fd0, 0xffffff ] } ); }
 		if ( k.botched ) { sound.botch(); jolt = Math.max( jolt, 0.6 ); }
@@ -289,8 +289,8 @@ export function createGame( { engine, models, input, me } ) {
 			camera.position.copy( eye ); camera.up.copy( cam.up ); camera.lookAt( v3.copy( pos ).addScaledVector( cam.on, way * 3.5 ).addScaledVector( cam.up, 1.05 ) );
 
 		}
-		cam.snap = false; jolt *= Math.exp( - 6 * dt );
-		rush.update( dt, title || done !== null || ! racing ? 0 : felt * ( 1 + ( pace() - 1 ) * 0.35 ) + Math.min( 1, k.draft ) * 7, racing && done === null && k.boost > 0 ); rush.shake( camera ); if ( jolt > 0.02 ) { const j = jolt * jolt * 0.04; camera.rotation.x += Math.sin( now * 0.071 ) * j; camera.rotation.z += Math.sin( now * 0.053 + 1 ) * j; }
+		cam.snap = false; if ( jolt > shook + 0.04 ) input.pad.hit( jolt ); shook = jolt *= Math.exp( - 6 * dt ); // (a gamepad feels what shakes the picture: blows with its heavy motor, speed with its light one)
+		rush.update( dt, title || done !== null || ! racing ? 0 : felt * ( 1 + ( pace() - 1 ) * 0.35 ) + Math.min( 1, k.draft ) * 7, racing && done === null && k.boost > 0 ); rush.shake( camera ); input.pad.hum = title || ! racing || paused ? 0 : rush.rush ** 2; if ( jolt > 0.02 ) { const j = jolt * jolt * 0.04; camera.rotation.x += Math.sin( now * 0.071 ) * j; camera.rotation.z += Math.sin( now * 0.053 + 1 ) * j; }
 		if ( title ) camera.setViewOffset( innerWidth, innerHeight, innerWidth > 800 ? - innerWidth * 0.17 : 0, innerWidth > 800 ? 0 : innerHeight * 0.24, innerWidth, innerHeight ); else if ( camera.view?.enabled ) camera.clearViewOffset();
 		mine.at.sun.copy( pos ).addScaledVector( cam.on, title ? 0 : 12 );
 		// ---- which world my eye is in. All of that was in my kart's: just through a portal, my eye is still this side of it
