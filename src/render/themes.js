@@ -60,9 +60,9 @@ export const THEMES = {
 		tiles: { tileA: 0x46b83c, tileB: 0xa6e05a, moveA: 0x2f7fe8, moveB: 0xcfe8ff, side: 0xa8602c, sideB: 0xe2a052, rail: 0xffd23f, wall: 0xc9803c, bumper: 0xff4d5e, pad: 0xe8362f, padB: 0xffe9d0 }
 	},
 	space: { // (no land: stars, a ringed planet, rocks afloat)
-		sun: [ 0.5, 0.62, 0.3 ], sunCol: 0xfff3e2, strength: 3, zenith: 0x070a24, horizon: 0x2b1a55, golden: 0, cover: - 1, haze: 1500, stars: 1, fill: [ 0x8f9cff, 0x5a3f9c, 1.7 ],
-		ground: 0x000000, rock: 0x8d8496, cap: 0x000000, capAt: 90, grass: 0x000000, blades: 0, land: 'space', trees: [], leaves: [ 0xffffff ], pines: [ 0xffffff ],
-		tiles: { tileA: 0x5a62d8, tileB: 0xdfe6ff, moveA: 0x6a35e0, moveB: 0x35d6e8, side: 0x2a2f78, rail: 0xff5fc8, wall: 0xd9dfee, bumper: 0xff8a2b }
+		sun: [ 0.5, 0.62, 0.3 ], sunCol: 0xfff3e2, strength: 3, zenith: 0x070a24, horizon: 0x2b1a55, golden: 0, cover: - 1, haze: 2400, stars: 1, fill: [ 0x9fabff, 0x6f55b8, 2 ],
+		ground: 0x3b4590, rock: 0x8d8496, cap: 0x000000, capAt: 90, grass: 0x3b4590, blades: 0, land: 'space', trees: [], sizes: {}, tints: { crystals: [ 0xff5fc8, 0x35d6e8, 0x9a62ff, 0xffb52e ] }, leaves: [ 0xff5fc8, 0x35d6e8, 0x9a62ff ], pines: [ 0xffffff ],
+		tiles: { road: 0x5560a8, roadB: 0x626eb8, stem: 0x8f97bd, pad: 0xff5fc8, padB: 0xffe0f4, boost: 0x12b8d8, boostB: 0xeaffff, sideB: 0x3b4299, tileA: 0x5a62d8, tileB: 0xdfe6ff, moveA: 0x6a35e0, moveB: 0x35d6e8, side: 0x2a2f78, rail: 0xff5fc8, wall: 0xd9dfee, bumper: 0xff8a2b }
 	},
 	carnival: { // (a fair at dusk)
 		sun: [ - 0.55, 0.42, 0.45 ], sunCol: 0xffc48a, strength: 3, zenith: 0x4a3fa8, horizon: 0xffb58f, golden: 0.45, cover: 0.44, haze: 480, fill: [ 0xcdb8ff, 0x7a5a68, 1.5 ],

@@ -7,6 +7,30 @@ const streams = ( winds, more = [] ) => ( { winds, hoops: [ ...more, ...winds.fl
 const fire = ( s, u, h, coins = 0, item = false ) => ( { s, u, h, r: 3.2, fire: true, coins, item } ), lakefire = ( s, u ) => ( { s, u, h: 1.2, r: 2.9, fire: true, coins: 3 } ), mines = ( ...l ) => l.map( ( [ s, u ] ) => ( { kind: 'mine', s, u, r: 0.9 } ) );
 /** a runaway train of three, coming down so much of the track: to one side of it, then to the other */
 const train = ( s, len, by, every, phase = 0 ) => [ 0, 1, 2 ].map( ( car ) => ( { kind: 'train', car, s, len, u: 0, by, every, phase: phase + 1 - car * 3.3 / len, r: 1.4 } ) );
+/** the great tube's: what's scattered all round it, by a seed: things on a lattice of their own, none near another, or near what's kept clear ( keep: [ s, u, how far ] ) */
+const strewn = ( len, wall, n, seed, apart, keep = [] ) => {
+
+	let x = seed * 7919; const r = () => { x = ( x * 1103515245 + 12345 ) & 0x7fffffff; return x / 0x7fffffff; }, l = [], round = 2 * wall, near = ( a, b ) => { const d = Math.abs( a - b ) % round; return Math.min( d, round - d ); };
+	for ( let i = 0; i < 9000 && l.length < n; i ++ ) { const s = 110 + r() * ( len - 220 ), u = ( r() * 2 - 1 ) * ( wall - 0.5 ); if ( l.every( ( q ) => Math.hypot( q[ 0 ] - s, near( q[ 1 ], u ) ) > apart ) && keep.every( ( [ a, b, d ] ) => ! ( Math.abs( a - s ) < d && near( b, u ) < 6 ) ) ) l.push( [ Math.round( s ), Math.round( u * 2 ) / 2 ] ); }
+	return l;
+
+};
+/** the great tube itself, len m of it: ramps with a pad before each and a ring to fly through after, all ways up; holes, wreckage, and boxes in rings */
+const greatTube = ( len, r ) => {
+
+	const W = Math.PI * r, turn = ( i ) => ( ( i * 38 + W ) % ( 2 * W ) ) - W, ups = [], n = Math.floor( ( len - 260 ) / 95 ); for ( let i = 0; i < n; i ++ ) for ( const d of [ 0, W ] ) { const u = turn( i ) + ( turn( i ) > 0 ? - d : d ); ups.push( { s: 150 + i * 95, u: Math.max( 6 - W, Math.min( W - 6, u ) ) } ); }
+	const rows = ( from, step ) => { const l = []; for ( let s = from; s < len - 120; s += step ) l.push( s ); return l; }, all = [ - 0.8, - 0.4, 0, 0.4, 0.8 ].map( ( k ) => k * W ), found = rows( 250, 460 ).map( ( s ) => ( { s, us: all } ) ), arms = rows( 95, 230 ).map( ( s, i ) => ( { s, us: all.map( ( u ) => u + ( i % 2 ? 0 : 10 ) ) } ) ),
+		keep = [ ...ups.map( ( q ) => [ q.s + 14, q.u, 44 ] ), ...arms.flatMap( ( q ) => q.us.map( ( u ) => [ q.s, u, 14 ] ) ), ...found.flatMap( ( q ) => q.us.map( ( u ) => [ q.s, u, 14 ] ) ) ], pits = strewn( len, W, Math.round( len / 27 ), 5, 21, keep ), junk = strewn( len, W, Math.round( len / 24 ), 11, 15, [ ...keep, ...pits.map( ( [ s, u ] ) => [ s + 4, u, 16 ] ) ] ),
+		// (a row of coins winds round it, wherever there's a way clear for it and for whoever goes on as it led them)
+		bad = [ ...pits.map( ( [ s, u ] ) => [ s + 4, u, 8 ] ), ...junk.map( ( [ s, u ] ) => [ s, u, 5.5 ] ) ], gap = ( a, b ) => { const d = Math.abs( a - b ) % ( 2 * W ); return Math.min( d, 2 * W - d ); }, clear = ( s, u, by ) => { for ( let x = - 10; x < 150; x += 3 ) { const at = u + by * Math.max( 0, Math.min( 100, x ) ) / 76; if ( bad.some( ( [ a, b, m ] ) => Math.abs( a - s - x ) < m && gap( b, at ) < 5 + Math.max( 0, x - 76 ) * 0.1 ) ) return false; } return true; },
+		coins = rows( 120, 85 ).flatMap( ( s, i ) => { for ( let k = 0; k < 60; k ++ ) for ( const by of i % 2 ? [ - 18, - 10, 0, 18 ] : [ 18, 10, 0, - 18 ] ) { const u = ( ( turn( i * 3 ) + k * 1.7 + W ) % ( 2 * W ) ) - W; if ( clear( s, u, by ) ) return [ { s, n: 22, u, u2: u + by, gap: 3.6 } ]; } return []; } );
+	return {
+		ramps: ups.map( ( { s, u } ) => ( { s, u, w: 3.6, len: 10, rise: 2.6 } ) ), pads: ups.map( ( { s, u } ) => ( { s: s - 9, len: 7, u, w: 2.6 } ) ), hoops: ups.map( ( { s, u } ) => ( { s: s + 24, u, h: 3.6, r: 3.2, coins: 3 } ) ),
+		holes: pits.map( ( [ s, u ], i ) => ( { s, u, len: 8 + i % 3, w: 2.8 + 0.4 * ( i % 3 ) } ) ), rocks: junk.map( ( [ s, u ], i ) => ( { s, u, r: 1.3 + 0.4 * ( i % 3 ) } ) ),
+		coins, boxes: found, blasters: arms
+	};
+
+};
 export const TRACKS = [
 	{ // (out of the garden, over the meadow as you please, along a log, over the pond, and home by the roots)
 		name: 'Snail Trail', theme: 'garden', tint: 0x6fe04a, seed: 21, about: 'Meadow, logs and mole holes',
@@ -346,6 +370,64 @@ export const TRACKS = [
 			{ go: 62, turn: 55, w: 9, tip: 1080, y: 3, coins: [ { s: 20, n: 16, u: 5 } ] },
 			{ free: true, w: 9, tip: 1080, y: 3 }
 		], { w: 9, y: 3 } )
+	},
+	{ // (space: off a launch bay and down, and down: rails, a loop, over and over, two tunnels, out through the asteroids on wings, upside down, down again;
+		//  and from the bottom of it all a tube so big it goes right round the whole of it, back up to the top, with a mech in it)
+		name: 'Final Orbit', theme: 'space', seed: 29, tint: 0x35d6e8, high: - 99, rush: 0.75, about: 'A 600 m drop, tunnels, an asteroid belt, and a mech in a tube round the whole map',
+		...lay( [
+			{ go: 150, w: 10, y: 616, boxes: [ { s: 58 } ], pads: [ { s: 112, len: 7 } ] },
+			{ go: 90, turn: - 80, w: 9, y: 613, coins: [ { s: 14, n: 16, u: 5 } ], blasters: [ { s: 74, us: [ - 4, 0, 4 ] } ] },
+			// (over the edge)
+			{ go: 190, w: 8, y: 530, coaster: true, coins: [ { s: 20, n: 30, u: 0, sway: 4, gap: 4 } ], pads: [ { s: 150, len: 7 } ] },
+			{ go: 100, turn: - 100, w: 8, y: 518, coaster: true, coins: [ { s: 12, n: 22, u: 0, sway: 3 } ], hazards: [ { kind: 'cross', s: 56, u: 0, by: 5, every: 4, r: 1.3 } ] },
+			// (split: over two gaps, or round the holes)
+			{ go: 210, w: 11, quick: 30, y: 446, coaster: true, rocks: [ { s: 18, u: 0, r: 1.3 } ], ramps: [ { s: 54, len: 10, rise: 2.4, gap: 18, u: - 6.4, w: 4.6 }, { s: 124, len: 10, rise: 2.4, gap: 20, u: - 6.4, w: 4.6 } ], hoops: [ { s: 76, u: - 6.4, h: 4, r: 3, coins: 6 }, { s: 148, u: - 6.4, h: 4, r: 3, coins: 6 } ],
+				holes: [ { s: 26, len: 150, u: 0, w: 1.4 }, { s: 58, len: 9, u: 8.8, w: 2.6 }, { s: 96, len: 9, u: 4, w: 2.6 }, { s: 134, len: 9, u: 8.8, w: 2.6 } ], coins: [ { s: 54, n: 6, u: 4 }, { s: 92, n: 6, u: 8.6 }, { s: 130, n: 6, u: 4 } ], blasters: [ { s: 172, us: [ 6 ] } ] },
+			{ loop: 28, over: - 26, w: 7.4, coaster: true },
+			{ go: 70, w: 8, coaster: true, pads: [ { s: 24, len: 7 } ], boxes: [ { s: 50, us: [ - 4.5, 4.5 ] } ], blasters: [ { s: 50, us: [ 0 ] } ] },
+			{ go: 88, turn: - 115, w: 9, y: 440, coaster: true, coins: [ { s: 12, n: 18, u: 0, sway: 4, gap: 3.6 } ] },
+			// (the first tunnel)
+			{ go: 60, w: 34.5, field: true, y: 440 },
+			{ go: 430, turn: - 170, w: 34.5, field: true, y: 380, tube: { r: 12 },
+				rocks: [ [ 92, 0 ], [ 100, 22 ], [ 108, - 18 ], [ 150, 8 ], [ 158, - 9 ], [ 166, 32 ], [ 206, - 2 ], [ 212, 18 ], [ 218, - 24 ], [ 262, 9 ], [ 268, - 12 ], [ 276, 28 ], [ 316, 1 ], [ 322, - 20 ], [ 330, 18 ] ].map( ( [ s, u ], i ) => ( { s, u, r: 1.3 + 0.4 * ( i % 3 ) } ) ),
+				holes: [ [ 122, 6, 8, 3 ], [ 126, - 14, 8, 3 ], [ 130, 27, 9, 3.2 ], [ 178, - 3, 8, 3 ], [ 184, 15, 8, 3 ], [ 188, - 28, 9, 3.2 ], [ 234, 5, 8, 3 ], [ 238, - 13, 8, 3 ], [ 242, 30, 9, 3.2 ], [ 290, - 4, 8, 3 ], [ 296, 14, 8, 3 ], [ 300, - 28, 8, 3 ] ].map( ( [ s, u, len, w ] ) => ( { s, u, len, w } ) ),
+				ramps: [ { s: 200, len: 10, rise: 2.6, u: 28, w: 3.4 }, { s: 260, len: 10, rise: 2.6, u: - 26, w: 3.4 } ], hoops: [ { s: 224, u: 28, h: 3.6, r: 3.2, coins: 4 }, { s: 284, u: - 26, h: 3.6, r: 3.2, coins: 4 } ], pads: [ { s: 190, len: 7, u: 28, w: 2.4 }, { s: 250, len: 7, u: - 26, w: 2.4 }, { s: 140, len: 7, u: 0, w: 2 }, { s: 340, len: 7, u: 0, w: 2 } ],
+				coins: [ { s: 86, n: 20, u: - 37, u2: - 21, gap: 3.4 }, { s: 226, n: 24, u: - 34, u2: - 38, gap: 3.4 }, { s: 330, n: 10, u: 8, u2: 2 } ], boxes: [ { s: 146, us: [ - 20, 20, 37 ] } ], blasters: [ { s: 246, us: [ - 19, 0, 19, 37 ] } ], hazards: [ { kind: 'cross', s: 172, u: 4, by: 10, every: 5, r: 1.4 }, { kind: 'cross', s: 306, u: - 2, by: 10, every: 5, r: 1.4, phase: 0.4 } ] },
+			{ go: 60, w: 8.5, field: true, y: 380 },
+			// (over and over, falling)
+			{ go: 190, tip: 360, w: 7, y: 345, coaster: true, coins: [ { s: 24, n: 28, u: 0, sway: 3, gap: 5 } ], pads: [ { s: 40, len: 7 }, { s: 164, len: 7 } ] },
+			{ go: 110, w: 9, tip: 360, y: 345, blasters: [ { s: 30, us: [ - 5, - 1.7, 1.7, 5 ] } ], pads: [ { s: - 40, len: 7 } ], ramps: [ { s: - 12, len: 12, rise: 3 } ] },
+			// (out among the asteroids)
+			{ go: 680, turn: - 200, tip: 360, w: 27, quick: 100, y: 268, air: { sky: 22 },
+				hoops: [ [ 40, 0, 6 ], [ 100, - 10, 9 ], [ 106, 11, 5 ], [ 165, - 4, 13 ], [ 225, 9, 9 ], [ 232, - 15, 6 ], [ 290, 0, 5 ], [ 350, 14, 12 ], [ 356, - 9, 10 ], [ 415, 4, 7 ], [ 475, - 12, 13 ], [ 482, 13, 6 ], [ 540, 0, 10 ], [ 600, 6, 7 ], [ 655, 0, 5 ] ].map( ( [ s, u, h ] ) => ( { s, u, h, r: 3.2, coins: 2 } ) ),
+				rocks: [ ...[ [ 70, 16, 11, 3 ], [ 82, 1, 14, 2.4 ], [ 130, 1, 2.5, 3.2 ], [ 138, 20, 14, 4 ], [ 150, - 18, 5, 3 ], [ 196, 5, 17, 3 ], [ 204, - 14, 16, 3.4 ], [ 212, 21, 5, 3.6 ], [ 258, - 3, 15, 3.6 ], [ 266, 14, 13, 3 ], [ 312, 0, 15, 3.4 ], [ 322, - 18, 14, 4 ], [ 330, 20, 5, 3 ], [ 380, 1, 18, 3.4 ], [ 390, 19, 15, 3.4 ], [ 446, 0, 17, 3.4 ], [ 452, 16, 11, 3 ], [ 508, 1, 17, 3.4 ], [ 516, - 19, 8, 4 ], [ 570, - 11, 12, 3 ], [ 576, 16, 13, 3.4 ] ].map( ( [ s, u, h, r ] ) => ( { s, u, h, r } ) ), ...[ [ 175, 14, 8 ], [ 300, - 12, 9 ], [ 430, - 17, 6 ], [ 555, 17, 6 ] ].map( ( [ s, u, h ] ) => ( { s, u, h, r: 3, look: 'satellite' } ) ) ],
+				hazards: [ [ 118, 8, 6, 0 ], [ 242, 6, 7, 0.3 ], [ 340, 10, 6, 0.6 ], [ 464, 7, 7, 0.1 ], [ 590, 9, 6, 0.5 ] ].map( ( [ s, h, every, phase ] ) => ( { kind: 'comet', s, u: 0, h, by: 22, every, phase, r: 1.7 } ) ),
+				coins: [ { s: 112, n: 10, u: - 10, u2: - 6, h: 9, gap: 4 }, { s: 114, n: 9, u: 11, u2: 12, h: 5, gap: 4 }, { s: 236, n: 12, u: 9, u2: 2, h: 7, gap: 4 }, { s: 362, n: 12, u: - 9, u2: 2, h: 8, gap: 4 }, { s: 488, n: 12, u: 13, u2: 2, h: 8, gap: 4 }, { s: 608, n: 10, u: 6, u2: 0, h: 5, gap: 4 } ], boxes: [ { s: 186, us: [ - 12, - 4, 4, 12 ], h: 9 }, { s: 524, us: [ - 10, 0, 10 ], h: 9 } ], blasters: [ { s: 280, us: [ - 8, 0, 8 ], h: 6 }, { s: 402, us: [ - 8, 0, 8 ], h: 9 } ] },
+			{ free: true, w: 9, tip: 360, y: 268, coaster: true, boxes: [ { s: 34 } ] },
+			// (the great drop)
+			{ go: 175, w: 8, tip: 360, y: 160, coaster: true, coins: [ { s: 30, n: 26, u: 0, sway: 4, gap: 4.4 } ], pads: [ { s: 8, len: 7 } ] },
+			{ go: 60, w: 8, tip: 360, coaster: true, blasters: [ { s: 34, us: [ - 4, 0, 4 ] } ] },
+			{ go: 88, turn: - 130, w: 9, tip: 360, y: 152, coaster: true, coins: [ { s: 12, n: 18, u: 0, sway: - 4, gap: 3.6 } ], blasters: [ { s: 78, us: [ - 4, 4 ] } ] },
+			// (upside down)
+			{ go: 90, w: 9, tip: 540, y: 150, coaster: true, coins: [ { s: 14, n: 16, u: 0, sway: 3, gap: 4 } ] },
+			{ go: 170, turn: - 95, w: 9, tip: 540, y: 146, coaster: true, holes: [ { s: 40, len: 9, u: - 5, w: 3 }, { s: 80, len: 9, u: 5, w: 3 }, { s: 120, len: 9, u: 0, w: 3 } ], coins: [ { s: 36, n: 6, u: 4.5 }, { s: 76, n: 6, u: - 4.5 }, { s: 116, n: 6, u: 5.5 } ], pads: [ { s: 60, len: 7, u: 4, w: 2 }, { s: 100, len: 7, u: - 4, w: 2 } ] },
+			{ go: 90, w: 8, tip: 720, y: 138, coaster: true },
+			// (round and round, down)
+			{ go: 350, turn: 275, w: 8.5, tip: 720, y: 92, coaster: true, coins: [ { s: 20, n: 28, u: 0, sway: 4, gap: 5 }, { s: 190, n: 28, u: 0, sway: - 4, gap: 5 } ], pads: [ { s: 70, len: 7, u: 3.5, w: 2 }, { s: 190, len: 7, u: - 3.5, w: 2 }, { s: 300, len: 7, u: 3.5, w: 2 } ], hazards: [ { kind: 'roll', s: 50, len: 270, u: 0, by: 4.5, every: 8, r: 1.6 }, { kind: 'roll', s: 50, len: 270, u: 0, by: - 4.5, every: 8, r: 1.6, phase: 0.5 } ], boxes: [ { s: 205, us: [ - 5, 0, 5 ] } ], blasters: [ { s: 110, us: [ - 4, 0, 4 ] }, { s: 330, us: [ 0 ] } ] },
+			// (the second tunnel)
+			{ go: 60, w: 31.4, tip: 720, field: true, y: 90 },
+			{ go: 370, turn: - 70, w: 31.4, tip: 720, field: true, y: 70, tube: { r: 11 },
+				rocks: [ [ 92, 6 ], [ 98, - 12 ], [ 104, 24 ], [ 148, - 4 ], [ 154, 14 ], [ 160, - 24 ], [ 204, 4 ], [ 210, - 14 ], [ 216, 26 ], [ 258, - 5 ], [ 264, 13 ], [ 270, - 26 ] ].map( ( [ s, u ], i ) => ( { s, u, r: 1.3 + 0.4 * ( i % 3 ) } ) ), holes: [ [ 118, - 2, 8, 3 ], [ 124, 14, 8, 3 ], [ 128, - 22, 9, 3 ], [ 176, 5, 8, 3 ], [ 182, - 12, 8, 3 ], [ 186, 26, 9, 3 ], [ 230, - 3, 8, 3 ], [ 236, 14, 8, 3 ], [ 240, - 24, 9, 3 ] ].map( ( [ s, u, len, w ] ) => ( { s, u, len, w } ) ),
+				ramps: [ { s: 194, len: 10, rise: 2.6, u: 0, w: 3.4 } ], hoops: [ { s: 219, u: 0, h: 3.6, r: 3.2, coins: 4 } ], pads: [ { s: 136, len: 7, u: 8, w: 2 }, { s: 246, len: 7, u: 5, w: 2 }, { s: 290, len: 7, u: 0, w: 2 } ], coins: [ { s: 84, n: 22, u: - 23, u2: - 44, gap: 3.4 }, { s: 190, n: 22, u: - 31, u2: - 37, gap: 3.4 } ], blasters: [ { s: 166, us: [ - 17, 0, 17, 33 ] } ], hazards: [ { kind: 'cross', s: 142, u: 0, by: 10, every: 5, r: 1.4 }, { kind: 'cross', s: 252, u: 4, by: 10, every: 5, r: 1.4, phase: 0.5 } ] },
+			{ go: 60, w: 8.5, tip: 720, field: true, y: 70 },
+			// (the last drop, and into the great tube)
+			{ go: 95, turn: - 105, w: 8, tip: 720, y: 68, coaster: true, coins: [ { s: 10, n: 12, u: 0 } ] },
+			{ go: 140, w: 8, tip: 720, y: 6, coaster: true, coins: [ { s: 24, n: 24, u: 0, sway: 4, gap: 4 } ] },
+			{ free: true, w: 9, tip: 720, y: 6, boxes: [ { s: 24 } ] },
+			{ go: 80, w: 47, tip: 720, field: true, y: 6, blasters: [ { s: 66, us: [ - 24, - 12, 0, 12, 24 ] } ] },
+			{ go: 2150, turn: - 290, w: 47, tip: 720, field: true, y: 616, tube: { r: 16, still: true, mech: true }, ...greatTube( 2150, 16 ) },
+			{ go: 80, w: 10, tip: 720, field: true, y: 616 }
+		], { w: 10, y: 616 } )
 	}
 ];
 

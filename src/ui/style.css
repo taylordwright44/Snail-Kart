@@ -279,3 +279,10 @@ body:not(.touch) #hud:not([hidden]) ~ #chat { bottom: 190px; } /* (over the coin
 }
 @media (max-height: 340px) { #title { gap: 6px; } #title h1 { font-size: 32px; } }
 #title .status button { color: var(--ink); text-shadow: none; padding: 5px 14px; margin-left: 6px; }
+
+/* ---- the mech's health; a third item, when a blaster's on top of two */
+#hud .third { margin-left: 116px; top: 50px; width: 44px; height: 44px; } #hud .third[hidden] { display: none; } #hud .third i { width: 32px; height: 32px; }
+#hud .mech { position: absolute; left: 50%; top: 106px; width: min(420px, 60vw); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 900; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; color: #fff; text-shadow: none; white-space: nowrap; } #hud .mech[hidden] { display: none; }
+#hud .mech i { flex: 1; height: 20px; border: 4px solid var(--ink); border-radius: 12px; background: rgba(20, 33, 61, .75); overflow: hidden; } #hud .mech s { display: block; height: 100%; background: #ff5fc8; transition: width .15s; } #hud .mech.low s { background: #ff3b30; }
+#hud:has(.mech:not([hidden])) ~ #note { top: 144px; } .touch #hud .mech { top: 14px; width: 40vw; font-size: 15px; } .touch #hud:has(.mech:not([hidden])) ~ #note { top: 62px; }
+@media (max-height: 640px) { body:not(.touch) #hud .mech { top: 88px; } }

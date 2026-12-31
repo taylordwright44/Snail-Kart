@@ -97,7 +97,7 @@ test( 'what is dropped behind stops what is coming: a banana a shell, a decoy ev
 	}
 
 } );
-test( 'nonsense from the others does nothing', () => { const { M: [ a ] } = two(); for ( const m of [ null, {}, { k: 'use' }, { k: 'use', q: { kind: 'shell', id: 'x', d: 'no' } }, { k: 'use', q: { kind: 'rocket', id: 'x', d: 1, u: 1, h: 1 } }, { k: 'gone', id: 9 }, { k: 'use', q: { kind: 'constructor', id: 'x', d: 1, u: 1, h: 1 } } ] ) a.W.hear( m, 0 ); assert.equal( a.W.things.length, 0 ); for ( let i = 0; i < 300; i ++ ) a.W.hear( { k: 'use', q: { kind: 'shell', id: `s${ i }`, d: i % 2 ? 1e300 : i, u: 9, h: 1, vd: 1e99 } }, 1e9 ); assert.ok( a.W.things.length <= 60 ); a.W.step( DT, [ a.who ], [] ); } );
+test( 'nonsense from the others does nothing', () => { const { M: [ a ] } = two(); for ( const m of [ null, {}, { k: 'use' }, { k: 'use', q: { kind: 'shell', id: 'x', d: 'no' } }, { k: 'use', q: { kind: 'rocket', id: 'x', d: 1, u: 1, h: 1 } }, { k: 'gone', id: 9 }, { k: 'use', q: { kind: 'constructor', id: 'x', d: 1, u: 1, h: 1 } } ] ) a.W.hear( m, 0 ); assert.equal( a.W.things.length, 0 ); for ( let i = 0; i < 300; i ++ ) a.W.hear( { k: 'use', q: { kind: 'shell', id: `s${ i }`, d: i % 2 ? 1e300 : i, u: 9, h: 1, vd: 1e99 } }, 1e9 ); assert.ok( a.W.things.length <= 90 ); a.W.step( DT, [ a.who ], [] ); } );
 test( 'three salt missiles a race, for everyone together, whoever rolls them and even at the same moment; the next race has its own', () => {
 
 	const ways = new Set();

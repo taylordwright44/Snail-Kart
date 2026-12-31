@@ -116,7 +116,7 @@ export function stepKart( T, k, i, dt = DT ) {
 
 	// ---- going
 	k.boost = max( 0, k.boost - dt ); k.padded = ( k.ground || ( ! fly && ! k.sunk && k.h - ( sf.h ?? 9 ) < 0.9 ) ) && ! sf.top && T.pad( k.d, k.u, HALF ) && ! k.dizzy; /* (a wheel on it will do, and so will a drift's hop over it) */ if ( k.padded ) give( k, 1.6 );
-	const top = TOP * k.pace * k.tune.speed * ( k.star ? 1.3 : k.boost ? FAST * k.tune.fast : verge ? k.tune.rough : 1 + TOW.more * k.tow ) * ( 1 + RICH( k.coins ) ) * ( k.slime ? 0.6 : 1 ) * ( k.blown ? 1.1 : 1 ), gas = fly ? 1 : i.gas;
+	const top = TOP * k.pace * k.tune.speed * ( k.star ? 1.3 : k.boost ? FAST * k.tune.fast : verge ? k.tune.rough : 1 + TOW.more * k.tow ) * ( 1 + RICH( k.coins ) ) * ( k.slime ? 0.6 : 1 ) * ( k.blown ? 1.1 : 1 ) * ( at.rush && on && ! fly ? 1 + at.rush * ( at.still ? 0.3 : at.coast ? max( 0, - at.f[ 1 ] ) : 0 ) : 1 ), gas = fly ? 1 : i.gas;
 	if ( k.dizzy ) { if ( k.ground && k.v > k.crawl ) k.v = max( k.crawl, k.v - 15 * dt ); else if ( k.v < 0 ) k.v = min( 0, k.v + 16 * dt ); } else if ( on ) {
 
 		if ( i.brake && ! fly ) k.v = k.v > 0.5 ? max( 0, k.v - BRAKE * dt ) : max( - BACK, k.v - ACC * dt );
@@ -124,7 +124,7 @@ export function stepKart( T, k, i, dt = DT ) {
 		else if ( k.boost || k.star ) k.v += 46 * dt * ( 1.05 - k.v / top );
 		else if ( gas && k.spin <= 0 ) k.v += ACC * k.tune.acc * ( k.reel ? 0.35 : 1 ) * gas * dt * ( 1.05 - max( 0, k.v ) / top ); // (quick off the line, the last of it a while coming)
 		else k.v -= sign( k.v ) * min( abs( k.v ), 6 * dt );
-		k.v -= G * at.f[ 1 ] * cos( k.a ) * ( at.coast && at.f[ 1 ] * cos( k.a ) < 0 ? 0.9 : 0.35 ) * dt; // (down a coaster's drop: faster and faster)
+		if ( ! at.still ) k.v -= G * at.f[ 1 ] * cos( k.a ) * ( at.coast && at.f[ 1 ] * cos( k.a ) < 0 ? 0.9 : 0.35 ) * dt; // (down a coaster's drop: faster and faster)
 
 	}
 
@@ -160,6 +160,7 @@ export function stepKart( T, k, i, dt = DT ) {
 
 		const x = - T.gap( k.d - k.s + rock.s, k.d ), y = T.across( k.d, k.u - rock.u ), l = hypot( x, y ) || 1, nx = x / l, ny = y / l, into = along * nx + over * ny, deep = rock.r + 0.92 - l;
 		k.d += nx * deep; k.u += ny * deep; if ( into < 0 ) { if ( k.star ) k.hit = 2; else { k.hit = - into; const way = sign( ny ) || 1; along += k.hit * ( 1.1 * nx + 0.5 * abs( ny ) ); over += k.hit * ( 1.1 * ny - 0.5 * nx * way ); over = max( - 13, min( 13, over ) ); /* (off it to the side, and on) */ if ( k.slide && k.hit > 9 ) { k.slide = 0; k.charge = 0; k.level = 0; } moved(); } }
+		if ( tube && abs( k.u ) > Math.PI * tube ) k.u -= sign( k.u ) * 2 * Math.PI * tube;
 		if ( rock.h !== undefined ) { const most = T.wall( k.d, k.u ) - HALF; k.u = max( - most, min( most, k.u ) ); } // (between a balloon and the edge)
 
 	}

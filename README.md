@@ -42,6 +42,10 @@ Some tracks go over the sea, where a kart grows floats and slides more, and thro
 a thumb, forward and back), and each hoop gone through is a boost. Close behind someone their slipstream pulls you along; a second or so of it throws
 you forward.
 
+*Final Orbit* falls 600 m through space: a loop, tunnels to be driven on any side of, a belt of asteroids and satellites, then a glass tube all the way back round the map. A mech flies ahead of whoever is first in there and attacks (red lines
+and rings show where). Only a space blaster harms it, out of the green boxes that track alone has: ten shots, fired while the button's held, carried on top of the other two items. Its health is one bar for everyone; when it's down, all who are in the tube
+get a boost and an item, and half a minute later it's back. It shoots straight ahead, and hurts karts as well: line them up. (Green corners round the mech: it's in your sights.)
+
 Some bends have a shortcut over the inside, under a sign: a log in *Snail Trail*, a leap in *Shell Summit* (keep your speed up), bouncy caps in *Glowcap Hollow*. Rails hold you on them.
 
 Laps can be on other tracks (the lobby's *Portals*): the first and last are at home, every other one in between is somewhere else,

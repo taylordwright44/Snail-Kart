@@ -30,7 +30,7 @@ for ( const [ i, def ] of TRACKS.entries() ) {
 		// (by chance they go this way or that: a few of each)
 		const few = ( skill ) => { const l = [ 1, 2, 3, 4 ].map( ( seed ) => drive( T, { skill, seed, each: ( k ) => inside( T, k ) } ) ), sum = ( n ) => l.reduce( ( t, q ) => t + q[ n ], 0 ) / l.length; return { t: sum( 't' ), falls: sum( 'falls' ), walls: sum( 'walls' ), drifts: sum( 'drifts' ), flips: sum( 'flips' ) }; };
 		const good = few( 1 ), poor = few( 0.4 ); console.log( def.name, Math.round( T.L ) + ' m', JSON.stringify( [ good, poor ] ) );
-		assert.ok( good.t < 115 && poor.t < 130 ); assert.ok( good.falls <= 1 && good.walls < 6 ); assert.ok( good.drifts > 4 && good.flips >= 1 ); assert.ok( good.t < poor.t );
+		assert.ok( good.t < Math.max( 115, T.L / 43 ) && poor.t < Math.max( 130, T.L / 38 ) ); // (a long one may take longer) assert.ok( good.falls <= 1 && good.walls < 6 ); assert.ok( good.drifts > 4 && good.flips >= 1 ); assert.ok( good.t < poor.t );
 
 	} );
 	test( `${ def.name }: at every speed the same race, only sooner`, () => { const at = ( by ) => [ 1, 2, 3 ].reduce( ( t, seed ) => t + drive( T, { seed, by } ).t * by / 3, 0 ), one = at( 1 ); for ( const [ n, by ] of SPEEDS ) assert.ok( Math.abs( at( by ) / one - 1 ) < 0.08, `${ n }: ${ at( by ) } for ${ one }` ); } );

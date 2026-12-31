@@ -8,6 +8,7 @@ import { createCaves, createCaps, createFireflies, createSpores } from '../rende
 import { createWorld } from '../render/world.js';
 import { createFairView } from '../render/fair-view.js';
 import { createWindView } from '../render/wind-view.js';
+import { createSpaceView, createTunnels } from '../render/space-view.js';
 import { createKartView } from '../render/kart-view.js';
 import { createFx } from '../render/fx.js';
 import { createPortal } from '../render/portal.js';
@@ -20,6 +21,7 @@ import { COLORS, hex } from './colors.js';
 import { CHARACTERS } from './characters.js';
 import { sound } from './audio.js';
 import { createItems } from './items.js';
+import { createMech, BEAM, BLASTS, SWEEP, WAVE } from './mech.js';
 import { tuned, PRESETS } from './tune.js';
 import { clock as world, FALL } from './course.js';
 import { saved, save } from './name.js';
@@ -35,7 +37,7 @@ export function createGame( { engine, models, input, me } ) {
 	const members = () => ( net ? net.session.members.map( ( m ) => ( { id: m.id, active: m.id === net.session.me || !! net.session.status.get( m.id )?.active } ) ) : [ { id: 'me', active: true } ] );
 	const myId = () => net?.session.me ?? 'me', M = createRace( { roster: members, tracks: TRACKS.length } ), act = ( a ) => ( net ? net.act( a ) : M.act( 'me', a, { ownerId: 'me' } ) );
 
-	let k = newKart(), prev = { d: 0, u: 0, h: 0, a: 0 }, bots = [], acc = 0, key = '', phase = '', beep = 9, lap = 1, lapT = 0, laps = [], done = null, slung = 0, start = '', wrong = 0, puff = 0, jolt = 0, was = 0, order = [], auto = null, wants = null, had = false, swapped = false, beeps = 0, threat = null, nth = 0, over0 = 0, pops = 0, roll = 0, note = { text: '', t: - 9 };
+	let k = newKart(), prev = { d: 0, u: 0, h: 0, a: 0 }, bots = [], acc = 0, key = '', phase = '', beep = 9, lap = 1, lapT = 0, laps = [], done = null, slung = 0, start = '', wrong = 0, puff = 0, jolt = 0, was = 0, order = [], auto = null, wants = null, had = false, swapped = false, beeps = 0, threat = null, nth = 0, over0 = 0, pops = 0, roll = 0, trigger = false, cool = 0, note = { text: '', t: - 9 };
 	const fuses = new Map(), told = saved( 'told', {} ), tip = { key: '', t: 0 };
 	const rev = createRev();
 	const cam = { on: new THREE.Vector3( 0, 0, 1 ), up: new THREE.Vector3( 0, 1, 0 ), snap: true, back: 0, orbit: 0 }, gate = createPortal( engine );
@@ -44,8 +46,8 @@ export function createGame( { engine, models, input, me } ) {
 	const worldOf = ( i ) => {
 
 		let w = worlds.get( i ); if ( w ) return w;
-		const T = getTrack( i ), home = new THREE.Group(), theme = engine.theme( T.theme ), o = T.at( 0 ); scene.add( home ); createTrackView( home, T ); createWayView( home, T ); const caves = createCaves( home, T ), caps = createCaps( home, T ); if ( theme.lume ) { createSpores( home ); createFireflies( home, T ); } const course = createCourseView( home, T, theme ), drops = createItemView( home );
-		w = { i, T, home, course, caves, caps, drops, wind: createWindView( home, T, theme ), land: createWorld( home, T, theme ), fx: createFx( home, 420 ), tint: T.def.tint ?? 0xffffff, sun: new THREE.Vector3( o.x, o.y, o.z ) }; w.fair = createFairView( home, T, w.land.land ); worlds.set( i, w ); return w;
+		const T = getTrack( i ), home = new THREE.Group(), theme = engine.theme( T.theme ), o = T.at( 0 ); scene.add( home ); createTrackView( home, T ); createWayView( home, T ); const caves = T.theme === 'space' ? createTunnels( home, T ) : createCaves( home, T ), caps = createCaps( home, T ); if ( theme.lume ) { createSpores( home ); createFireflies( home, T ); } const course = createCourseView( home, T, theme ), drops = createItemView( home );
+		w = { i, T, home, course, caves, caps, drops, wind: createWindView( home, T, theme ), land: createWorld( home, T, theme ), fx: createFx( home, 420 ), tint: T.def.tint ?? 0xffffff, sun: new THREE.Vector3( o.x, o.y, o.z ) }; w.fair = createFairView( home, T, w.land.land ); w.space = T.theme === 'space' ? createSpaceView( home, T ) : null; worlds.set( i, w ); return w;
 
 	};
 	const at = ( d ) => worldOf( R.route[ R.leg( d ).i ] ), dwell = ( v, d ) => { const w = at( d ); if ( v.at !== w ) { v.at = w; w.home.add( v.root ); } };
@@ -53,14 +55,28 @@ export function createGame( { engine, models, input, me } ) {
 	const lay = ( route ) => { const s = route.join(); if ( laid === s ) return; laid = s; for ( const i of new Set( route ) ) worldOf( i ); R = createRoute( route.map( getTrack ) ); R.route = route; key = ''; };
 	// ---- what's picked up and thrown (items.js), and what's said about it
 	const say = ( text ) => { note = { text, t: performance.now() }; }, nameOf = ( id ) => ( id === myId() ? 'you' : bots.find( ( b ) => b.id === id )?.name ?? net?.others.get( id )?.name ?? 'someone' ), teach = ( key ) => { if ( done !== null || auto || told[ key ] || tip.t > 0 ) return; told[ key ] = 1; save( 'told', told ); tip.key = key; tip.t = 5; }; // (each thing once, ever)
-	const BY = { banana: 'Slipped!', mine: 'Boom!', shell: 'Shelled!', seeker: 'Shelled!', star: 'Flattened!', slime: 'Slimed!', cross: 'Ouch!', salt: 'Salted!', roll: 'Bowled over!', stomp: 'Squashed!', bomb: 'Bombed!', wall: 'Smack!', swan: 'Honk!', train: 'Choo choo!', wheel: 'Clonk!' }, TINT = { shell: [ 0x37b24d, 0xb2f2bb ], seeker: [ 0xe8362f, 0xffffff ], banana: [ 0xffd21f, 0xfff3b0 ], mine: [ 0xffe27a, 0xff8a1f, 0x3a4152 ], slime: [ 0x8ce04a, 0xd3ff9e ], star: [ 0xffd23f, 0xffffff ], decoy: [ 0xff9a2e, 0xfff4e0 ], salt: [ 0xffffff, 0xdfe9f5 ] };
+	const BY = { banana: 'Slipped!', mine: 'Boom!', shell: 'Shelled!', seeker: 'Shelled!', star: 'Flattened!', slime: 'Slimed!', cross: 'Ouch!', salt: 'Salted!', roll: 'Bowled over!', stomp: 'Squashed!', bomb: 'Bombed!', wall: 'Smack!', swan: 'Honk!', train: 'Choo choo!', wheel: 'Clonk!', comet: 'Comet!', laser: 'Blasted!', beam: 'Zapped!', blast: 'Boom!', wave: 'Shocked!' }, TINT = { shell: [ 0x37b24d, 0xb2f2bb ], seeker: [ 0xe8362f, 0xffffff ], banana: [ 0xffd21f, 0xfff3b0 ], mine: [ 0xffe27a, 0xff8a1f, 0x3a4152 ], slime: [ 0x8ce04a, 0xd3ff9e ], star: [ 0xffd23f, 0xffffff ], decoy: [ 0xff9a2e, 0xfff4e0 ], salt: [ 0xffffff, 0xdfe9f5 ], laser: [ 0x4dff7a, 0xeafff0 ] };
 	const hurt = ( by ) => { sound.ouch(); jolt = 1; mine.hit(); say( BY[ by ] ?? 'Ouch!' ); }, who = { get id() { return myId(); }, get k() { return k; }, place: 1, of: 1, hold: 1 };
-	const W = createItems( { tell: ( m ) => net?.tell( { ...m, n: M.state.n & 65535, t: M.clock() } ), said( what, q, x, by ) {
+	// (the mech in space's great tube: mech.js)
+	const F = createMech( { tell: ( m ) => net?.tell( { ...m, n: M.state.n & 65535, t: M.clock() } ), said( what, q, x ) {
+
+		const V = F.view, w = V && [ ...worlds.values() ].find( ( o ) => o.T === V.T ), here = F.in( k.d );
+		if ( what === 'struck' ) { spray( q.k.d, q.k.u, q.k.h + 0.6, { n: 26, speed: 7, up: 4, size: 0.14, life: 0.7, colors: [ 0xff5fc8, 0xffe27a, 0xffffff ] } ); if ( q === who ) hurt( x ); }
+		else if ( what === 'dent' ) { w?.space.dent(); if ( here ) w?.fx.burst( ...V.T.place( V.s - 2, V.u, V.h ), { n: 8, speed: 9, up: 1, size: 0.22, life: 0.45, g: 1, colors: TINT.laser } ); if ( x === myId() ) sound.dent(); }
+		else if ( what === 'down' ) { w?.space.down(); if ( here ) { sound.boom( 0.7 ); sound.boost(); sound.goal(); jolt = 1; w?.fx.burst( ...V.T.place( V.s, V.u, V.h ), { n: 120, speed: 22, up: 4, size: 0.5, life: 1.6, g: 2, colors: [ 0xff8a1f, 0xffe27a, 0xffffff, 0x7a4dff ] } ); } }
+		else if ( what === 'back' ) { if ( here ) say( 'The mech is back!' ); }
+		else if ( what === 'attack' && here && ! title ) { sound.charge( ( { beam: BEAM.warn, sweep: SWEEP.warn, blast: 0.5, wave: WAVE.warn } )[ x ] / pace() ); teach( 'mech' ); }
+
+	} } );
+	const W = createItems( { foe: F, tell: ( m ) => net?.tell( { ...m, n: M.state.n & 65535, t: M.clock() } ), said( what, q, x, by ) {
 
 		const me = q === who, at = q?.k ?? x, near = Math.max( 0, 1 - Math.abs( ( at?.d ?? 0 ) - k.d ) / 60 );
 		if ( what === 'coin' ) { if ( me ) { pops ++; sound.coin( k.coins ); spray( k.d + 1, k.u, k.h + 0.8, { n: 5, speed: 3, up: 2, size: 0.09, life: 0.4, colors: [ 0xffd23f, 0xfff3b0 ] } ); } }
 		else if ( what === 'box' ) { if ( near ) spray( q.k.d + 1, q.k.u, q.k.h + 1, { n: 22, speed: 6, up: 3, size: 0.13, life: 0.6, colors: COLORS } ); if ( me ) sound.box(); }
 		else if ( what === 'got' ) { if ( me ) { sound.got(); teach( 'item' ); } }
+		else if ( what === 'armed' ) { spray( x.s + R.leg( q.k.d ).from, x.u, x.h, { n: 18, speed: 6, up: 3, size: 0.13, life: 0.6, colors: TINT.laser } ); if ( me ) { sound.box(); teach( 'blaster' ); } }
+		else if ( what === 'used' && x === 'blaster' ) { if ( me ) sound.zap(); else if ( near > 0.5 ) sound.zap( 0.35 * near ); }
+		else if ( what === 'broke' && x.kind === 'laser' ) { if ( near && by ) spray( x.d, x.u, x.h, { n: 5, speed: 5, up: 1, size: 0.1, life: 0.3, colors: TINT.laser } ); }
 		else if ( what === 'used' ) { if ( me ) { if ( x === 'bubble' ) sound.shield(); else if ( x === 'star' ) sound.gold(); else if ( x.startsWith( 'dash' ) ) sound.boost(); else if ( x === 'salt' ) sound.launch(); else if ( x === 'decoy' ) { sound.shield(); teach( 'guard' ); } else sound.lob(); } else if ( near > 0.3 && ! /dash|bubble|star/.test( x ) ) sound.lob( near * 0.7 ); }
 		else if ( what === 'hit' ) { spray( q.k.d, q.k.u, q.k.h + 0.6, { n: 26, speed: 7, up: 4, size: 0.14, life: 0.7, colors: TINT[ x.kind ] } ); if ( me ) hurt( x.kind ); else if ( near ) sound.knock( 6 * near ); }
 		else if ( what === 'blocked' ) { if ( me ) { say( 'Blocked!' ); sound.got(); sound.pop(); spray( k.d, k.u, k.h + 0.8, { n: 26, speed: 8, up: 3, size: 0.15, life: 0.6, colors: [ 0xff9a2e, 0xffe9c2, 0xffffff ] } ); } }
@@ -68,15 +84,17 @@ export function createGame( { engine, models, input, me } ) {
 
 	} } );
 	const everyone = () => { const l = [ { id: who.id, d: k.d, u: k.u, h: k.h, star: k.star, k } ]; for ( const b of bots ) l.push( { id: b.id, d: b.k.d, u: b.k.u, h: b.k.h, star: b.k.star, k: b.k } ); if ( net ) for ( const q of net.others.values() ) if ( q.shown && q.st.n === ( M.state.n & 65535 ) ) l.push( { id: q.id, d: q.shown.d, u: q.shown.u, h: q.shown.h, vd: q.shown.vd, star: q.st.e & 8, k: { out: q.st.o } } ); return l.filter( ( q ) => ! q.k.out ); };
+	/** what's worth being at, or clear of, to a driver of its own */
+	const wish = ( q ) => { const a = W.wants( q ); return ( d, u ) => a( d, u ) + F.wants( d, u, q.k.items.some( ( o ) => o.id === 'blaster' ) ); };
 	let main = null, beyond = null; // (the world my eye is in; and [ this, that ] where there's a portal between them ahead)
 	/** sparks at a place on the road, in the world it's in: up is the road's */
 	const spray = ( d, u, h, how ) => at( d ).fx.burst( ...R.place( d, u, h ), { ...how, over: R.frame( d, u, spot ).n } ), spot = {};
 	const line = () => { // (everyone to the start, all of them the same way round)
 
 		const ids = net ? [ ...net.session.members ].sort( ( a, b ) => a.order - b.order ).map( ( m ) => m.id ) : [ 'me' ], slot = net ? Math.max( 0, ids.indexOf( myId() ) ) : RIVALS.length, g = R.grid( slot );
-		k = newKart( g.d, g.u, tuned( me.tune ) ); Object.assign( prev, { d: k.d, u: k.u, h: 0, a: 0 } ); lap = 1; lapT = 0; laps = []; done = null; slung = 0; tip.t = 0; start = ''; note = { text: '', t: - 9 }; W.start( R ); wants = W.wants( who ); over0 = 0; rev.reset(); wrong = 0; cam.snap = true; auto = null; rush.update( 9, 0, false );
+		k = newKart( g.d, g.u, tuned( me.tune ) ); Object.assign( prev, { d: k.d, u: k.u, h: 0, a: 0 } ); lap = 1; lapT = 0; laps = []; done = null; slung = 0; tip.t = 0; start = ''; note = { text: '', t: - 9 }; W.start( R ); F.start( R ); wants = wish( who ); over0 = 0; rev.reset(); wrong = 0; cam.snap = true; auto = null; rush.update( 9, 0, false );
 		for ( const b of bots ) b.view.dispose(); bots = [];
-		if ( ! net && ! title && M.state.phase !== 'lobby' ) { const free = COLORS.filter( ( c ) => c !== me.color ); bots = RIVALS.map( ( [ name, skill, pace, who, tune ], i ) => { const s = R.grid( i ), v = createKartView( models, scene, who ), color = free[ i * 2 % free.length ]; v.color = color; return { id: `bot${ i }`, name, color, k: newKart( s.d, s.u, tuned( PRESETS[ tune ][ 1 ] ) ), pace, drive: createDriver( { skill, lane: ( i - 2 ) * 1.3 } ), skill, view: v, done: null, best: null, lapT: 0, lap: 1, hold: 2 }; } ); for ( const b of bots ) b.wants = W.wants( b ); }
+		if ( ! net && ! title && M.state.phase !== 'lobby' ) { const free = COLORS.filter( ( c ) => c !== me.color ); bots = RIVALS.map( ( [ name, skill, pace, who, tune ], i ) => { const s = R.grid( i ), v = createKartView( models, scene, who ), color = free[ i * 2 % free.length ]; v.color = color; return { id: `bot${ i }`, name, color, k: newKart( s.d, s.u, tuned( PRESETS[ tune ][ 1 ] ) ), pace, drive: createDriver( { skill, lane: ( i - 2 ) * 1.3 } ), skill, view: v, done: null, best: null, lapT: 0, lap: 1, hold: 2 }; } ); for ( const b of bots ) b.wants = wish( b ); }
 
 	};
 	const hud = { phase: 'title', place: 1, of: 1, lap: 1, laps: 3, time: 0, speed: 0, level: 0, charge: 0, wrong: false, order: [] };
@@ -143,7 +161,9 @@ export function createGame( { engine, models, input, me } ) {
 
 		// ---- what they have, used: once for each press
 		who.place = order.findIndex( ( q ) => q.id === who.id ) + 1; who.of = order.length; for ( const b of bots ) { b.place = order.findIndex( ( q ) => q.id === b.id ) + 1; b.of = order.length; }
-		if ( racing && done === null && ! paused ) { if ( inp.item && ! had ) W.use( who, everyone(), inp.brake || inp.look ); if ( inp.swap && ! swapped && W.swap( who ) ) sound.swap(); if ( k.items.some( ( q ) => q.wait ) && ( roll -= dt ) < 0 ) { roll = 0.075; sound.roll(); } } else if ( done !== null ) k.items = []; had = !! inp.item; swapped = !! inp.swap;
+		if ( racing && done === null && ! paused ) { // (a blaster fires for as long as it's held; what's under it waits for another press)
+			cool -= dt; const gun = k.items[ 0 ]?.id === 'blaster'; if ( ! inp.item ) trigger = false; else if ( ! had || ( trigger && gun && cool <= 0 ) ) { W.use( who, everyone(), inp.brake || inp.look ); trigger = gun; cool = 0.16; }
+			 if ( inp.swap && ! swapped && W.swap( who ) ) sound.swap(); if ( k.items.some( ( q ) => q.wait ) && ( roll -= dt ) < 0 ) { roll = 0.075; sound.roll(); } } else if ( done !== null ) k.items = []; had = !! inp.item; swapped = !! inp.swap;
 		threat = racing && done === null && ! paused ? W.threat( who ) : null; if ( threat ) { if ( ! threat.soft ) teach( 'warn' ); if ( threat.soft ) { if ( ! beeps ) sound.warn( 0 ); beeps = 0.3; } else if ( ( beeps -= dt ) < 0 ) { const close = 1 - Math.min( 1, threat.m / 90 ); beeps = 0.6 - 0.45 * close; sound.warn( close ); } } else beeps = 0;
 
 		// ---- everyone moved, 120 steps a second
@@ -156,7 +176,7 @@ export function createGame( { engine, models, input, me } ) {
 			if ( all && nth ++ % 2 === 0 ) { // (what's lying about, thrown, picked up: 60 a second)
 
 				for ( const q of all ) if ( q.k.v !== undefined ) Object.assign( q, { d: q.k.d, u: q.k.u, h: q.k.h, star: q.k.star } ); else q.d += q.vd * DT * 2;
-				W.step( DT * 2 * pace(), done === null ? [ who, ...bots ] : bots, all ); for ( const b of bots ) if ( b.done === null ) W.think( b, all, DT * 2 * pace(), b.skill ); if ( auto && done === null ) W.think( who, all, DT * 2 * pace() );
+				F.step( DT * 2 * pace(), done === null ? [ who, ...bots ] : bots, all, world.t ); W.step( DT * 2 * pace(), done === null ? [ who, ...bots ] : bots, all ); for ( const b of bots ) if ( b.done === null ) W.think( b, all, DT * 2 * pace(), b.skill ); if ( auto && done === null ) W.think( who, all, DT * 2 * pace() );
 
 			}
 			if ( k.popped ) { k.popped = false; sound.pop(); }
@@ -201,6 +221,20 @@ export function createGame( { engine, models, input, me } ) {
 		}
 		// ---- bombs near by, falling and going off (each told by the clock: the same for everyone)
 		if ( ! title && ! paused ) { const l = R.leg( my.d ), T = l.T; for ( const q of T.hazards ) if ( q.kind === 'bomb' ) { const m = Math.abs( T.gap( q.s, my.d - l.from ) ); if ( m > 130 ) continue; const now = T.where( q, world.t, spot ).t, then = fuses.get( q ) ?? now, near = 1 - m / 130; fuses.set( q, now ); if ( now < then ) { if ( near > 0.4 ) sound.falls( near ); } else if ( then < FALL && now >= FALL && now < FALL + 0.5 ) { sound.boom( near * 0.7 ); if ( m < 40 ) jolt = Math.max( jolt, 0.7 * ( 1 - m / 40 ) ); worldOf( R.route[ l.i ] ).fx.burst( ...T.place( q.s, q.u, 0.6 ), { n: 34, speed: 13, up: 8, size: 0.24, life: 0.9, colors: [ 0xffe27a, 0xff8a1f, 0xffffff, 0x3a4152 ] } ); } } }
+		// ---- the mech's attacks, as each goes off: heard, felt, and sparks where a beam runs along the wall
+		const V = F.view; if ( V && ! title && ! paused && F.in( my.d ) ) for ( const p of V.shots ) {
+
+			const e = V.t - p.t, ray = p.kind === 'beam' ? BEAM : p.kind === 'sweep' ? SWEEP : null, s = my.d - R.leg( my.d ).from;
+			if ( ray && e > ray.warn && e < ray.warn + ray.on ) {
+
+				if ( ! p.heard ) { p.heard = true; sound.beam( ray.on / pace() ); jolt = Math.max( jolt, 0.55 ); }
+				if ( Math.random() < dt * 60 ) for ( const u of p.us ) { const z = s - 4 + Math.random() * Math.max( 6, V.s - s ); mine.at?.fx.burst( ...V.T.place( z, u + ( p.way ?? 0 ) * SWEEP.turn * ( e - ray.warn ), 0.3 ), { n: 3, speed: 9, up: 6, size: 0.17, life: 0.4, g: 12, over: V.T.frame( z, u, spot ).n, colors: [ 0xfff3b0, 0xff8a1f, 0xff3b20 ] } ); }
+
+			}
+			if ( p.kind === 'wave' && ! p.heard && e > WAVE.warn ) { p.heard = true; sound.beam( 0.5 ); }
+			if ( p.kind === 'blast' ) for ( const q of p.at ) if ( ! q.heard && e > q.t ) { q.heard = true; const m = Math.hypot( V.T.gap( q.s, s ), V.T.across( s, q.u - my.u ) ); if ( e < q.t + BLASTS.on && m < 60 ) sound.boom( 0.45 * ( 1 - m / 60 ) ); }
+
+		}
 		// ---- sparks, flames, dust
 		puff -= dt; if ( puff < 0 && ! title ) {
 
@@ -254,7 +288,7 @@ export function createGame( { engine, models, input, me } ) {
 		else if ( R.portal( i ) && ! title && S.phase !== 'lobby' && half > 0 ) beyond = [ main, worldOf( R.route[ i + 1 ] ), leg.from + leg.T.L - my.d ];
 		if ( beyond ) gate.put( beyond[ 0 ].home, beyond[ 0 ].T, beyond[ 1 ].tint, beyond[ 2 ] ? THREE.MathUtils.smoothstep( half, 0, 40 ) : 1 ); else gate.put( null );
 		const soon = R.portal( i ) && half > 0 && half < 80;
-		Object.assign( hud, { rev: S.phase === 'ready' && ! title ? rev.at : null, start, tip: tip.t > 0 && k.mode !== 2 === ( tip.key !== 'fly' ) ? tip.key : null, items: k.items, threat, coins: k.coins, pops, note: now - note.t < 1500 ? note.text : '', slung: slung > 0, draft: k.draft / TOW.full, next: soon ? leg.T !== R.laps[ i + 1 ] && R.laps[ i + 1 ].name : null, arrived: R.portal( i - 1 ) ? leg.T.name : null, phase: title ? 'title' : S.phase, t: S.t, clock, time: done ?? Math.max( 0, clock ), lapTime: clock - lapT, last: laps.at( - 1 ) ?? null, lap, laps: S.opts.laps, place: order.findIndex( ( q ) => q.id === myId() ) + 1, of: order.length, order, speed, level: k.level, charge: k.charge, slide: k.slide, wrong: wrong > 0.8, out: !! k.out, done, paused, left: S.end - S.t, boost: k.boost } );
+		Object.assign( hud, { rev: S.phase === 'ready' && ! title ? rev.at : null, start, tip: tip.t > 0 && k.mode !== 2 === ( tip.key !== 'fly' ) ? tip.key : null, items: k.items, mech: F.in( k.d ) && ! title ? F.view : null, threat, coins: k.coins, pops, note: now - note.t < 1500 ? note.text : '', slung: slung > 0, draft: k.draft / TOW.full, next: soon ? leg.T !== R.laps[ i + 1 ] && R.laps[ i + 1 ].name : null, arrived: R.portal( i - 1 ) ? leg.T.name : null, phase: title ? 'title' : S.phase, t: S.t, clock, time: done ?? Math.max( 0, clock ), lapTime: clock - lapT, last: laps.at( - 1 ) ?? null, lap, laps: S.opts.laps, place: order.findIndex( ( q ) => q.id === myId() ) + 1, of: order.length, order, speed, level: k.level, charge: k.charge, slide: k.slide, wrong: wrong > 0.8, out: !! k.out, done, paused, left: S.end - S.t, boost: k.boost } );
 
 	}
 	return {
@@ -264,16 +298,16 @@ export function createGame( { engine, models, input, me } ) {
 		/** the picture: what's through the portal, if there's one to be seen, then all the rest */
 		draw() {
 
-			const dress = ( w, p ) => { w.caves?.update( p ); w.caps?.update( p ); w.wind?.update( p ); w.fair?.update( p ); w.course.update( p, title || M.state.phase === 'lobby' ? null : W.gone( w.T ) ); w.drops.update( w.T, W.things.flatMap( ( t ) => { const l = R.leg( t.d ); return l.T === w.T ? { ...t, d: t.d - l.from } : []; } ) ); };
+			const dress = ( w, p ) => { w.caves?.update( p ); w.caps?.update( p ); w.wind?.update( p ); w.fair?.update( p ); w.space?.update( p, ! title && F.view?.T === w.T ? F.view : null, k.items[ 0 ]?.id === 'blaster' && W.lined( who, [] ) === 'mech' ); w.course.update( p, title || M.state.phase === 'lobby' ? null : W.gone( w.T ) ); w.drops.update( w.T, W.things.flatMap( ( t ) => { const l = R.leg( t.d ); return l.T === w.T ? { ...t, d: t.d - l.from } : []; } ) ); };
 			const e = beyond && gate.aim( camera, beyond[ 0 ].T, beyond[ 1 ].T, beyond[ 2 ] );
 			if ( e ) { show( beyond[ 1 ] ); beyond[ 1 ].land.update( e.position ); dress( beyond[ 1 ], e.position ); gate.root.visible = false; engine.through( e, gate.rect ); gate.root.visible = true; }
 			show( main ); main.land.update( camera.position ); dress( main, camera.position ); engine.render();
 
 		},
-		gate, worlds, hear: ( m, late = 0 ) => W.hear( m, late ), get things() { return W.things; }, get net() { return net; }, get title() { return title; }, get myId() { return myId(); }, set auto( d ) { auto = d; },
+		gate, worlds, mech: F, hear: ( m, late = 0 ) => { F.hear( m ); W.hear( m, late ); }, get things() { return W.things; }, get net() { return net; }, get title() { return title; }, get myId() { return myId(); }, set auto( d ) { auto = d; },
 		/** back on the road, facing the right way, stood still */
 		reset() { if ( M.state.phase !== 'race' || done !== null || k.out ) return; putBack( R, k, k.d, 0 ); Object.assign( prev, { d: k.d, u: k.u, h: 0, a: 0 } ); cam.snap = true; },
-		play( link = null ) { net = link; if ( net ) net.heard = ( from, m ) => { if ( m?.n === ( M.state.n & 65535 ) && net.others.has( from ) ) W.hear( m, M.clock() - m.t ); }; title = false; key = ''; phase = ''; if ( ! net ) M.start( null ); },
+		play( link = null ) { net = link; if ( net ) net.heard = ( from, m ) => { if ( m?.n === ( M.state.n & 65535 ) && net.others.has( from ) ) { F.hear( m ); W.hear( m, M.clock() - m.t ); } }; title = false; key = ''; phase = ''; if ( ! net ) M.start( null ); },
 		stopped() { M.stop(); title = true; key = ''; for ( const v of views.values() ) v.dispose(); views.clear(); net = null; },
 		/** all of it drawn once, behind the loading screen */
 async warm( say ) {

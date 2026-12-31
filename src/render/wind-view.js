@@ -20,7 +20,7 @@ const hoop = ( c, c2 ) => mergeGeometries( [ ...Array.from( { length: 12 }, ( _,
 
 export function createWindView( scene, T ) {
 
-	const fans = T.theme === 'sky' ? T.springs : [], floating = T.rocks.filter( ( q ) => q.h !== undefined ), twisters = T.hazards.filter( ( q ) => q.kind === 'twister' ), bombs = T.hazards.filter( ( q ) => q.kind === 'bomb' );
+	const fans = T.theme === 'sky' ? T.springs : [], floating = T.theme === 'space' ? [] : T.rocks.filter( ( q ) => q.h !== undefined ), twisters = T.hazards.filter( ( q ) => q.kind === 'twister' ), bombs = T.hazards.filter( ( q ) => q.kind === 'bomb' );
 	if ( ! fans.length && ! T.winds.length && ! T.gales.length && ! floating.length && ! twisters.length && ! bombs.length ) return null;
 	const root = new THREE.Group(), mat = toon( { rim: 0.35, side: THREE.DoubleSide, colorNode: attribute( 'color', 'vec3' ) } ), spins = [], seen = []; scene.add( root );
 	const add = ( g, m = mat, cast = true, to = root ) => { const o = new THREE.Mesh( g, m ); o.castShadow = cast; o.receiveShadow = true; to.add( o ); return o; }, spin = blades(), ring = hoop( 0xf4583e, 0xfff6e6 ), grille = mergeGeometries( [ hoop( 0xf4583e, 0xfff6e6 ), ...[ 0.35, 0.7 ].map( ( r ) => solid( new THREE.TorusGeometry( r, 0.025, 5, 26 ), 0xffffff ) ), ...[ 0, 1, 2, 3 ].map( ( i ) => box( 2, 0.04, 0.04, 0, 0, 0, 0xffffff ).rotateZ( i * PI / 4 ) ) ] );

@@ -19,6 +19,7 @@ export function createFairView( scene, T, land ) {
 
 	const mines = T.hazards.filter( ( q ) => q.kind === 'mine' ), walls = T.hazards.filter( ( q ) => q.kind === 'wall' ), swans = T.hazards.filter( ( q ) => q.kind === 'swan' ), fires = T.hoops.filter( ( q ) => q.fire ), tops = ( T.def.sights ?? [] ).filter( ( q ) => q.kind === 'bigtop' );
 	if ( ! mines.length && ! walls.length && ! swans.length && ! fires.length && ! tops.length && ! T.coasters.length ) return null;
+	if ( T.theme === 'space' ) return null; // (space-view.js)
 	const root = new THREE.Group(), own = attribute( 'color', 'vec3' ), plain = toon( { rim: 0.35, colorNode: own } ), lit = toon( { rim: 0.3, colorNode: own } ), seen = []; lit.emissiveNode = lit.emissiveNode.add( own.mul( 0.7 ) ); scene.add( root );
 	const add = ( g, m, cast = true, to = root ) => { const o = new THREE.Mesh( g, m ); o.castShadow = cast; o.receiveShadow = true; to.add( o ); if ( to === root ) { g.computeBoundingSphere(); } return o; };
 

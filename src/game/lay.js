@@ -6,10 +6,10 @@
 //                at its end (+ to the right; 90: a wall, 180: a ceiling), free,
 //                loop: r, over: dx     (instead: once up and over, coming down beside itself)
 //                sea, field, ice: true (all of it), open: true (no walls: fall out), air: true | { u, w } (T.airs), tube: { r } and bouncy: true (course.js); coaster: true (rails: track.js)
-//                coins, boxes, pads, ramps, holes, decks, mounds, springs, rocks, hazards, hoops, waves, sights, shorts, winds, gales, blimps, walls: [ { s, … } ]  (s: from its start;
+//                coins, boxes, pads, ramps, holes, decks, mounds, springs, rocks, hazards, hoops, waves, sights, shorts, winds, gales, blimps, walls, blasters: [ { s, … } ]  (s: from its start;
 //                quick: as wide as it gets within so many m; sights: only to look at, sights.js) }
 const { sin, cos, PI, max, round } = Math, TURN = PI / 180, STEP = 18;
-export const LISTS = [ 'coins', 'boxes', 'pads', 'ramps', 'holes', 'decks', 'mounds', 'springs', 'rocks', 'hazards', 'hoops', 'waves', 'sights', 'shorts', 'winds', 'gales', 'blimps', 'walls' ];
+export const LISTS = [ 'coins', 'boxes', 'pads', 'ramps', 'holes', 'decks', 'mounds', 'springs', 'rocks', 'hazards', 'hoops', 'waves', 'sights', 'shorts', 'winds', 'gales', 'blimps', 'walls', 'blasters' ];
 /** what a whole stretch is */
 export const SPANS = [ 'sea', 'field', 'ice', 'open', 'air', 'tube', 'bouncy', 'coaster' ];
 const ease = ( k ) => k * k * ( 3 - 2 * k );
@@ -34,7 +34,9 @@ export function lay( list, { w = 8, y = 3 } = {} ) {
 
 				const k = i / n, d = q.go / n, b = a + turn * ( i - 0.5 ) / n, half = turn / n / 2, chord = half ? d * sin( half ) / half : d; x -= sin( b ) * chord; z += cos( b ) * chord;
 				const e = ease( k ), p = ( tip + ( tip1 - tip ) * e ) * TURN, c = a + turn * k;
-				each( { x, y: h + ( h1 - h ) * e, z, w: wide + ( w1 - wide ) * ( q.quick ? ease( Math.min( 1, q.go * k / q.quick ) ) : e ), up: [ - cos( c ) * sin( p ), cos( p ), - sin( c ) * sin( p ) ], s: s + q.go * k } );
+				// (down a steep drop, up leans as far ahead as it falls)
+				const up = [ - cos( c ) * sin( p ), cos( p ), - sin( c ) * sin( p ) ], steep = ( h1 - h ) * 6 * k * ( 1 - k ) / q.go; if ( Math.abs( steep ) > 0.5 && q.coaster ) { const l = Math.hypot( 1, steep ), f = [ - sin( c ) / l, steep / l, cos( c ) / l ], o = f[ 0 ] * up[ 0 ] + f[ 1 ] * up[ 1 ] + f[ 2 ] * up[ 2 ]; for ( let j = 0; j < 3; j ++ ) up[ j ] -= f[ j ] * o; }
+				each( { x, y: h + ( h1 - h ) * e, z, w: wide + ( w1 - wide ) * ( q.quick ? ease( Math.min( 1, q.go * k / q.quick ) ) : e ), up, s: s + q.go * k } );
 
 			}
 			a += turn; h = h1; wide = w1; tip = tip1; s += q.go;

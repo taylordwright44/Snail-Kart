@@ -3,7 +3,8 @@
 // same for everyone in a race, so nobody has to be told. No three.js.
 //
 //   decks:   [ { s, len, at: [ [ k (0 … 1), u, h, w ], … ], solid? } ]       another road over the first: a bridge, a way up along a wall
-//   ramps:   [ { s, len, rise, gap?, u?, w?, boost? } ]                     no u: right across; gap: then no road for so far
+//   blasters: [ { s, us, h } ]     boxes with a blaster in them (items.js)
+//   ramps:   [ { s, len, rise, gap?, u?, w? } ]                     no u: right across; gap: then no road for so far
 //   holes:   [ { s, len, u, w } ]    open: [ { s, len } ] (no walls: over the edge)          both: down, and out for a moment
 //   mounds:  [ { s, u, r, h } ]      hills to jump off            springs: [ { s, u, r, up } ]    thrown up at up m/s
 //   shorts:  [ { s, len, us, w, look?, gap?, rise?, caps?, coins? } ]        a way off the road, over the inside of a bend, and a drop on both sides: us: how far across,
@@ -24,6 +25,7 @@
 //            [ { kind: 'swan', s, len, u, by, every, r } ]                  round and round on the water, len long and by to either side
 //            [ { kind: 'train', s, len, u, by, every, r } ]                 a car of a runaway train, down the track at you on one side of it, on the other the next time
 //            [ { kind: 'wheel', s, u, hub, r, spokes, every } ]             a great wheel across the way, turning, its hub so high: to be jumped through, between two spokes ( C.wheel )
+//            [ { kind: 'comet', s, u, h, by, every, r } ]                a rock with a tail, to and fro across, h up: in the way of who flies
 //   walls:   [ { s, len, n, every, u?, by, gate } ]                       n of them, one after another down the road at you, right across it, each with a hole gate m to
 //              either side of its middle, somewhere else each time ( kind: 'wall' ): through it, or through the wall
 //   blimps:  [ { s, len, n, every, phase?, abreast?, u?, by?, r?, up?, side? } ]             an airship: along over the road, up m high, dropping n times abreast bombs as it goes, by m to either
@@ -123,7 +125,7 @@ export function createCourse( T, def ) {
 		where( q, t = clock.t, o = {} ) {
 
 			const a = t / q.every + q.phase, k = a - floor( a ); o.s = q.s; o.u = q.u ?? 0; o.h = 0; o.on = true; o.k = k; o.n = floor( a );
-			if ( q.kind === 'cross' || q.kind === 'twister' ) { o.u += q.by * sin( a * PI * 2 ); o.v = cos( a * PI * 2 ); }
+			if ( q.kind === 'cross' || q.kind === 'twister' || q.kind === 'comet' ) { o.h = q.h ?? 0; o.u += q.by * sin( a * PI * 2 ); o.v = cos( a * PI * 2 ); }
 			else if ( q.kind === 'roll' ) { o.s = q.s + q.len * ( 1 - k ); o.u += q.by * sin( k * PI * 2 + floor( a ) * 2.4 ); }
 			else if ( q.kind === 'wall' ) { o.s = q.s + q.len * ( 1 - k ); o.way = mod( o.n * 3 + q.i * 2 + ( mod( o.n, 7 ) > 3 ? 1 : 0 ), 5 ); o.u += q.by * WAYS[ o.way ]; o.on = k > 0.05 && k < 0.95; o.h = - FOAM * ( 1 - ease( max( 0, min( 1, k * 20, ( 1 - k ) * 20 ) ) ) ); }
 			else if ( q.kind === 'train' ) { o.s = q.s + q.len * ( 1 - k ); o.u += q.by * ( mod( o.n, 2 ) ? 1 : - 1 ); o.on = k > 0.02 && k < 0.98; }
@@ -179,7 +181,7 @@ export function createCourse( T, def ) {
 	// ---- coins in rows, boxes side by side: each where it hangs, over whatever's there ( low: under a bridge )
 	C.coins = ( def.coins ?? [] ).flatMap( ( { s, n = 6, gap: g = 3.2, u = 0, u2 = u, h = 0, arc = 0, sway = 0, low } ) => safe( s, g, Array.from( { length: n }, ( _, i ) => { const k = n > 1 ? i / ( n - 1 ) : 0; return u + ( u2 - u ) * k + sway * sin( k * PI * 2 ); } ) ).map( ( to, i ) => { const k = n > 1 ? i / ( n - 1 ) : 0, at = wrap( s + i * g ), x = T.across( at, to ), f = C.surf( at, x, low ? 1 : Infinity, {} ).h ?? 0; return { s: at, u: x, h: f + 0.8 + h + arc * sin( PI * k ) }; } ) );
 	for ( const q of shorts ) for ( let i = 0; i < q.coins; i ++ ) { const s = q.from + 4 + ( q.to - q.from - 8 ) * i / ( q.coins - 1 ), u = q.u( s ); C.coins.push( { s: wrap( s ), u, h: ( C.surf( s, u, Infinity, {} ).h ?? 3 ) + ( q.caps ? 1.6 : 0.8 ) } ); }
-	C.boxes = ( def.boxes ?? [] ).flatMap( ( { s, us = [ - 4.5, - 1.5, 1.5, 4.5 ], h = 0, low } ) => us.map( ( u ) => ( { s: wrap( s ), u, h: ( C.surf( s, u, low ? 1 : Infinity, {} ).h ?? 0 ) + 1 + h } ) ) );
+	[ C.boxes, C.blasters ] = [ def.boxes ?? [], def.blasters ?? [] ].map( ( l ) => l.flatMap( ( { s, us = [ - 4.5, - 1.5, 1.5, 4.5 ], h = 0, low } ) => us.map( ( u ) => ( { s: wrap( s ), u, h: ( C.surf( s, u, low ? 1 : Infinity, {} ).h ?? 0 ) + 1 + h } ) ) ) );
 	return C;
 
 }

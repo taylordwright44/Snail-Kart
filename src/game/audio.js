@@ -108,6 +108,27 @@ export const sound = {
 	/** a crossing's bell, and a train's whistle; near: 0 … 1 */
 	bell( near ) { tone( 1480, 1440, 0.3, { gain: 0.2 * near } ); tone( 2210, 2180, 0.18, { type: 'sine', gain: 0.1 * near } ); },
 	whistle( near ) { for ( const [ at, t ] of [ [ 0, 0.35 ], [ 0.45, 0.8 ] ] ) for ( const f of [ 466, 587, 698 ] ) tone( f * 0.97, f, t, { type: 'sawtooth', gain: 0.05 * near, at } ); },
+	/** a blaster, mine or near by; its bolt on the mech. Quiet: there are many of them */
+	zap( k = 1 ) { tone( 1250, 340, 0.1, { type: 'square', gain: 0.045 * k } ); }, dent() { tone( 1760, 1500, 0.05, { type: 'sine', gain: 0.08 } ); },
+	/** the mech gathering its power, t s of it: a hum that climbs and swells, a shimmer quickening over it, and cut off as it's let go */
+	charge( t = 1 ) {
+
+		if ( ! ctx || ctx.state !== 'running' ) return; const s = ctx.currentTime, g = ctx.createGain(), f = ctx.createBiquadFilter(), w = ctx.createOscillator(), wg = ctx.createGain(), trem = ctx.createGain();
+		g.gain.setValueAtTime( 0.001, s ); g.gain.exponentialRampToValueAtTime( 0.2, s + t * 0.95 ); g.gain.linearRampToValueAtTime( 0, s + t + 0.03 ); f.type = 'lowpass'; f.Q.value = 5; f.frequency.setValueAtTime( 220, s ); f.frequency.exponentialRampToValueAtTime( 2600, s + t );
+		w.frequency.setValueAtTime( 7, s ); w.frequency.exponentialRampToValueAtTime( 32, s + t ); wg.gain.value = 0.35; trem.gain.value = 0.65; w.connect( wg ).connect( trem.gain ); f.connect( trem ).connect( g ).connect( out ); w.start( s ); w.stop( s + t + 0.05 );
+		for ( const [ type, a, b ] of [ [ 'sawtooth', 70, 330 ], [ 'sawtooth', 71, 336 ], [ 'triangle', 280, 1320 ] ] ) { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime( a, s ); o.frequency.exponentialRampToValueAtTime( b, s + t ); o.connect( f ); o.start( s ); o.stop( s + t + 0.05 ); }
+
+	},
+	/** and let go, t s of it: a crack and a thump, then a roar that falls, and buzzes as it goes */
+	beam( t = 0.7 ) {
+
+		if ( ! ctx || ctx.state !== 'running' ) return; const s = ctx.currentTime, g = ctx.createGain(), f = ctx.createBiquadFilter(), src = ctx.createBufferSource(), ng = ctx.createGain(), nf = ctx.createBiquadFilter();
+		g.gain.setValueAtTime( 0, s ); g.gain.linearRampToValueAtTime( 0.14, s + 0.012 ); g.gain.exponentialRampToValueAtTime( 0.07, s + t * 0.7 ); g.gain.exponentialRampToValueAtTime( 0.001, s + t + 0.25 ); f.type = 'lowpass'; f.Q.value = 3; f.frequency.setValueAtTime( 3800, s ); f.frequency.exponentialRampToValueAtTime( 500, s + t + 0.2 ); f.connect( g ).connect( out );
+		for ( const [ type, a, b ] of [ [ 'sawtooth', 620, 98 ], [ 'sawtooth', 632, 101 ], [ 'square', 155, 49 ] ] ) { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime( a, s ); o.frequency.exponentialRampToValueAtTime( b, s + 0.28 ); o.connect( f ); o.start( s ); o.stop( s + t + 0.3 ); }
+		src.buffer = noise; src.loop = true; nf.type = 'bandpass'; nf.Q.value = 0.8; nf.frequency.setValueAtTime( 3200, s ); nf.frequency.exponentialRampToValueAtTime( 700, s + t ); ng.gain.setValueAtTime( 0.75, s ); ng.gain.exponentialRampToValueAtTime( 0.24, s + 0.15 ); ng.gain.exponentialRampToValueAtTime( 0.001, s + t + 0.25 ); src.connect( nf ).connect( ng ).connect( out ); src.start( s, Math.random() ); src.stop( s + t + 0.3 );
+		tone( 150, 34, 0.4, { type: 'sine', gain: 0.27 } );
+
+	},
 	/** through fire; a swan, run into; through a wall's hole */
 	flame() { sound.pad(); tone( 90, 260, 0.35, { type: 'sawtooth', gain: 0.1 } ); }, honk() { for ( const at of [ 0, 0.16 ] ) { tone( 330, 290, 0.13, { type: 'sawtooth', gain: 0.1, at } ); tone( 495, 440, 0.13, { type: 'square', gain: 0.05, at } ); } }, holed() { [ 659, 880, 1319 ].forEach( ( f, i ) => tone( f, f, 0.16, { gain: 0.16, at: i * 0.055 } ) ); },
 	/** a bomb let go, near by */

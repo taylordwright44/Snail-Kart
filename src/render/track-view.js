@@ -8,10 +8,10 @@ const PIECE = 60, WALL = 0.95, THICK = 0.45, DEEP = 3.2; // samples a piece; m: 
 const KIND = { road: 0, verge: 1, wall: 2, bank: 3, field: 4 };
 
 const soft = ( edge, v ) => { const f = fwidth( v ).max( 1e-4 ); return smoothstep( float( edge ).sub( f ), float( edge ).add( f ), v ); };
-const roadMaterial = ( L ) => {
+const roadMaterial = ( L, space ) => {
 
 	const k = attribute( 'kind', 'float' ), is = ( n ) => step( n - 0.5, k ).mul( step( k, n + 0.5 ) ), u = uv().x, s = uv().y, edge = attribute( 'edge', 'float' ), sharp = attribute( 'sharp', 'float' ), slid = attribute( 'slick', 'float' ), slick = slid.max( 0 ), coast = slid.negate().max( 0 ); /* (two in one: ice, or less than 0, a coaster's planks: a mesh has only so many attributes) */
-	const patch = mx_noise_float( vec3( uv().mul( 0.35 ), 2 ) ), crack = smoothstep( 0.035, 0.015, abs( mx_noise_float( vec3( uv().mul( vec2( 0.22, 0.13 ) ), 7 ) ) ) ).mul( 0.6 ), ice = mix( mix( U.ice, U.iceB, smoothstep( - 0.05, 0.05, patch ) ), vec3( 1 ), crack ), board = floor( s.div( 1.5 ) ), planks = mix( mix( vec3( 0.86, 0.5, 0.24 ), vec3( 0.95, 0.64, 0.33 ), fract( sin( board.mul( 12.9 ) ).mul( 437.5 ) ) ), mix( U.tileA, vec3( 0.36, 0.17, 0.1 ), step( 0.94, fract( s.div( 1.5 ) ) ) ), step( 0.94, fract( s.div( 1.5 ) ) ).max( step( 0.86, fract( board.div( 7 ) ) ) ) ), base = mix( mix( mix( U.road, U.roadB, smoothstep( - 0.05, 0.05, patch ) ), ice, slick ), planks, step( 0.5, coast ) );
+	const patch = mx_noise_float( vec3( uv().mul( 0.35 ), 2 ) ), crack = smoothstep( 0.035, 0.015, abs( mx_noise_float( vec3( uv().mul( vec2( 0.22, 0.13 ) ), 7 ) ) ) ).mul( 0.6 ), ice = mix( mix( U.ice, U.iceB, smoothstep( - 0.05, 0.05, patch ) ), vec3( 1 ), crack ), board = floor( s.div( 1.5 ) ), deck = floor( s.div( 5 ) ), planks = space ? mix( mix( vec3( 0.09, 0.1, 0.3 ), vec3( 0.13, 0.15, 0.4 ), fract( deck.mul( 0.5 ) ).mul( 2 ) ), mix( vec3( 0.1, 0.8, 1 ), vec3( 1, 0.25, 0.75 ), sin( s.div( 90 ) ).mul( 0.5 ).add( 0.5 ) ), step( 0.93, fract( s.div( 5 ) ) ).max( step( abs( u ).sub( 2.4 ).abs(), 0.12 ) ) ) : mix( mix( vec3( 0.86, 0.5, 0.24 ), vec3( 0.95, 0.64, 0.33 ), fract( sin( board.mul( 12.9 ) ).mul( 437.5 ) ) ), mix( U.tileA, vec3( 0.36, 0.17, 0.1 ), step( 0.94, fract( s.div( 1.5 ) ) ) ), step( 0.94, fract( s.div( 1.5 ) ) ).max( step( 0.86, fract( board.div( 7 ) ) ) ) ), base = mix( mix( mix( U.road, U.roadB, smoothstep( - 0.05, 0.05, patch ) ), ice, slick ), planks, step( 0.5, coast ) );
 	const dash = float( 1 ).sub( soft( 0.13, abs( u ) ) ).mul( soft( 0.5, fract( s.div( 6 ) ) ) ), line = float( 1 ).sub( soft( 0.1, abs( edge.sub( 0.95 ) ) ) );
 	const kerb = float( 1 ).sub( soft( 0.62, edge ) ), kerbs = mix( vec3( 0.93, 0.2, 0.2 ), vec3( 1, 0.97, 0.92 ), step( 0.5, fract( s.div( 3 ) ) ) );
 	const at = s.sub( 1.5 ), checks = step( abs( at ), 1.5 ), sq = floor( s.div( 0.75 ) ).add( floor( u.div( 0.75 ) ) ).mul( 0.5 ), check = mix( vec3( 0.06, 0.07, 0.12 ), vec3( 1 ), step( 0.25, fract( sq ) ) );
@@ -25,13 +25,14 @@ const roadMaterial = ( L ) => {
 	const m = toon( { rim: 0.1, colorNode: road.mul( is( 0 ) ).add( mottled( U.grass, uv() ).mul( 1.12 ).mul( is( 1 ) ) ).add( wall.mul( is( 2 ) ) ).add( mix( U.side, U.sideB, step( 0.5, fract( s.div( 6 ) ) ) ).mul( is( 3 ) ) ).add( mix( field, ice, slick ).mul( is( 4 ) ) ), side: THREE.DoubleSide } );
 	// (its shaded side faces the ground, on a ceiling: light thrown up from there, or it'd be too dark to see the road)
 	m.emissiveNode = m.emissiveNode.add( m.colorNode.mul( smoothstep( 0.25, - 0.6, normalWorld.y ) ).mul( 0.42 ) );
+	if ( space ) m.emissiveNode = m.emissiveNode.add( m.colorNode.mul( 0.5 ) ); // (its own light: so little of the sun's gets in)
 	return m;
 
 };
 
 export function createTrackView( scene, T ) {
 
-	const root = new THREE.Group(), mat = roadMaterial( T.L ); scene.add( root );
+	const root = new THREE.Group(), mat = roadMaterial( T.L, T.theme === 'space' ); scene.add( root );
 	// (into the sea it goes on a bit, under the water; from a cliff's edge there's none)
 	const SINK = 14, holes = T.holes.filter( ( g ) => g.w > 50 ).map( ( g ) => [ g.s, g.s + g.len ] ), pits = T.holes.filter( ( g ) => g.w <= 50 && ! T.inside( T.tubes, g.s ) ), none = [ ...T.seas.map( ( q ) => [ q.s + SINK, q.s + q.len - SINK ] ), ...T.airs.filter( ( q ) => ! q.w ).map( ( q ) => [ q.s, q.s + q.len ] ), ...[ ...T.tubes, ...T.bouncy ].map( ( q ) => [ q.s, q.s + q.len ] ) ], turns = [ ...T.fields, ...T.opens ].flatMap( ( q ) => [ q.s, q.s + q.len ] ), sunk = ( s ) => { let k = 0; for ( const q of T.seas ) k = Math.max( k, Math.min( 1, ( s - q.s ) / SINK, ( q.s + q.len - s ) / SINK ) ); return - 3.4 * k; }, pieces = Math.ceil( T.N / PIECE );
 	for ( let q = 0; q < pieces; q ++ ) {

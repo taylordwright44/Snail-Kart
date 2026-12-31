@@ -227,7 +227,7 @@ test( 'every way across what is broken of the coaster can be driven', () => {
 } );
 test( 'every track can be driven as the game does, laps one after another', () => {
 
-	for ( const i of TRACKS.keys() ) { const T = getTrack( i ), R = createRoute( [ T, T ] ), k = newKart( T.L - 1200 ), go = createDriver( { skill: 0.9, rand: mulberry32( 4 ) } ); clock.t = 0; for ( let n = 0; n < 120 * 100 && k.d < R.end; n ++ ) { clock.t += DT; stepKart( R, k, go( R, k ) ); } const z = newKart( 0 ); for ( let n = 0; n < 120 * 130 && z.d < T.L - 1200; n ++ ) { clock.t += DT; stepKart( R, z, go( R, z ) ); } assert.ok( k.d >= R.end - T.L - 1 && z.d >= T.L - 1200, `${ T.name } ${ k.d } ${ z.d }` ); }
+	for ( const i of TRACKS.keys() ) { const T = getTrack( i ), R = createRoute( [ T, T ] ), k = newKart( T.L - 1200 ), go = createDriver( { skill: 0.9, rand: mulberry32( 4 ) } ); clock.t = 0; for ( let n = 0; n < 120 * 100 && k.d < R.end; n ++ ) { clock.t += DT; stepKart( R, k, go( R, k ) ); } const z = newKart( 0 ); for ( let n = 0; n < 120 * Math.max( 130, T.L / 38 ) && z.d < T.L - 1200; n ++ ) { clock.t += DT; stepKart( R, z, go( R, z ) ); } assert.ok( k.d >= R.end - T.L - 1 && z.d >= T.L - 1200, `${ T.name } ${ k.d } ${ z.d }` ); }
 	clock.t = 0;
 
 } );

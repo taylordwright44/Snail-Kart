@@ -6,6 +6,7 @@
 //       is up for whoever drives there (none: the sky). Leaning over, the road holds them to it: a wall, a loop, a ceiling (q.ride)
 //     pads: [ { s, len, u?, w? } ]                speed pads (no u: right across)
 //     ice: [ { s, len } ]                         tyres hardly hold there
+//     rush: how much faster it lets them go down a drop, for how steep it is; and a third of that all along a still tube
 //     high: m                                     over that it stands clear of the ground (q.off: so does whatever holds you)
 //     sea: [ { s, len } ]                         no road but water, at height def.water: a boat there
 //     air: [ { s, len } ]                         no road at all: it flies, up and down as well (T.top: how high)
@@ -14,7 +15,7 @@
 //     coaster: [ { s, len } ]                     a roller coaster's: it holds whoever's on it however it falls, leans far into its bends, and downhill they're faster
 //     field: [ { s, len } ]                       open ground, no road; and all the rest that's on it, over it or in the way: course.js
 //     tube: [ { s, len, r } ]                     a cave to drive anywhere in: open ground that curls up over CURL m till its edges meet
-//       overhead, r m round, and at the end uncurls. u goes on right round it: up a wall, over the ceiling, down the other
+//       overhead, r m round, and at the end uncurls ( still: up it and down it are as level; mech: one flies in it, mech.js ). u goes on right round it: up a wall, over the ceiling, down the other
 //     bouncy: [ { s, len } ]                      no road but the caps of great mushrooms (course.js): each throws whoever lands on it on
 //     (a big one is laid out by stretches: lay.js)
 //   T.at( s, o )      → { x, y, z, f, r, n, kr, kv, w, wall }    f ahead, r right, n up; kr, kv: how it bends to the right, and up, 1/m
@@ -65,7 +66,7 @@ export function createTrack( def ) {
 	if ( said.raw ) def = scaled( said, L / said.raw );
 	const near = ( i ) => S[ ( i % N + N ) % N ];
 	// (where it's water it lies flat, just on it)
-	const wraps = ( s ) => ( s % L + L ) % L, seas = def.sea ?? [], airs = def.air ?? [], fields = def.field ?? [], opens = def.open ?? [], hoops = def.hoops ?? [], tubes = def.tube ?? [], coasters = def.coaster ?? [], bouncy = def.bouncy ?? [], curled = ( s ) => { for ( const q of tubes ) if ( s > q.s && s < q.s + q.len ) { const k = min( 1, ( s - q.s ) / CURL, ( q.s + q.len - s ) / CURL ); return { k: k * k * ( 3 - 2 * k ), r: q.r }; } return null; }, within = ( list, s, soft ) => { let k = 0; for ( const q of list ) k = max( k, min( 1, ( s - q.s ) / soft, ( q.s + q.len - s ) / soft ) ); return k; };
+	const wraps = ( s ) => ( s % L + L ) % L, seas = def.sea ?? [], airs = def.air ?? [], fields = def.field ?? [], opens = def.open ?? [], hoops = def.hoops ?? [], tubes = def.tube ?? [], coasters = def.coaster ?? [], bouncy = def.bouncy ?? [], curled = ( s ) => { for ( const q of tubes ) if ( s > q.s && s < q.s + q.len ) { const k = min( 1, ( s - q.s ) / CURL, ( q.s + q.len - s ) / CURL ); return { k: k * k * ( 3 - 2 * k ), r: q.r, still: q.still }; } return null; }, within = ( list, s, soft ) => { let k = 0; for ( const q of list ) k = max( k, min( 1, ( s - q.s ) / soft, ( q.s + q.len - s ) / soft ) ); return k; };
 	S.forEach( ( q, i ) => { q.wet = within( seas, i * STEP, 14 ); q.flat = max( within( seas.map( ( w ) => ( { s: w.s - 45, len: w.len + 90 } ) ), i * STEP, 35 ), within( fields, i * STEP, 20 ) ); /* (and leans no more, some way before) */ q.aloft = within( airs.filter( ( a ) => ! a.w ), i * STEP, 1 ) > 0; q.brink = within( opens, i * STEP, 1 ) > 0; q.coast = within( coasters, i * STEP, 16 ); q.meadow = within( fields, i * STEP, 1 ) > 0; q.p[ 1 ] += ( ( def.water ?? 0 ) - q.p[ 1 ] ) * q.wet * q.wet * ( 3 - 2 * q.wet ); } );
 	// ---- the way it goes, and leaning into its bends
 	for ( let i = 0; i < N; i ++ ) S[ i ].f = unit( [ 0, 1, 2 ].map( ( c ) => near( i + 1 ).p[ c ] - near( i - 1 ).p[ c ] ) );
@@ -79,7 +80,7 @@ export function createTrack( def ) {
 		q.r = [ 0, 1, 2 ].map( ( j ) => r[ j ] * c - up[ j ] * s ); q.n = [ 0, 1, 2 ].map( ( j ) => up[ j ] * c + r[ j ] * s ); q.w = q.p[ 3 ]; q.wall = q.w + VERGE + ( EDGE - VERGE ) * q.ride; if ( q.brink ) q.wall = q.w + BRINK;
 		// (how hard it's pulled to the road, of the usual: by its weight, or held)
 		q.pull = q.ride > 0 ? 1 : q.n[ 1 ];
-		const c1 = curled( i * STEP ); q.bend = 0; if ( c1 ) { q.bend = c1.k / c1.r; q.wall = Math.PI * c1.r; q.ride = max( q.ride, min( 1, c1.k * 4 ) ); q.pull = q.pull + ( 1 - q.pull ) * q.ride; if ( c1.k > 0.02 ) q.off = true; } if ( within( bouncy, i * STEP, 1 ) > 0 ) q.off = true;
+		const c1 = curled( i * STEP ); q.bend = 0; if ( c1 ) { q.bend = c1.k / c1.r; q.wall = Math.PI * c1.r; q.still = c1.still; q.ride = max( q.ride, min( 1, c1.k * 4 ) ); q.pull = q.pull + ( 1 - q.pull ) * q.ride; if ( c1.k > 0.02 ) q.off = true; } if ( within( bouncy, i * STEP, 1 ) > 0 ) q.off = true;
 
 	} );
 	S.forEach( ( q, i ) => { const a = near( i - 3 ).f, b = near( i + 3 ).f, d = [ 0, 1, 2 ].map( ( c ) => ( b[ c ] - a[ c ] ) / ( 6 * STEP ) ); q.kr = dot( d, q.r ); q.kv = dot( d, q.n ); } );
@@ -91,7 +92,7 @@ export function createTrack( def ) {
 
 			const q = wrap( s ) / STEP, i = floor( q ) % N, k = q - floor( q ), a = S[ i ], b = S[ ( i + 1 ) % N ], mix = ( u, v ) => u + ( v - u ) * k, v3 = ( u, v ) => [ mix( u[ 0 ], v[ 0 ] ), mix( u[ 1 ], v[ 1 ] ), mix( u[ 2 ], v[ 2 ] ) ];
 			o.x = mix( a.p[ 0 ], b.p[ 0 ] ); o.y = mix( a.p[ 1 ], b.p[ 1 ] ); o.z = mix( a.p[ 2 ], b.p[ 2 ] );
-			o.f = unit( v3( a.f, b.f ) ); o.n = unit( v3( a.n, b.n ) ); o.r = unit( v3( a.r, b.r ) ); o.kr = mix( a.kr, b.kr ); o.kv = mix( a.kv, b.kv ); o.w = mix( a.w, b.w ); o.wall = mix( a.wall, b.wall ); o.ride = mix( a.ride, b.ride ); o.pull = mix( a.pull, b.pull ); o.bend = mix( a.bend, b.bend ); o.coast = a.coast;
+			o.f = unit( v3( a.f, b.f ) ); o.n = unit( v3( a.n, b.n ) ); o.r = unit( v3( a.r, b.r ) ); o.kr = mix( a.kr, b.kr ); o.kv = mix( a.kv, b.kv ); o.w = mix( a.w, b.w ); o.wall = mix( a.wall, b.wall ); o.ride = mix( a.ride, b.ride ); o.pull = mix( a.pull, b.pull ); o.bend = mix( a.bend, b.bend ); o.coast = a.coast; o.still = a.still; o.rush = def.rush ?? 0;
 			return o;
 
 		},

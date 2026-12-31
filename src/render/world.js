@@ -9,6 +9,7 @@ import { KINDS } from './props.js';
 import { U, toon, mottled, sway } from './shade.js';
 import { createSights, spotsOf, LOG } from './sights.js';
 import { CLOUDS, createClouds } from './skies.js';
+import { createSpace } from './space-view.js';
 
 const CELL = 4, SHORE = 1.5, PIECES = 7, OUT = 90, FAR = 1100, WATER = - 0.9;
 const ease = ( a, b, v ) => { const t = Math.min( 1, Math.max( 0, ( v - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
@@ -17,6 +18,8 @@ const boxOf = ( T ) => { const box = { x0: Infinity, x1: - Infinity, z0: Infinit
 export function landOf( T ) {
 
 	if ( T.theme === 'sky' ) return { heightAt: () => CLOUDS, away: () => 72, clear: () => 60, lake: () => 9, box: boxOf( T ), spots: [] }; // (none: clouds, far down)
+
+	if ( T.theme === 'space' ) return { heightAt: () => - 400, away: () => 72, clear: () => 60, lake: () => 9, box: boxOf( T ), spots: [] }; // (nor there anything at all)
 
 	const n = createNoise3( T.def.seed ?? 21 ), G = 36, cells = new Map(), key = ( i, j ) => i * 4096 + j;
 	T.S.forEach( ( q, i ) => { const k = key( Math.floor( q.p[ 0 ] / G ) + 500, Math.floor( q.p[ 2 ] / G ) + 500 ); if ( ! cells.has( k ) ) cells.set( k, [] ); cells.get( k ).push( i ); } );
@@ -68,7 +71,7 @@ export function landOf( T ) {
 
 export function createWorld( scene, T, theme ) {
 
-	if ( theme.land === 'sky' ) return createClouds( scene, T, theme, landOf( T ) );
+	if ( theme.land === 'sky' ) return createClouds( scene, T, theme, landOf( T ) ); if ( theme.land === 'space' ) return createSpace( scene, T, theme, landOf( T ) );
 
 	const root = new THREE.Group(), land = landOf( T ), { heightAt, clear, lake, box, n, water } = land; scene.add( root );
 	// ---- the ground: even cells about the track, wider and wider beyond
