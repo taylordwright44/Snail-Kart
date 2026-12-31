@@ -20,7 +20,7 @@ export async function createEngine( { scale = 1 } = {} ) {
 	sun.colorNode = sunny; hemi.colorNode = mix( below, above, normalWorld.y.mul( 0.5 ).add( 0.5 ) );
 	sun.castShadow = true; sun.shadow.mapSize.set( 2048, 2048 ); sun.shadow.bias = - 0.0003; sun.shadow.normalBias = 0.05;
 	Object.assign( sun.shadow.camera, { left: - 34, right: 34, top: 34, bottom: - 34, near: 1, far: 190 } );
-	scene.add( sun, sun.target, hemi );
+	scene.add( sun, sun.target, hemi ); for ( const l of [ sun, hemi ] ) l.layers.enableAll(); // (they shine on all layers: ready.js draws by them)
 
 	const uInv = uniform( new THREE.Matrix4() ), uWorld = uniform( new THREE.Matrix4() ), uCam = uniform( new THREE.Vector3() ), uNear = uniform( 0.1 ), uFar = uniform( 2200 );
 	const sceneMRT = mrt( { output, normal: vec4( normalView, 0 ) } );
@@ -95,6 +95,8 @@ export async function createEngine( { scale = 1 } = {} ) {
 			draw( cam ); renderer.setRenderTarget( far ); inked.render( renderer ); renderer.setRenderTarget( null ); rt.scissorTest = far.scissorTest = false;
 
 		},
+		/** the shaders of all there is to see, many at once, while the game goes on ( each( e ): how far it is ) */
+		compile( cam, each ) { renderer.setRenderTarget( rt ); renderer.setMRT( sceneMRT ); try { return renderer.compileAsync( scene, cam, null, each ); } finally { renderer.setRenderTarget( null ); renderer.setMRT( null ); } },
 		render() { draw( camera ); renderer.setRenderTarget( null ); quad.render( renderer ); }
 	};
 	E.resize();

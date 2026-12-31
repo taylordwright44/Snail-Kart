@@ -1,6 +1,6 @@
 // A fair, by whatever its track says of itself (tracks.js): big tops to drive through ( sights: 'bigtop' ), a roller coaster's posts, burning
 // hoops, mines, walls of foam with a hole in each, swan boats going round; and big wheels standing about. Where it all is: course.js, track.js.
-//   createFairView( scene, T, land )  → { update( eye ), boom( s, u ) (a mine there went off: gone for a moment) } or null
+//   yield* growFairView( scene, T, land )  → { update( eye ), boom( s, u ) (a mine there went off: gone for a moment) } or null
 import * as THREE from 'three/webgpu';
 import { attribute, color, fract, mix, positionLocal, sin, step, uv, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -15,7 +15,8 @@ const stand = ( T, o, s, u, h ) => { T.frame( s, u, at ); M.makeBasis( X.fromArr
 /** a rod from a to b */
 const rod = ( a, b, r, c, n = 6 ) => { const d = new THREE.Vector3().subVectors( b, a ), l = d.length(); return paint( new THREE.CylinderGeometry( r, r, l, n, 1, true ).translate( 0, l / 2, 0 ).applyQuaternion( new THREE.Quaternion().setFromUnitVectors( new THREE.Vector3( 0, 1, 0 ), d.normalize() ) ).translate( a.x, a.y, a.z ), c ); };
 
-export function createFairView( scene, T, land ) {
+/** a bit at a time (ready.js) */
+export function* growFairView( scene, T, land ) {
 
 	const mines = T.hazards.filter( ( q ) => q.kind === 'mine' ), walls = T.hazards.filter( ( q ) => q.kind === 'wall' ), swans = T.hazards.filter( ( q ) => q.kind === 'swan' ), fires = T.hoops.filter( ( q ) => q.fire ), tops = ( T.def.sights ?? [] ).filter( ( q ) => q.kind === 'bigtop' );
 	if ( ! mines.length && ! walls.length && ! swans.length && ! fires.length && ! tops.length && ! T.coasters.length ) return null;
@@ -23,6 +24,7 @@ export function createFairView( scene, T, land ) {
 	const root = new THREE.Group(), own = attribute( 'color', 'vec3' ), plain = toon( { rim: 0.35, colorNode: own } ), lit = toon( { rim: 0.3, colorNode: own } ), seen = []; lit.emissiveNode = lit.emissiveNode.add( own.mul( 0.7 ) ); scene.add( root );
 	const add = ( g, m, cast = true, to = root ) => { const o = new THREE.Mesh( g, m ); o.castShadow = cast; o.receiveShadow = true; to.add( o ); if ( to === root ) { g.computeBoundingSphere(); } return o; };
 
+	yield;
 	// ---- the big tops: striped cloth from wall to wall, its roof up to a peak and down again; bulbs all along; an open front
 	const cloth = toon( { rim: 0.1, side: THREE.DoubleSide, colorNode: mix( color( 0xe5383b ), color( CREAM ), step( 0.5, fract( uv().y.div( 7 ) ) ) ) } ); cloth.emissiveNode = cloth.emissiveNode.add( cloth.colorNode.mul( 0.3 ) );
 	const front = toon( { rim: 0.1, side: THREE.DoubleSide, colorNode: mix( color( 0xffc21f ), color( 0xe5383b ), step( 0.5, fract( uv().x.div( 4 ) ) ) ) } ); front.emissiveNode = front.emissiveNode.add( front.colorNode.mul( 0.25 ) );
@@ -43,9 +45,11 @@ export function createFairView( scene, T, land ) {
 
 	}
 
+	yield;
 	// ---- the coaster's posts, in pairs, braced, down to the ground; none where another bit of road is in their way
 	for ( const q of T.coasters ) for ( let a = 0; a < q.len; a += 120 ) {
 
+		yield;
 		const bits = []; let was = null;
 		for ( let s = q.s + a + 4; s < Math.min( q.s + q.len, q.s + a + 120 ); s += 12 ) {
 
@@ -59,6 +63,7 @@ export function createFairView( scene, T, land ) {
 
 	}
 
+	yield;
 	// ---- burning hoops: a black and gold ring, flames all round it that lick outward and up
 	const flame = ( r ) => { // ( tip: 0 at the ring … 1; ph: each one's own time; out: the way it points )
 
@@ -75,7 +80,7 @@ export function createFairView( scene, T, land ) {
 	burn.colorNode = own.mul( 1.25 ); burn.positionNode = positionLocal.add( vec3( way.x, way.y, 0 ).mul( lick.mul( tip ) ) ).add( vec3( way.y, way.x.negate(), 0.3 ).mul( sin( U.time.mul( 8 ).add( way.z.mul( 1.7 ) ) ).mul( tip ).mul( 0.22 ) ) );
 	const flames = new Map(), rings = new Map(); for ( const q of fires ) {
 
-		const G = new THREE.Group(), r = q.r; stand( T, G, q.s, q.u, q.h + 0.8 ); root.add( G ); seen.push( G );
+		const G = new THREE.Group(), r = q.r; stand( T, G, q.s, q.u, q.h + 0.8 ); root.add( G ); seen.push( G ); yield;
 		if ( ! flames.has( r ) ) { flames.set( r, flame( r + 0.1 ) ); rings.set( r, mergeGeometries( Array.from( { length: 16 }, ( _, i ) => paint( new THREE.TorusGeometry( r, 0.26, 8, 4, PI / 8 ).rotateZ( i * PI / 8 ), i % 2 ? 0xffc21f : 0x2a2433 ) ) ) ); }
 		add( flames.get( r ), burn, false, G ).receiveShadow = false; add( rings.get( r ), plain, true, G );
 		if ( q.h > 3 && T.mode( q.s, q.u, 0 ) === 0 ) add( mergeGeometries( [ - 1, 1 ].map( ( d ) => rod( new THREE.Vector3( d * ( r + 0.3 ), - q.h - 3, 0 ), new THREE.Vector3( d * ( r + 0.3 ), 0, 0 ), 0.2, 0xffc21f ) ) ), plain, true, G );
@@ -83,12 +88,14 @@ export function createFairView( scene, T, land ) {
 
 	}
 
+	yield;
 	// ---- mines: studs all over, a light that blinks
 	const shell = mergeGeometries( [ ball( 0.86, 0, 0.72, 0, 0x2b3040 ), paint( new THREE.TorusGeometry( 0.86, 0.1, 6, 22 ).rotateX( PI / 2 ).translate( 0, 0.72, 0 ), 0xffc21f ), ...[ ...Array.from( { length: 6 }, ( _, i ) => [ i * PI / 3, 0.35 ] ), ...Array.from( { length: 6 }, ( _, i ) => [ i * PI / 3 + 0.5, - 0.3 ] ) ].map( ( [ a, t ] ) => ball( 0.16, sn( a ) * cs( t ) * 0.9, 0.72 + sn( t ) * 0.9, cs( a ) * cs( t ) * 0.9, 0x9aa4b8 ) ) ] );
 	const blink = new THREE.MeshBasicNodeMaterial(); blink.colorNode = mix( color( 0x5a0f0a ), color( 0xff3a20 ).mul( 1.6 ), step( 0.5, fract( U.time.mul( 2.2 ) ) ) ); const eyeG = new THREE.SphereGeometry( 0.27, 12, 9 ).translate( 0, 1.62, 0 );
 	const ring = toon( { rim: 0, colorNode: mix( color( 0xffc21f ), color( 0x20202c ), step( 0.5, fract( uv().x.mul( 12 ) ) ) ) } ), ringG = new THREE.TorusGeometry( 1.35, 0.07, 5, 34 ).rotateX( PI / 2 );
 	const laid = mines.map( ( q ) => { const G = new THREE.Group(); root.add( G ); const b = new THREE.Group(); G.add( b ); add( shell, plain, true, b ); add( eyeG, blink, false, b ); add( ringG, ring, false, G ); stand( T, G, q.s, q.u, 0.04 + ( T.floor( q.s, q.u ) ?? 0 ) ); return { q, G, b, gone: 0 }; } );
 
+	yield;
 	// ---- the walls: foam, a shape cut out of each, with a bright edge
 	const SHAPES = [ ( a ) => { const k = Math.abs( ( ( a / ( PI * 2 ) * 5 + 0.5 ) % 1 + 1 ) % 1 - 0.5 ) * 2, r = 5.4 + ( 3.3 - 5.4 ) * ( 1 - k ); return [ sn( a ) * r, 2.6 + cs( a ) * r * 0.66 ]; }, ( a ) => { const x = sn( a ) ** 3, y = ( 13 * cs( a ) - 5 * cs( 2 * a ) - 2 * cs( 3 * a ) - cs( 4 * a ) ) / 16; return [ x * 4.9, 2.9 + y * 3.3 ]; }, ( a ) => { const e = Math.max( 0, 1 - Math.abs( Math.abs( a - PI > 0 ? a - PI * 2 : a ) - 0.75 ) / 0.3 ); return [ sn( a ) * ( 4 + 1.3 * e ), 2.4 + cs( a ) * ( 3 + 1.8 * e ) ]; } ]; // (a star, a heart, a cat)
 	const slabs = walls.map( ( q ) => {
@@ -100,15 +107,18 @@ export function createFairView( scene, T, land ) {
 
 	} );
 
+	yield;
 	// ---- planks gone: what's left of them sticks out, splintered, and hangs
 	{ const bits = [], G = new THREE.Object3D(); let n = 0; const r = () => { const v = sn( ++ n * 91.7 ) * 4373.1; return v - Math.floor( v ); };
 		for ( const h of T.holes ) if ( h.w <= 50 && T.inside( T.coasters, h.s ) ) { const wall = T.wall( h.s ) - 0.8; for ( let s = h.s + 0.35; s < h.s + h.len; s += 0.75 ) for ( const d of [ - 1, 1 ] ) { const e = h.u + d * h.w; if ( Math.abs( e ) > wall ) continue; const l = 0.25 + 1.0 * r() ** 1.5, m = box( l, 0.13, 0.62, d * l / 2, 0, 0, [ 0xdb8040, 0xf2a357, 0xc06a30 ][ n % 3 ] ).rotateY( ( r() - 0.5 ) * 0.3 ).rotateZ( - d * 0.5 * r() ); stand( T, G, s, e, - 0.08 ); G.updateMatrix(); bits.push( m.applyMatrix4( G.matrix ) ); } }
 		if ( bits.length ) add( mergeGeometries( bits ), plain ); }
 
+	yield;
 	// ---- runaway trains: the first car's got a face
 	const car = ( c, first ) => mergeGeometries( [ box( 2.3, 0.95, 2.7, 0, 0.85, 0, c ), box( 2.5, 0.2, 2.9, 0, 1.38, 0, 0xffc21f ), box( 1.7, 0.7, 0.3, 0, 1.7, - 0.9, 0x2a2433 ), ...[ - 1, 1 ].flatMap( ( x ) => [ - 0.85, 0.85 ].map( ( z ) => paint( new THREE.CylinderGeometry( 0.42, 0.42, 0.25, 12 ).rotateZ( PI / 2 ).translate( x * 1.2, 0.42, z ), 0x2a2433 ) ) ), box( 0.3, 0.2, 0.9, 0, 0.55, - 1.7, 0x2a2433 ), ...( first ? [ ball( 1.12, 0, 0.95, 1.35, c, 1, 0.72, 0.6 ), ...[ - 1, 1 ].flatMap( ( x ) => [ ball( 0.34, x * 0.45, 1.25, 1.88, 0xffffff ), ball( 0.17, x * 0.42, 1.22, 2.16, 0x14213d ) ] ), box( 1.3, 0.26, 0.2, 0, 0.7, 1.98, 0xffffff ), ball( 0.3, 0, 1.75, 1.45, 0xfff0a0 ) ] : [ ball( 0.45, 0, 1.95, 0.1, 0xffd9a8 ), ball( 0.5, 0, 1.35, 0.1, COL[ 2 ] ) ] ) ] );
 	const trains = T.hazards.filter( ( q ) => q.kind === 'train' ), cars = trains.length ? [ car( 0xe8362f, true ), car( 0x8f4dff, false ) ] : [], rolling = trains.map( ( q ) => ( { q, o: add( cars[ q.car ? 1 : 0 ], plain ) } ) );
 
+	yield;
 	// ---- a wheel to jump through: its hub over the road, legs out to either side, cabins hanging from its rim
 	const great = T.hazards.filter( ( q ) => q.kind === 'wheel' ).map( ( q ) => {
 
@@ -122,11 +132,13 @@ export function createFairView( scene, T, land ) {
 
 	} );
 
+	yield;
 	// ---- swan boats
 	const swan = mergeGeometries( [ ball( 1, 0, 0.35, 0, 0xffffff, 1.15, 0.72, 1.9 ), ball( 0.8, 0, 0.75, 0.1, 0xe8362f, 0.95, 0.35, 1.3 ), box( 1.4, 0.7, 0.25, 0, 1.15, - 0.55, 0xe8362f ), ...[ - 1, 1 ].flatMap( ( d ) => [ ball( 0.8, d * 0.98, 0.95, - 0.35, 0xf6f8ff, 0.28, 0.75, 1.35 ), ball( 0.5, d * 1.02, 1.25, - 1.15, 0xffffff, 0.25, 0.7, 1.1 ), ball( 0.1, d * 0.27, 3.32, 1.86, 0x14213d ) ] ), ball( 0.6, 0, 0.95, - 1.7, 0xffffff, 0.7, 0.9, 0.8 ),
 		...( () => { const c = new THREE.CatmullRomCurve3( [ [ 0, 0.4, 1.35 ], [ 0, 1.3, 1.95 ], [ 0, 2.2, 1.65 ], [ 0, 3, 1.35 ], [ 0, 3.3, 1.65 ] ].map( ( p ) => new THREE.Vector3( ...p ) ) ); return [ paint( new THREE.TubeGeometry( c, 16, 0.3, 9 ), 0xffffff ) ]; } )(), ball( 0.42, 0, 3.25, 1.75, 0xffffff, 0.85, 0.85, 1.1 ), paint( new THREE.ConeGeometry( 0.2, 0.8, 8 ).rotateX( PI / 2 + 0.15 ).translate( 0, 3.12, 2.4 ), 0xff8a1f ), ball( 0.16, 0, 3.32, 2.14, 0x14213d ), paint( new THREE.CylinderGeometry( 0.3, 0.42, 0.32, 5 ).translate( 0, 3.72, 1.7 ), 0xffc21f ) ] );
 	const boats = swans.map( ( q ) => { const o = add( swan, plain ); o.frustumCulled = false; o.scale.setScalar( q.r / 1.55 ); return { q, o }; } );
 
+	yield;
 	// ---- big wheels, out of the road's way
 	const wheels = [], WR = 21; if ( T.theme === 'carnival' ) {
 

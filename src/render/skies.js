@@ -1,6 +1,6 @@
 // The sky, for a track with no land: a sea of clouds far down, more of them about, balloons, a little plane that flies round it all (from
 // Monkey Roll's land), puffs along the edges of the ground that's cloud, and a tornado for a road that winds round one. Only to look at.
-//   createClouds( scene, T, theme, land )  → as createWorld (world.js)
+//   createClouds( scene, T, theme, land )  → as growWorld (world.js)
 import * as THREE from 'three/webgpu';
 import { attribute, color, float, mix, mrt, mx_noise_float, normalGeometry, normalView, positionGeometry, positionLocal, sin, smoothstep, uv, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

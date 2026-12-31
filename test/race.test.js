@@ -25,3 +25,14 @@ test( 'which track each lap is on: home first and last, elsewhere in between, ne
 	assert.deepEqual( routeOf( { track: 0, laps: 5, portals: true }, 2 ), [ 0, 1, 0, 1, 0 ] ); assert.deepEqual( routeOf( { track: 0, laps: 1, portals: true }, 2 ), [ 0 ] ); assert.deepEqual( routeOf( { track: 0, laps: 3, portals: false }, 2 ), [ 0, 0, 0 ] );
 
 } );
+test( 'the count waits till everyone has the tracks, but not for ever, nor for who is tabbed out; the next route is known before it starts', () => {
+
+	const here = [ 'a', 'b' ].map( ( id ) => ( { id, active: true } ) ), M = createRace( { roster: () => here, tracks: 5, wait: 25 } ), run = ( s ) => { for ( let t = 0; t < s; t += 1 / 60 ) M.update( 1 / 60 ); }, act = ( id, a ) => M.act( id, a, { ownerId: 'a' } ), start = () => { act( 'a', { type: 'lobby' } ); act( 'a', { type: 'start' } ); }; M.start( null ); run( 0.1 );
+	act( 'a', { type: 'opts', opts: { track: 2 } } ); const next = M.state.next; assert.ok( next.length === 3 && next[ 0 ] === 2 && next[ 1 ] !== 2 ); act( 'a', { type: 'opts', opts: { speed: 2 } } ); assert.equal( M.state.next, next );
+	act( 'a', { type: 'start' } ); assert.deepEqual( M.state.route, next ); act( 'a', { type: 'loaded', key: next.join() } ); run( 6 ); assert.ok( M.state.hold && M.clock() === - READY );
+	const c = createRace( { roster: () => here, tracks: 5 } ); c.apply( M.full(), true ); c.update( 1 ); assert.equal( c.clock(), - READY ); // (a copy waits too)
+	act( 'b', { type: 'loaded', key: next.join() } ); run( 0.5 ); assert.ok( ! M.state.hold && M.clock() > - READY ); run( READY ); assert.equal( M.state.phase, 'race' );
+	start(); here[ 1 ].active = false; act( 'a', { type: 'loaded', key: M.state.route.join() } ); run( 1 ); assert.ok( ! M.state.hold ); here[ 1 ].active = true;
+	start(); act( 'b', { type: 'loaded', key: '' } ); run( 24 ); assert.ok( M.state.hold ); run( 2 + READY ); assert.equal( M.state.phase, 'race' );
+
+} );

@@ -1,5 +1,6 @@
 // The track drawn: road, kerbs, verge, walls, pads, the ramp, the gate at the line. In pieces along it, so what's out of view isn't drawn.
 import * as THREE from 'three/webgpu';
+import { packed } from './share.js';
 import { attribute, uv, vec2, vec3, vec4, float, abs, fract, floor, mix, smoothstep, step, fwidth, mx_noise_float, sin, texture, mrt, normalView, normalWorld } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, toon, mottled, pictureOf } from './shade.js';
@@ -30,13 +31,15 @@ const roadMaterial = ( L, space ) => {
 
 };
 
-export function createTrackView( scene, T ) {
+/** a bit at a time (ready.js) */
+export function* growTrackView( scene, T ) {
 
 	const root = new THREE.Group(), mat = roadMaterial( T.L, T.theme === 'space' ); scene.add( root );
 	// (into the sea it goes on a bit, under the water; from a cliff's edge there's none)
 	const SINK = 14, holes = T.holes.filter( ( g ) => g.w > 50 ).map( ( g ) => [ g.s, g.s + g.len ] ), pits = T.holes.filter( ( g ) => g.w <= 50 && ! T.inside( T.tubes, g.s ) ), none = [ ...T.seas.map( ( q ) => [ q.s + SINK, q.s + q.len - SINK ] ), ...T.airs.filter( ( q ) => ! q.w ).map( ( q ) => [ q.s, q.s + q.len ] ), ...[ ...T.tubes, ...T.bouncy ].map( ( q ) => [ q.s, q.s + q.len ] ) ], turns = [ ...T.fields, ...T.opens ].flatMap( ( q ) => [ q.s, q.s + q.len ] ), sunk = ( s ) => { let k = 0; for ( const q of T.seas ) k = Math.max( k, Math.min( 1, ( s - q.s ) / SINK, ( q.s + q.len - s ) / SINK ) ); return - 3.4 * k; }, pieces = Math.ceil( T.N / PIECE );
 	for ( let q = 0; q < pieces; q ++ ) {
 
+		if ( q % 4 === 3 ) yield;
 		const P = [], Nn = [], K = [], Uv = [], E = [], H = [], Up = [], Sl = [], I = [], a = q * PIECE, b = Math.min( T.N, a + PIECE );
 		// (stations: each sample, and the very ends of a gap)
 		const at = []; for ( let i = a; i <= b; i ++ ) at.push( i * T.STEP ); for ( const h of [ ...holes, ...none ] ) for ( const e of h ) if ( e > at[ 0 ] && e < at.at( - 1 ) ) at.push( e ); for ( const e of turns ) for ( const d of [ - 0.002, 0.002 ] ) if ( e + d > at[ 0 ] && e + d < at.at( - 1 ) ) at.push( e + d ); const mine = pits.filter( ( h ) => h.s < at.at( - 1 ) && h.s + h.len > at[ 0 ] ); for ( const h of mine ) for ( const e of [ h.s, h.s + h.len ] ) if ( e > at[ 0 ] && e < at.at( - 1 ) ) at.push( e ); at.sort( ( x, y ) => x - y );
@@ -85,7 +88,7 @@ export function createTrackView( scene, T ) {
 		const g = new THREE.BufferGeometry(); g.setAttribute( 'position', new THREE.Float32BufferAttribute( P, 3 ) ); g.setAttribute( 'normal', new THREE.Float32BufferAttribute( Nn, 3 ) ); g.setAttribute( 'uv', new THREE.Float32BufferAttribute( Uv, 2 ) );
 		for ( const [ n, v ] of Object.entries( { kind: K, edge: E, sharp: H, up: Up, slick: Sl } ) ) g.setAttribute( n, new THREE.Float32BufferAttribute( v, 1 ) );
 		if ( ! I.length ) continue;
-		g.setIndex( I ); const m = new THREE.Mesh( g, mat ); m.receiveShadow = m.castShadow = true; root.add( m );
+		g.setIndex( I ); const m = new THREE.Mesh( packed( g ), mat ); m.receiveShadow = m.castShadow = true; root.add( m );
 
 	}
 

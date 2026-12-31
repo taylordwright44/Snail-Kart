@@ -2,6 +2,7 @@
 // that light it. And the caps of great mushrooms, to go along from one to the next (course.js's caps). And spores, adrift about whoever looks.
 //   createCaves( root, T, theme )  → { update( eye ) }      createCaps( root, T, theme )  → { update( eye ), bounce( s, u ) }      createSpores( root )      createFireflies( root, T ): over its open ground
 import * as THREE from 'three/webgpu';
+import { shared } from './share.js';
 import { attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, color, float, fract, mix, mrt, mx_noise_float, normalView, positionGeometry, positionLocal, positionWorld, sin, smoothstep, step, uv, vec3, vec4, varying, exp, floor } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createNoise3, mulberry32 } from './noise.js';
@@ -68,7 +69,7 @@ export function createCaves( root, T ) {
 			for ( const [ P2, I2 ] of [ [ op, oi ], [ edge, ei ] ] ) { const g = geometry( P2, null, I2 ); g.computeVertexNormals(); add( g, outside ); }
 			// ---- what lights it
 			const l = lights.filter( ( o ) => o.s >= s0 && o.s < s1 ); if ( ! l.length ) continue;
-			const g = shroom.clone(), m = new THREE.InstancedMesh( g, lamps, l.length ), t = new Float32Array( l.length * 3 ), M = new THREE.Matrix4(), S = new THREE.Matrix4();
+			const g = shared( shroom ), m = new THREE.InstancedMesh( g, lamps, l.length ), t = new Float32Array( l.length * 3 ), M = new THREE.Matrix4(), S = new THREE.Matrix4();
 			l.forEach( ( o, i ) => { T.frame( o.s, o.u, F ); M.makeBasis( new THREE.Vector3( ...F.r ).negate(), new THREE.Vector3( ...F.n ), new THREE.Vector3( ...F.f ) ).setPosition( ...T.place( o.s, o.u, - 0.05 ) ); m.setMatrixAt( i, M.multiply( S.makeRotationY( i * 2.1 ) ).multiply( S.makeScale( o.k, o.k * ( 0.85 + 0.4 * ( i % 3 ) / 2 ), o.k ) ) ); cc[ o.c ].toArray( t, i * 3 ); } );
 			g.setAttribute( 'tint', new THREE.InstancedBufferAttribute( t, 3 ) ); m.computeBoundingSphere(); root.add( m ); seen.push( m );
 
@@ -95,7 +96,7 @@ export function createCaps( root, T ) {
 	const few = 24, sets = [], size = new THREE.Vector3(), M = new THREE.Matrix4(), F = {}, C = new THREE.Color();
 	for ( let a = 0; a < list.length; a += few ) {
 
-		const l = list.slice( a, a + few ), g = geo.clone(), m = new THREE.InstancedMesh( g, mat, l.length ), t = new Float32Array( l.length * 3 ), hit = new THREE.InstancedBufferAttribute( new Float32Array( l.length ).fill( 1e6 ), 1 );
+		const l = list.slice( a, a + few ), g = shared( geo ), m = new THREE.InstancedMesh( g, mat, l.length ), t = new Float32Array( l.length * 3 ), hit = new THREE.InstancedBufferAttribute( new Float32Array( l.length ).fill( 1e6 ), 1 );
 		l.forEach( ( q, i ) => { T.at( q.s, F ); m.setMatrixAt( i, M.makeBasis( new THREE.Vector3( ...F.r ).negate(), new THREE.Vector3( ...F.n ), new THREE.Vector3( ...F.f ) ).scale( size.setScalar( q.r / R ) ).setPosition( ...T.place( q.s, q.u, q.short ? - 0.16 : 0 ) ) ); C.set( [ 0xff3f8e, 0x9a4dff, 0x12b8c8, 0xff7a2e ][ ( a + i ) * 7 % 4 ] ).toArray( t, i * 3 ); } );
 		g.setAttribute( 'tint', new THREE.InstancedBufferAttribute( t, 3 ) ); g.setAttribute( 'hit', hit ); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); root.add( m ); sets.push( { m, l, hit } );
 

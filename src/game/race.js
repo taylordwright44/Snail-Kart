@@ -6,7 +6,8 @@
 //   M.act( from, a, { ownerId } )           something a player asks for or did:
 //        { type: 'opts', opts } { type: 'start' } { type: 'end' } { type: 'lobby' }      (the host's)
 //        { type: 'lap', n, t } { type: 'done', n, t }                                    (anyone's own; n: which race; t: a lap's time; the clock)
-//   M.state.route      the track each lap is on (route.js)
+//   M.state.route      the track each lap is on (route.js);  M.state.next: the same for the race after, known before it starts so everyone can get them ready
+//        { type: 'loaded', key }   its tracks are ready ( key: route.join() ): the count to the start waits for everyone's, wait s at most ( state.hold: it's waiting )
 //   M.clock()          s since the start; below 0 while counting down
 //
 // Phases: lobby → ready (READY s) → race → final → lobby
@@ -20,9 +21,9 @@ export function routeOf( { track, laps, portals }, tracks, rand = Math.random ) 
 
 }
 
-export function createRace( { roster, tracks = 1 } ) {
+export function createRace( { roster, tracks = 1, wait = 0 } ) {
 
-	let S = { tick: 0, phase: 'lobby', t: 0, n: 0, end: LONG, opts: { track: 0, laps: 3, speed: 1, portals: true, collide: true }, route: [ 0 ], players: {} }, acc = 0;
+	let S = { tick: 0, phase: 'lobby', t: 0, n: 0, end: LONG, opts: { track: 0, laps: 3, speed: 1, portals: true, collide: true }, route: [ 0 ], next: [ 0 ], hold: false, held: 0, players: {} }, acc = 0; S.next = routeOf( S.opts, tracks );
 	const fresh = () => ( { done: null, best: null } );
 	const M = { running: false, changed: false };
 	const go = ( phase ) => { S.phase = phase; S.t = 0; M.changed = true; };
@@ -36,13 +37,14 @@ export function createRace( { roster, tracks = 1 } ) {
 	};
 	const step = ( dt ) => {
 
-		S.tick ++; S.t += dt; const here = sync();
+		S.tick ++; const here = sync(), hold = S.phase === 'ready' && S.t === 0 && S.held < wait && here.some( ( p ) => p.active && S.players[ p.id ].has !== S.route.join() );
+		if ( hold !== S.hold ) { S.hold = hold; M.changed = true; } if ( hold ) { S.held += dt; return; } S.t += dt;
 		if ( S.phase === 'ready' && S.t >= READY ) go( 'race' );
 		else if ( S.phase === 'race' ) { if ( here.length && here.every( ( p ) => ! p.active || S.players[ p.id ].done !== null ) && here.some( ( p ) => S.players[ p.id ].done !== null ) ) S.end = Math.min( S.end, S.t + 2.5 ); if ( S.t >= S.end ) go( 'final' ); }
 
 	};
 	Object.assign( M, {
-		update( dt, paused = false ) { if ( ! M.running ) { if ( ! paused ) S.t += dt; return; } acc = Math.min( acc + dt, 0.25 ); while ( acc >= 1 / 60 ) { acc -= 1 / 60; step( 1 / 60 ); } },
+		update( dt, paused = false ) { if ( ! M.running ) { if ( ! paused && ! S.hold ) S.t += dt; return; } acc = Math.min( acc + dt, 0.25 ); while ( acc >= 1 / 60 ) { acc -= 1 / 60; step( 1 / 60 ); } },
 		clock: () => ( S.phase === 'ready' ? S.t - READY : S.t ),
 		act( from, a, { ownerId } = {} ) {
 
@@ -51,10 +53,11 @@ export function createRace( { roster, tracks = 1 } ) {
 			const me = Object.hasOwn( S.players, from ) ? S.players[ from ] : null, host = from === ownerId, racing = me && S.phase === 'race' && a.n === S.n && me.done === null && Number.isFinite( a.t ) && a.t > 0;
 			switch ( a.type ) {
 
-				case 'opts': { if ( ! host || S.phase !== 'lobby' ) return false; const o = { ...S.opts, ...a.opts }; S.opts = { track: Number.isInteger( o.track ) && o.track >= 0 && o.track < tracks ? o.track : 0, laps: LAPS.includes( o.laps ) ? o.laps : 3, speed: Number.isInteger( o.speed ) && SPEEDS[ o.speed ] ? o.speed : 1, portals: o.portals !== false, collide: o.collide !== false }; S.route = [ S.opts.track ]; break; }
-				case 'start': if ( ! host || ( S.phase !== 'lobby' && S.phase !== 'final' ) ) return false; S.n ++; S.end = LONG; S.route = routeOf( S.opts, tracks ); for ( const id of Object.keys( S.players ) ) S.players[ id ] = fresh(); go( 'ready' ); break;
+				case 'opts': { if ( ! host || S.phase !== 'lobby' ) return false; const o = { ...S.opts, ...a.opts }, was = S.opts; S.opts = { track: Number.isInteger( o.track ) && o.track >= 0 && o.track < tracks ? o.track : 0, laps: LAPS.includes( o.laps ) ? o.laps : 3, speed: Number.isInteger( o.speed ) && SPEEDS[ o.speed ] ? o.speed : 1, portals: o.portals !== false, collide: o.collide !== false }; S.route = [ S.opts.track ]; if ( [ 'track', 'laps', 'portals' ].some( ( k ) => was[ k ] !== S.opts[ k ] ) ) S.next = routeOf( S.opts, tracks ); break; }
+				case 'start': if ( ! host || ( S.phase !== 'lobby' && S.phase !== 'final' ) ) return false; S.n ++; S.end = LONG; S.route = S.next; S.next = routeOf( S.opts, tracks ); S.held = 0; for ( const id of Object.keys( S.players ) ) S.players[ id ] = { ...fresh(), has: S.players[ id ].has };  go( 'ready' ); break;
 				case 'end': if ( ! host || S.phase !== 'race' ) return false; go( 'final' ); break;
 				case 'lobby': if ( ! host || S.phase === 'lobby' ) return false; S.n ++; S.route = [ S.opts.track ]; go( 'lobby' ); break;
+				case 'loaded': if ( ! me || typeof a.key !== 'string' ) return false; me.has = a.key.slice( 0, 60 ); break;
 				case 'lap': if ( ! racing ) return false; me.best = Math.min( me.best ?? Infinity, a.t ); break;
 				case 'done': if ( ! racing ) return false; me.done = Math.min( a.t, S.t + 0.5 ); S.end = Math.min( S.end, S.t + HURRY ); break;
 				default: return false;

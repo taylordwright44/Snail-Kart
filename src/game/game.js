@@ -1,16 +1,18 @@
 // The game: my kart, everyone else's, the camera, the laps. The race (race.js) says what time it is; my kart is only ever moved
 // here, so it answers at once. Alone, five others are driven here too.
 import * as THREE from 'three/webgpu';
-import { createTrackView } from '../render/track-view.js';
+import { growTrackView } from '../render/track-view.js';
 import { createWayView } from '../render/way-view.js';
 import { createCourseView, createItemView } from '../render/course-view.js';
 import { createCaves, createCaps, createFireflies, createSpores } from '../render/cave.js';
-import { createWorld } from '../render/world.js';
-import { createFairView } from '../render/fair-view.js';
+import { growWorld } from '../render/world.js';
+import { growFairView } from '../render/fair-view.js';
 import { createWindView } from '../render/wind-view.js';
-import { createSpaceView, createTunnels } from '../render/space-view.js';
+import { createSpaceView, growTunnels } from '../render/space-view.js';
 import { createKartView } from '../render/kart-view.js';
 import { createFx } from '../render/fx.js';
+import { THEMES } from '../render/themes.js';
+import { createReady } from '../render/ready.js';
 import { createPortal } from '../render/portal.js';
 import { TRACKS, getTrack } from './tracks.js';
 import { createRoute } from './route.js';
@@ -35,24 +37,30 @@ export function createGame( { engine, models, input, me } ) {
 	const { scene, camera } = engine, rush = engine.speedFx, mine = createKartView( models, scene ), views = new Map();
 	let net = null, title = true, raced = 0, R = null, laid = '';
 	const members = () => ( net ? net.session.members.map( ( m ) => ( { id: m.id, active: m.id === net.session.me || !! net.session.status.get( m.id )?.active } ) ) : [ { id: 'me', active: true } ] );
-	const myId = () => net?.session.me ?? 'me', M = createRace( { roster: members, tracks: TRACKS.length } ), act = ( a ) => ( net ? net.act( a ) : M.act( 'me', a, { ownerId: 'me' } ) );
+	const myId = () => net?.session.me ?? 'me', M = createRace( { roster: members, tracks: TRACKS.length, wait: 25 } ), act = ( a ) => ( net ? net.act( a ) : M.act( 'me', a, { ownerId: 'me' } ) );
 
 	let k = newKart(), prev = { d: 0, u: 0, h: 0, a: 0 }, bots = [], acc = 0, key = '', phase = '', beep = 9, lap = 1, lapT = 0, laps = [], done = null, slung = 0, start = '', wrong = 0, puff = 0, jolt = 0, was = 0, order = [], auto = null, wants = null, had = false, swapped = false, beeps = 0, threat = null, nth = 0, over0 = 0, pops = 0, roll = 0, trigger = false, cool = 0, note = { text: '', t: - 9 };
 	const fuses = new Map(), told = saved( 'told', {} ), tip = { key: '', t: 0 };
 	const rev = createRev();
 	const cam = { on: new THREE.Vector3( 0, 0, 1 ), up: new THREE.Vector3( 0, 1, 0 ), snap: true, back: 0, orbit: 0 }, gate = createPortal( engine );
 	// ---- the worlds: each track with its land, in a group of its own; one shown at a time (and another through a portal)
-	const worlds = new Map();
-	const worldOf = ( i ) => {
+	// (built a bit at a time, each when it's wanted: ready.js)
+	function* grow( i ) {
 
-		let w = worlds.get( i ); if ( w ) return w;
-		const T = getTrack( i ), home = new THREE.Group(), theme = engine.theme( T.theme ), o = T.at( 0 ); scene.add( home ); createTrackView( home, T ); createWayView( home, T ); const caves = T.theme === 'space' ? createTunnels( home, T ) : createCaves( home, T ), caps = createCaps( home, T ); if ( theme.lume ) { createSpores( home ); createFireflies( home, T ); } const course = createCourseView( home, T, theme ), drops = createItemView( home );
-		w = { i, T, home, course, caves, caps, drops, wind: createWindView( home, T, theme ), land: createWorld( home, T, theme ), fx: createFx( home, 420 ), tint: T.def.tint ?? 0xffffff, sun: new THREE.Vector3( o.x, o.y, o.z ) }; w.fair = createFairView( home, T, w.land.land ); w.space = T.theme === 'space' ? createSpaceView( home, T ) : null; worlds.set( i, w ); return w;
+		const T = getTrack( i ), home = new THREE.Group(), theme = THEMES[ T.theme ], o = T.at( 0 ); home.visible = false; scene.add( home ); yield;
+		yield* growTrackView( home, T ); createWayView( home, T ); yield; const caves = T.theme === 'space' ? yield* growTunnels( home, T ) : createCaves( home, T ); yield; const caps = createCaps( home, T ); if ( theme.lume ) { createSpores( home ); createFireflies( home, T ); } yield; const course = createCourseView( home, T, theme ), drops = createItemView( home ); yield;
+		const w = { i, T, home, course, caves, caps, drops, wind: createWindView( home, T, theme ), fx: createFx( home, 420 ), tint: T.def.tint ?? 0xffffff, sun: new THREE.Vector3( o.x, o.y, o.z ) }; yield; w.land = yield* growWorld( home, T, theme ); yield; w.fair = yield* growFairView( home, T, w.land.land ); yield; w.space = T.theme === 'space' ? createSpaceView( home, T ) : null; return w;
 
-	};
+	}
+	// (what's wanted: in the lobby the track that's picked, then those its portals would lead to; in a race, its own)
+	const calm = () => title || M.state.phase === 'lobby', needs = () => [ ...new Set( calm() ? [ M.state.opts.track, ...( title ? [] : M.state.next ) ] : [ ...M.state.route, ...( M.state.phase === 'final' ? M.state.next : [] ) ] ) ];
+	const ready = createReady( { engine, grow, needs: () => needs(), before: ( w ) => { if ( ! main ) { for ( const v of extras ) w.home.add( v.root ); gate.put( w.home, w.T ); w.home.add( mine.root ); mine.at = w; } } } ), { worlds } = ready, worldOf = ( i ) => worlds.get( i );
+	let extras = [], toldOf = '', toldAt = 0;
+	/** everyone's told once the next race's tracks are here (or this one's) */
+	const loaded = ( now ) => { if ( title ) return; const S = M.state, r = S.phase === 'ready' ? S.route : S.next, key = r.join(); if ( S.phase === 'race' || S.players[ myId() ]?.has === key || ( toldOf === key && now - toldAt < 700 ) || r.some( ( i ) => ! worlds.has( i ) && ! ready.broken.has( i ) ) ) return; toldOf = key; toldAt = now; act( { type: 'loaded', key } ); };
 	const at = ( d ) => worldOf( R.route[ R.leg( d ).i ] ), dwell = ( v, d ) => { const w = at( d ); if ( v.at !== w ) { v.at = w; w.home.add( v.root ); } };
 	const show = ( w ) => { for ( const o of worlds.values() ) o.home.visible = o === w; engine.theme( w.T.theme ); engine.light( w.sun.x, w.sun.y, w.sun.z ); };
-	const lay = ( route ) => { const s = route.join(); if ( laid === s ) return; laid = s; for ( const i of new Set( route ) ) worldOf( i ); R = createRoute( route.map( getTrack ) ); R.route = route; key = ''; };
+	const lay = ( route ) => { const s = route.join(); if ( laid === s ) return true; if ( route.some( ( i ) => ! worlds.has( i ) ) ) return false; laid = s; R = createRoute( route.map( getTrack ) ); R.route = route; key = ''; return true; };
 	// ---- what's picked up and thrown (items.js), and what's said about it
 	const say = ( text ) => { note = { text, t: performance.now() }; }, nameOf = ( id ) => ( id === myId() ? 'you' : bots.find( ( b ) => b.id === id )?.name ?? net?.others.get( id )?.name ?? 'someone' ), teach = ( key ) => { if ( done !== null || auto || told[ key ] || tip.t > 0 ) return; told[ key ] = 1; save( 'told', told ); tip.key = key; tip.t = 5; }; // (each thing once, ever)
 	const BY = { banana: 'Slipped!', mine: 'Boom!', shell: 'Shelled!', seeker: 'Shelled!', star: 'Flattened!', slime: 'Slimed!', cross: 'Ouch!', salt: 'Salted!', roll: 'Bowled over!', stomp: 'Squashed!', bomb: 'Bombed!', wall: 'Smack!', swan: 'Honk!', train: 'Choo choo!', wheel: 'Clonk!', comet: 'Comet!', laser: 'Blasted!', beam: 'Zapped!', blast: 'Boom!', wave: 'Shocked!' }, TINT = { shell: [ 0x37b24d, 0xb2f2bb ], seeker: [ 0xe8362f, 0xffffff ], banana: [ 0xffd21f, 0xfff3b0 ], mine: [ 0xffe27a, 0xff8a1f, 0x3a4152 ], slime: [ 0x8ce04a, 0xd3ff9e ], star: [ 0xffd23f, 0xffffff ], decoy: [ 0xff9a2e, 0xfff4e0 ], salt: [ 0xffffff, 0xdfe9f5 ], laser: [ 0x4dff7a, 0xeafff0 ] };
@@ -151,7 +159,10 @@ export function createGame( { engine, models, input, me } ) {
 	function frame( dt, now ) {
 
 		const S = M.state, paused = net ? net.session.authority === null : false; if ( ! title ) M.update( dt, paused );
-		lay( title || S.phase === 'lobby' ? [ S.opts.track ] : S.route );
+		ready.pump(); loaded( now );
+		const laidOut = lay( calm() ? [ S.opts.track ] : S.route ), first = TRACKS[ calm() ? S.opts.track : S.route[ 0 ] ].name;
+		hud.prep = laidOut ? null : { name: first, done: ready.done, broken: ready.broken.has( S.opts.track ) }; hud.hold = calm() || ( laidOut && ! S.hold ) ? null : { name: first, who: laidOut && net ? net.session.members.filter( ( m ) => m.id !== myId() && S.players[ m.id ]?.has !== S.route.join() && net.session.status.get( m.id )?.active ).map( ( m ) => m.name ) : [], done: ready.done, broken: S.route.some( ( i ) => ready.broken.has( i ) ) };
+		if ( ! laidOut && ! calm() ) { if ( net ) net.frame( now, dt, M.clock(), null, R ); Object.assign( hud, { phase: 'ready', t: 0, rev: null, order: [], items: [], mech: null, threat: null, paused, note: '', done: null } ); return; } // (it's begun, and my tracks aren't here yet: what there was stays to be looked at)
 		const at = `${ title }:${ S.n }:${ net ? net.session.members.length && S.phase === 'lobby' && net.session.members.length : '' }`; if ( at !== key ) { key = at; line(); }
 		if ( S.phase !== phase ) { if ( S.phase === 'race' && phase === 'ready' ) { sound.go(); const s = rev.start(); start = s.name; give( k, s.boost ); k.spin = s.spin; if ( s.boost ) sound.boost(); for ( const b of bots ) if ( Math.random() < 0.65 * b.skill ) give( b.k, Math.random() < 0.3 * b.skill ? 2.3 : 1.4 ); } if ( S.phase === 'ready' ) beep = 3; phase = S.phase; }
 		if ( S.phase === 'ready' && ! title ) { const n = Math.ceil( READY - S.t ); if ( n <= 3 && n < beep + 1 && n > 0 ) { sound.tick(); beep = n - 1; } }
@@ -304,29 +315,19 @@ export function createGame( { engine, models, input, me } ) {
 			show( main ); main.land.update( camera.position ); dress( main, camera.position ); engine.render();
 
 		},
-		gate, worlds, mech: F, hear: ( m, late = 0 ) => { F.hear( m ); W.hear( m, late ); }, get things() { return W.things; }, get net() { return net; }, get title() { return title; }, get myId() { return myId(); }, set auto( d ) { auto = d; },
+		gate, worlds, ready, mech: F, hear: ( m, late = 0 ) => { F.hear( m ); W.hear( m, late ); }, get things() { return W.things; }, get net() { return net; }, get title() { return title; }, get myId() { return myId(); }, set auto( d ) { auto = d; },
 		/** back on the road, facing the right way, stood still */
 		reset() { if ( M.state.phase !== 'race' || done !== null || k.out ) return; putBack( R, k, k.d, 0 ); Object.assign( prev, { d: k.d, u: k.u, h: 0, a: 0 } ); cam.snap = true; },
 		play( link = null ) { net = link; if ( net ) net.heard = ( from, m ) => { if ( m?.n === ( M.state.n & 65535 ) && net.others.has( from ) ) { F.hear( m ); W.hear( m, M.clock() - m.t ); } }; title = false; key = ''; phase = ''; if ( ! net ) M.start( null ); },
 		stopped() { M.stop(); title = true; key = ''; for ( const v of views.values() ) v.dispose(); views.clear(); net = null; },
-		/** all of it drawn once, behind the loading screen */
-async warm( say ) {
+		/** the first track, and all that's in every one of them, behind the loading screen */
+		async warm( say ) {
 
-			const pause = () => new Promise( ( r ) => setTimeout( r ) );
-			for ( let i = 0; i < TRACKS.length; i ++ ) { say( `Building ${ TRACKS[ i ].name }` ); await pause(); worldOf( i ); }
-			lay( [ 0 ] ); line();
-			const them = Object.keys( CHARACTERS ).map( ( id ) => createKartView( models, scene, id ) );
-			for ( const w of worlds.values() ) {
-
-				say( `Painting ${ w.T.name }` ); for ( const v of them ) w.home.add( v.root );
-				w.fx.burst( 0, 3, 0, { life: 9 } ); frame( 0.016, performance.now() ); rush.update( 9, 99, true ); w.home.add( mine.root ); mine.at = w; gate.put( w.home, w.T );
-				const hid = []; w.home.traverse( ( q ) => { if ( ! q.visible || q.frustumCulled ) hid.push( [ q, q.visible, q.frustumCulled ] ); } ); for ( const [ q ] of hid ) { q.visible = true; q.frustumCulled = false; }
-				show( w ); gate.root.visible = false; engine.through( camera, { x: 0, y: 0, w: 8, h: 8 } ); gate.root.visible = true; engine.render();
-				for ( const [ q, v, c ] of hid ) { q.visible = v; q.frustumCulled = c; } w.fx.update( 99 );
-				await engine.renderer.backend.device?.queue?.onSubmittedWorkDone(); await pause(); // (all of it drawn once, for certain: or the first seconds of the game would wait for it instead)
-
-			}
-			for ( const v of them ) v.dispose(); gate.put( null ); rush.update( 9, 0, false );
+			extras = Object.keys( CHARACTERS ).map( ( id ) => createKartView( models, scene, id ) ); ready.slice = 60; rush.update( 9, 99, true ); say( `Building ${ TRACKS[ 0 ].name }` );
+			const tell = setInterval( () => say( `${ ready.done < 0.35 ? 'Building' : 'Painting' } ${ TRACKS[ 0 ].name }: ${ Math.round( ready.done * 100 ) }%` ), 100 ); try { await ready.pump(); } finally { clearInterval( tell ); }
+			if ( ready.broken.size ) throw new Error( 'the track could not be built' );
+			for ( const v of extras ) v.dispose(); extras = []; gate.put( null ); lay( [ 0 ] ); line(); frame( 0.016, performance.now() ); show( main ); engine.render(); await engine.renderer.backend.device?.queue?.onSubmittedWorkDone();
+			rush.update( 9, 0, false ); ready.slice = 7;
 
 		}
 	};

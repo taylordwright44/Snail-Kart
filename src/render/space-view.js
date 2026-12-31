@@ -1,7 +1,7 @@
 // Space, for a track with no land: a ringed planet under it all, moons, rocks adrift, a station or two (after Monkey Roll's); its tubes, of
 // steel and glass and light; what's in the way of who flies there; rings to boost through; and the mech in the great tube, with all it does.
-//   createSpace( scene, T, theme, land )  → as createWorld (world.js)
-//   createTunnels( root, T )              → { update( eye ) }
+//   yield* growSpace( scene, T, theme, land )  → as growWorld (world.js)
+//   yield* growTunnels( root, T )              → { update( eye ) }
 //   createSpaceView( scene, T )           → { update( eye, view (mech.js), aimed: is a blaster on it? ), dent(), down(), muzzle: [ x, y, z ] where its shots come from }
 import * as THREE from 'three/webgpu';
 import { abs as aabs, attribute, color, float, fract, mix, mrt, mx_noise_float, normalView, normalWorld, positionLocal, positionView, sin, smoothstep, step, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
@@ -21,23 +21,28 @@ const stand = ( T, o, s, u, h ) => { T.frame( s, u, at ); M.makeBasis( X.fromArr
 const glows = ( o ) => { const m = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide, ...o } ); m.mrtNode = mrt( { normal: vec4( normalView, 0 ) } ); return m; };
 const rocky = ( a, b ) => toon( { rim: 0.45, colorNode: mix( color( a ), color( b ), smoothstep( 0.05, 0.15, mx_noise_float( positionLocal.mul( 2.4 ) ) ) ) } );
 
-export function createSpace( scene, T, theme, land ) {
+/** a bit at a time (ready.js) */
+export function* growSpace( scene, T, theme, land ) {
 
 	const root = new THREE.Group(), r = mulberry32( T.def.seed ?? 17 ), { box: b } = land, cx = ( b.x0 + b.x1 ) / 2, cz = ( b.z0 + b.z1 ) / 2, W = ( b.x1 - b.x0 ) / 2, D = ( b.z1 - b.z0 ) / 2; let top = 0; for ( const q of T.S ) top = max( top, q.p[ 1 ] ); scene.add( root );
 	const far = ( o ) => { const m = toon( { rim: 0.7, fog: false, ...o } ); m.emissiveNode = m.emissiveNode.add( m.colorNode.mul( 0.16 ) ); return m; }, add = ( g, m, x, y, z ) => { const o = new THREE.Mesh( g, m ); o.position.set( x, y, z ); root.add( o ); return o; };
+	yield;
 	// ---- the planet, banded, right under it all: the way down
 	const R = 640, bands = positionLocal.y.div( R ).add( mx_noise_float( positionLocal.mul( vec3( 0.002, 0.012, 0.002 ) ) ).mul( 0.12 ) );
 	const planet = add( new THREE.SphereGeometry( R, 72, 48 ), far( { colorNode: mix( mix( color( 0xff8f5a ), color( 0xffe0b0 ), smoothstep( - 0.15, 0.15, sin( bands.mul( 17 ) ) ) ), color( 0xc4508a ), smoothstep( 0.55, 0.7, sin( bands.mul( 7 ).add( 2 ) ) ) ) } ), cx + 260, - 1010, cz + 320 );
 	const gap = uv().sub( 0.5 ).length().mul( 2 ), ring = new THREE.Mesh( new THREE.RingGeometry( R * 1.28, R * 1.75, 96 ), far( { side: THREE.DoubleSide, colorNode: mix( color( 0xffc9a0 ), color( 0xb58cff ), smoothstep( - 0.1, 0.1, sin( gap.mul( 70 ) ) ) ) } ) ); ring.rotation.x = PI / 2; planet.add( ring ); planet.rotation.set( 0.32, 0, - 0.3 );
+	yield;
 	// ---- two moons, and a small blue world
 	for ( const [ x, y, z, k, a, c, seed ] of [ [ - 900, 500, 700, 95, 0xbfc4e0, 0x8a8fb8, 21 ], [ 980, 820, - 420, 60, 0xffc4ec, 0xc06fd0, 5 ] ] ) add( BITS.lump( 1, seed, 4 ).scale( k, k, k ), far( { colorNode: mix( color( a ), color( c ), smoothstep( 0.1, 0.2, mx_noise_float( positionLocal.div( k ).mul( 3 ) ) ) ) } ), cx + x, y, cz + z );
 	add( new THREE.SphereGeometry( 130, 40, 28 ), far( { colorNode: mix( color( 0x2f7fe8 ), color( 0x6fe08a ), smoothstep( 0.02, 0.08, mx_noise_float( positionLocal.mul( 0.018 ) ) ) ) } ), cx + 500, 260, cz - 1150 );
+	yield;
 	// ---- rocks adrift, none in the way
 	const pts = []; for ( let i = 0; i < T.N; i += 8 ) { const q = T.S[ i ]; pts.push( [ ...( q.bend ? T.place( i * T.STEP, 0, 1 / q.bend ) : [ q.p[ 0 ], q.p[ 1 ] + ( q.aloft ? 11 : 3 ), q.p[ 2 ] ] ), q.bend ? 1 / q.bend + 5 : q.wall + ( q.aloft ? 14 : 8 ) ] ); }
 	const free = ( x, y, z ) => { let d = Infinity; for ( const p of pts ) d = min( d, hypot( p[ 0 ] - x, p[ 1 ] - y, p[ 2 ] - z ) - p[ 3 ] ); return d; };
 	const m4 = new THREE.Matrix4(), e = new THREE.Euler(), v = new THREE.Vector3(), s3 = new THREE.Vector3(), quarters = [ [], [], [], [] ]; let n = 0;
-	for ( let i = 0; i < 4000 && n < 420; i ++ ) { const x = cx + ( r() * 2 - 1 ) * ( W + 260 ), z = cz + ( r() * 2 - 1 ) * ( D + 260 ), y = - 80 + ( top + 200 ) * r(), k = 1 + 13 * r() ** 4; if ( free( x, y, z ) > k * 1.3 + 3 ) { quarters[ ( x > cx ) * 2 + ( z > cz ) ].push( [ x, y, z, k ] ); n ++; } }
+	for ( let i = 0; i < 4000 && n < 420; i ++ ) { if ( i % 100 === 99 ) yield; const x = cx + ( r() * 2 - 1 ) * ( W + 260 ), z = cz + ( r() * 2 - 1 ) * ( D + 260 ), y = - 80 + ( top + 200 ) * r(), k = 1 + 13 * r() ** 4; if ( free( x, y, z ) > k * 1.3 + 3 ) { quarters[ ( x > cx ) * 2 + ( z > cz ) ].push( [ x, y, z, k ] ); n ++; } }
 	const mat = rocky( 0x9a90ae, 0x5f5678 ); for ( const l of quarters ) if ( l.length ) { const m = new THREE.InstancedMesh( BITS.lump( 1, 33, 3 ), mat, l.length ); l.forEach( ( [ x, y, z, k ], i ) => m.setMatrixAt( i, m4.compose( v.set( x, y, z ), Q.setFromEuler( e.set( r() * 6, r() * 6, 0 ) ), s3.set( k, k * ( 0.7 + 0.5 * r() ), k ) ) ) ); m.computeBoundingSphere(); root.add( m ); }
+	yield;
 	// ---- stations: a wheel round a hub, lit windows
 	const own = attribute( 'color', 'vec3' ), lit = toon( { rim: 0.4, side: THREE.DoubleSide, colorNode: own } ), stations = []; lit.emissiveNode = lit.emissiveNode.add( own.mul( smoothstep( 1.4, 2, own.r.add( own.g ).add( own.b ) ) ).mul( 0.35 ) );
 	const wheel = mergeGeometries( [ paint( new THREE.TorusGeometry( 26, 3.2, 10, 48 ).rotateX( PI / 2 ), 0xc9cfe6 ), paint( new THREE.TorusGeometry( 26, 3.32, 4, 48 ).rotateX( PI / 2 ).scale( 1, 0.2, 1 ), 0x35d6e8 ), rodY( 5, 5, 22, 0, 0, 0, 0x8f97bd, 18 ), ball( 6, 0, 12, 0, 0xff5fc8, 1, 0.6, 1 ), ball( 6, 0, - 12, 0, 0x3b4590, 1, 0.6, 1 ), rodY( 0.4, 0.4, 16, 0, 21, 0, 0xffffff, 6 ), ...[ 0, 1, 2, 3 ].map( ( i ) => paint( new THREE.BoxGeometry( 22, 1.6, 2.4 ).translate( 14, 0, 0 ).rotateY( i * PI / 2 ), 0x9fa6c8 ) ), ...[ - 1, 1 ].flatMap( ( d ) => [ box( 26, 0.4, 9, d * 24, - 16, 0, 0x2448b8 ), box( 24, 0.6, 1, d * 24, - 16, 0, 0xffffff ) ] ) ] );
@@ -48,19 +53,23 @@ export function createSpace( scene, T, theme, land ) {
 
 /** where a tube is glass: in each bay between two hoops of light some of its panes, all ways round */
 const glassy = ( bay, j ) => ( ( bay * 3 + j * 5 ) % 8 + 8 ) % 8 < 3;
-export function createTunnels( root, T ) {
+/** a bit at a time (ready.js) */
+export function* growTunnels( root, T ) {
 
 	if ( ! T.tubes.length ) return null;
 	const seen = [], F = {}, geometry = ( P, N, I, more = {} ) => { const g = new THREE.BufferGeometry(); g.setAttribute( 'position', new THREE.Float32BufferAttribute( P, 3 ) ); if ( N ) g.setAttribute( 'normal', new THREE.Float32BufferAttribute( N, 3 ) ); for ( const [ n, [ v, k ] ] of Object.entries( more ) ) g.setAttribute( n, new THREE.Float32BufferAttribute( v, k ) ); g.setIndex( I ); return g; };
 	const add = ( g, m, near = true, cast = false ) => { g.computeBoundingSphere(); const o = new THREE.Mesh( g, m ); o.castShadow = cast; o.receiveShadow = false; root.add( o ); if ( near ) seen.push( o ); return o; };
+	yield;
 	// ---- within: plates of steel, dark and darker; hoops of light, lines of it all along, arrows of it running the way to go. Lit by itself: the sun's outside
 	const u = uv().x, s = uv().y, wall = attribute( 'round', 'float' ), pane = wall.div( SECTORS / 2 ), part = u.div( pane ), seam = step( 0.46, aabs( fract( part ).sub( 0.5 ) ) ).max( step( 0.965, fract( s.div( 6 ) ) ) ), odd = fract( floorOf( part ).add( floorOf( s.div( 6 ) ) ).mul( 0.5 ) ).mul( 2 );
 	const steel = mix( mix( color( 0x343c86 ), color( 0x434da2 ), odd ), color( 0x1b1f52 ), seam ), hue = fract( s.div( 420 ) ).mul( 6.283 ), neon = mix( color( 0x2fe6ff ), color( 0x6a7dff ), sin( hue ).mul( 0.5 ).add( 0.5 ) );
 	const bay = fract( s.div( BAY ) ), hoop = step( bay, 0.035 ), line = step( aabs( fract( part.div( 2 ) ).sub( 0.5 ) ).sub( 0.5 ).abs(), 0.022 ), lane = aabs( fract( part.div( 2 ) ).sub( 0.5 ) ), arrow = step( lane, 0.1 ).mul( step( 0.72, fract( s.add( lane.mul( 40 ) ).div( 12 ).sub( U.time.mul( 1.6 ) ) ) ) ).mul( step( 0.12, bay ) );
 	const inside = toon( { rim: 0, side: THREE.DoubleSide, colorNode: mix( mix( steel, neon, arrow.mul( 0.35 ) ), neon, hoop.max( line ) ) } ); inside.emissiveNode = steel.mul( 0.85 ).mul( hoop.max( line ).oneMinus() ).add( neon.mul( hoop.max( line ).mul( 1.05 ).add( arrow.mul( 0.2 ) ) ) );
+	yield;
 	// ---- glass: faint, with bright streaks across it, and a frame. (Nothing's under it, but it holds)
 	const g1 = attribute( 'pane', 'vec2' ), rim = step( 0.93, max2( aabs( g1.x.sub( 0.5 ) ), aabs( g1.y.sub( 0.5 ) ).add( 0.018 ) ).mul( 2 ) ), glint = step( 0.8, fract( g1.x.mul( 1.4 ).add( g1.y.mul( 2.2 ) ) ) ), glass = glows( { transparent: true, depthWrite: false } );
 	glass.colorNode = vec4( mix( mix( vec3( 0.35, 0.75, 1 ), vec3( 0.95, 1, 1 ), glint ), vec3( 0.55, 1, 1 ), rim ), float( 0.16 ).add( glint.mul( 0.13 ) ).max( rim.mul( 0.9 ) ) );
+	yield;
 	// ---- without: pale plates, a line of light round each hoop
 	const shell = toon( { rim: 0.35, side: THREE.DoubleSide, colorNode: mix( mix( color( 0xaab2d8 ), color( 0xc7cdea ), odd ), color( 0x59619a ), seam ) } ); shell.emissiveNode = shell.emissiveNode.add( neon.mul( hoop ) ).add( shell.colorNode.mul( 0.12 ) );
 	const edge = glows(); edge.colorNode = mix( vec3( 1, 0.5, 0.05 ), vec3( 1, 0.92, 0.3 ), step( 0.5, fract( uv().x.div( 1.6 ) ) ) );
@@ -86,8 +95,8 @@ export function createTunnels( root, T ) {
 			return { g: geometry( p, N, I, { uv: [ Uv, 2 ], round: [ Rd, 1 ] } ), glass: gi.length ? geometry( gp, gn, gi, { pane: [ ga, 2 ] } ) : null };
 
 		};
-		for ( let a = 0; a < q.len; a += 60 ) { const l = lay( q.s + a, q.s + min( q.len, a + 60 ), 0, 2, true ); add( l.g, inside ); if ( l.glass ) { const m = add( l.glass, glass ); m.renderOrder = 2; } }
-		for ( let a = 0; a < q.len; a += 180 ) add( lay( q.s + a, q.s + min( q.len, a + 180 ), SHELL, 4, false ).g, shell, false, true );
+		for ( let a = 0; a < q.len; a += 60 ) { yield; const l = lay( q.s + a, q.s + min( q.len, a + 60 ), 0, 2, true ); add( l.g, inside ); if ( l.glass ) { const m = add( l.glass, glass ); m.renderOrder = 2; } }
+		for ( let a = 0; a < q.len; a += 180 ) { yield; add( lay( q.s + a, q.s + min( q.len, a + 180 ), SHELL, 4, false ).g, shell, false, true ); }
 		// ---- the lips of it, till they meet; and each hole's: striped, so nobody takes one for a pane
 		const lip = [], li = [], Lu = []; { const n = Math.ceil( q.len / 3 ); for ( let i = 0; i <= n; i ++ ) { const s = q.s + q.len * i / n, k = T.at( s, F ).bend * q.r; for ( const d of [ - 1, 1 ] ) { const h = 1.5 * max( 0, 1 - k ); lip.push( ...T.place( s, d * W, h ), ...T.place( s, d * W, - SHELL ) ); Lu.push( s, 0, s, 1 ); } if ( i && ( k < 0.999 || T.at( q.s + q.len * ( i - 1 ) / n, F ).bend * q.r < 0.999 ) ) for ( const e of [ 0, 2 ] ) { const m = i * 4 + e; li.push( m - 4, m - 3, m, m, m - 3, m + 1 ); } } }
 		add( geometry( lip, null, li, { uv: [ Lu, 2 ] } ), edge );

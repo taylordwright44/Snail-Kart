@@ -3,6 +3,7 @@
 //   const V = createCourseView( scene, T, theme )     V.update( eye, gone )     gone: which coins and boxes are taken (items.js)
 //   const I = createItemView( scene )                 I.update( T, things )     things: with d by this track
 import * as THREE from 'three/webgpu';
+import { shared } from './share.js';
 import { attribute, color, float, fract, mix, mx_noise_float, positionGeometry, positionLocal, positionWorld, sin, smoothstep, step, texture, uv, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HANG, LONG_WAVE, clock } from '../game/course.js';
@@ -218,7 +219,7 @@ export function createCourseView( scene, T, theme ) {
 	for ( const [ key, list, geo, mat ] of [ [ 'coins', T.coins, coinGeo, coinMat ], [ 'boxes', T.boxes, boxGeo, boxMat ], [ 'blasters', T.blasters, gunGeo, gunMat ] ] ) {
 
 		const order = list.map( ( c, i ) => i ).sort( ( a, b ) => list[ a ].s - list[ b ].s );
-		for ( let a = 0; a < order.length; a += few ) { const ids = order.slice( a, a + few ), g = geo.clone(), m = new THREE.InstancedMesh( g, mat, ids.length ); g.setAttribute( 'by', new THREE.InstancedBufferAttribute( new Float32Array( ids.map( ( i ) => i * 0.35 ) ), 1 ) ); m.castShadow = true; const put = new THREE.Object3D(); sets.push( { key, ids, m, on: new Uint8Array( ids.length ).fill( 1 ), base: ids.map( ( i ) => { stand( T, put, list[ i ].s, list[ i ].u, list[ i ].h ); put.updateMatrix(); return put.matrix.clone(); } ) } ); ids.forEach( ( _, i ) => m.setMatrixAt( i, sets.at( - 1 ).base[ i ] ) ); m.computeBoundingSphere(); root.add( m ); }
+		for ( let a = 0; a < order.length; a += few ) { const ids = order.slice( a, a + few ), g = shared( geo ), m = new THREE.InstancedMesh( g, mat, ids.length ); g.setAttribute( 'by', new THREE.InstancedBufferAttribute( new Float32Array( ids.map( ( i ) => i * 0.35 ) ), 1 ) ); m.castShadow = true; const put = new THREE.Object3D(); sets.push( { key, ids, m, on: new Uint8Array( ids.length ).fill( 1 ), base: ids.map( ( i ) => { stand( T, put, list[ i ].s, list[ i ].u, list[ i ].h ); put.updateMatrix(); return put.matrix.clone(); } ) } ); ids.forEach( ( _, i ) => m.setMatrixAt( i, sets.at( - 1 ).base[ i ] ) ); m.computeBoundingSphere(); root.add( m ); }
 
 	}
 	let seenV = - 1;
