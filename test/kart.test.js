@@ -46,7 +46,7 @@ for ( const [ i, def ] of TRACKS.entries() ) {
 }
 const T = getTrack( 0 ), run = ( k, i, s, each = () => {} ) => { for ( let t = 0; t < s; t += DT ) { stepKart( T, k, i ); each( k ); } };
 const run2 = ( k, i, s ) => { for ( let t = 0; t < s; t += DT ) stepKart( ring, k, i ); };
-test( 'top speed, and a boost over it', () => { clock.t = 0; const k = newKart( 10 ), drive = createDriver( { skill: 0.4, rand: mulberry32( 3 ) } ); k.d = 125; let best = 0; for ( let t = 0; t < 9; t += DT ) { stepKart( T, k, drive( T, k ) ); if ( t < 2 ) assert.ok( k.v < TOP * 0.8, 'it takes a while' ); best = Math.max( best, k.v ); } assert.ok( best > TOP * 0.93 && best < TOP * 1.1, `${ best }` ); k.boost = 2; let fast = 0; run( k, drive( T, k ), 1, () => { fast = Math.max( fast, k.v ); } ); assert.ok( fast > TOP * 1.2 && fast < TOP * FAST * 1.02, `${ fast }` ); } );
+test( 'top speed, and a boost over it', () => { clock.t = 0; const k = newKart( 10 ), drive = createDriver( { skill: 0.4, rand: mulberry32( 3 ) } ); k.d = 125; let best = 0; for ( let t = 0; t < 6.5; t += DT ) { stepKart( T, k, drive( T, k ) ); if ( t < 2 ) assert.ok( k.v < TOP * 0.8, 'it takes a while' ); best = Math.max( best, k.v ); } assert.ok( best > TOP * 0.93 && best < TOP * 1.1, `${ best }` ); k.boost = 2; let fast = 0; run( k, drive( T, k ), 1, () => { fast = Math.max( fast, k.v ); } ); assert.ok( fast > TOP * 1.2 && fast < TOP * FAST * 1.02, `${ fast }` ); } );
 const ring = createTrack( { name: 'ring', points: Array.from( { length: 12 }, ( _, i ) => [ 45 * Math.sin( i * Math.PI / 6 ), 0, 45 * Math.cos( i * Math.PI / 6 ), 9 ] ) } ), way = Math.sign( ring.at( 5 ).kr );
 test( 'a drift: sparks while it is held, and a boost let go; steered harder it turns tighter', () => {
 

@@ -231,3 +231,22 @@ test( 'every track can be driven as the game does, laps one after another', () =
 	clock.t = 0;
 
 } );
+test( 'no nasty surprises: straight off any ramp, at any speed, there is no hole or rock till a second after they are down; and whatever they go round, no hole just there', () => {
+
+	for ( const n of TRACKS.keys() ) {
+
+		const T = getTrack( n );
+		for ( const r of T.def.ramps ) for ( const v of [ 30, 38, 46, 56 ] ) for ( const o of [ - 0.6, 0, 0.6 ] ) {
+
+			const k = newKart( r.s - 6, ( r.u ?? 0 ) + o * ( Math.min( r.w ?? 99, T.wall( r.s ) ) - 1 ) ); k.v = v; k.h = T.surf( T.wrap( k.d ), k.u, Infinity, {} ).h ?? 0; let up = false, down = null;
+			for ( let t = 0; t < 7 && ( down === null || t < down + 1.1 ); t += DT ) { clock.t = 0; stepKart( T, k, { steer: Math.max( - 1, Math.min( 1, - k.a * 3 + ( T.at( T.wrap( k.d ) ).kr ?? 0 ) * k.v ) ), gas: 1 } ); if ( k.d > r.s + r.len && ! k.ground ) up = true; if ( up && k.ground ) down ??= t; assert.ok( ! k.out && k.h > - 0.4 && ! ( up && T.rock( T.wrap( k.d ), k.u, k.h ) ), `${ T.name }: the ramp at ${ r.s.toFixed( 0 ) }, at ${ v } m/s: something ${ ( k.d - r.s ).toFixed( 0 ) } m on` ); }
+
+		}
+		// (a long one is got round once, at its start; a ramp's own gap is what the ramp's for)
+		const holes = T.holes.filter( ( h ) => h.w < 50 && ! T.def.ramps.some( ( r ) => r.gap && Math.abs( r.s + r.len - h.s ) < 2 ) ).map( ( h ) => ( { a: h.s, b: h.s + Math.min( 12, h.len ), u: h.u, w: h.w } ) ), rocks = T.rocks.filter( ( q ) => q.h === undefined ).map( ( q ) => ( { a: q.s - q.r, b: q.s + q.r, u: q.u, w: q.r } ) );
+		for ( const q of [ ...holes, ...rocks ] ) for ( const d of [ - 1, 1 ] ) { const u = q.u + d * ( q.w + 1.8 ); if ( ! T.round( q.a ) && Math.abs( u ) > T.wall( q.a ) - 1 ) continue; const z = holes.find( ( h ) => h !== q && h.a > q.a + 1 && h.a - q.b < 28 && Math.abs( T.across( h.a, h.u - u ) ) < h.w + 1.2 ); assert.ok( ! z, `${ T.name }: round what is at ${ q.a.toFixed( 0 ) }, ${ q.u.toFixed( 0 ) }, into the hole at ${ z?.a.toFixed( 0 ) }, ${ z?.u.toFixed( 0 ) }` ); }
+
+	}
+	clock.t = 0;
+
+} );

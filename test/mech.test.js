@@ -63,11 +63,11 @@ test( 'its health is the same for all: hits from everywhere add up, said twice o
 } );
 test( 'a bolt goes straight on, the way the kart points: it hurts whoever is in front of it, once, and nobody beside it; a bubble or a guard shell takes it', () => {
 
-	const go = ( u, a = 0, more = {} ) => { clock.t = 0; const m = machine( [ 'a', 'b' ], { d: tube.s + 400 } ), [ p, q ] = m.mine; Object.assign( p.k, { v: 0, a, items: [ gun() ] } ); Object.assign( q.k, { d: p.k.d + 40, u, v: 0 }, more ); m.W.use( p, m.all() ); const bolt = m.W.things.find( ( t ) => t.kind === 'laser' ), l = [ bolt.u ]; for ( let i = 0; i < 40; i ++ ) { m.W.step( DT * 2, m.mine, m.all() ); if ( m.W.things.includes( bolt ) ) l.push( bolt.u ); } return { m, q, l }; };
+	const go = ( u, a = 0, more = {} ) => { clock.t = 0; const m = machine( [ 'a', 'b' ], { d: tube.s + 530 } ), [ p, q ] = m.mine; Object.assign( p.k, { v: 0, a, items: [ gun() ] } ); Object.assign( q.k, { d: p.k.d + 40, u, v: 0 }, more ); m.W.use( p, m.all() ); const bolt = m.W.things.find( ( t ) => t.kind === 'laser' ), l = [ bolt.u ]; for ( let i = 0; i < 40; i ++ ) { m.W.step( DT * 2, m.mine, m.all() ); if ( m.W.things.includes( bolt ) ) l.push( bolt.u ); } return { m, q, l }; };
 	let r = go( 0 ); assert.ok( r.q.k.dizzy > 0 && r.q.k.hurt === 'laser' && r.l.every( ( u ) => Math.abs( u ) < 1e-9 ) ); assert.equal( count( r.m.log, 'hit' ), 1 );
 	r = go( 4 ); assert.ok( ! r.q.k.dizzy && r.l.every( ( u ) => Math.abs( u ) < 1e-9 ) ); r = go( 4, 0.1 ); assert.ok( r.q.k.dizzy > 0 );
 	r = go( 0, 0, { bubble: 5 } ); assert.ok( ! r.q.k.dizzy && ! r.q.k.bubble );
-	{ const m = machine( [ 'a', 'b' ], { d: tube.s + 400 } ), [ p, q ] = m.mine; Object.assign( p.k, { v: 0, items: [ gun() ] } ); Object.assign( q.k, { d: p.k.d + 40, u: 0, v: 0, items: [ { id: 'decoy', wait: 0, uses: 1 } ] } ); m.W.use( q, m.all() ); m.W.use( p, m.all() ); for ( let i = 0; i < 40; i ++ ) m.W.step( DT * 2, m.mine, m.all() ); assert.ok( ! q.k.dizzy && m.W.things.length === 0 && count( m.log, 'blocked' ) === 1 ); }
+	{ const m = machine( [ 'a', 'b' ], { d: tube.s + 530 } ), [ p, q ] = m.mine; Object.assign( p.k, { v: 0, items: [ gun() ] } ); Object.assign( q.k, { d: p.k.d + 40, u: 0, v: 0, items: [ { id: 'decoy', wait: 0, uses: 1 } ] } ); m.W.use( q, m.all() ); m.W.use( p, m.all() ); for ( let i = 0; i < 40; i ++ ) m.W.step( DT * 2, m.mine, m.all() ); assert.ok( ! q.k.dizzy && m.W.things.length === 0 && count( m.log, 'blocked' ) === 1 ); }
 
 } );
 test( 'blasters lie all over this track and on no other, and are left behind on it', () => {
