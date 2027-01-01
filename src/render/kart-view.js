@@ -4,8 +4,9 @@
 //   v.update( T, { d, u, h, a, vd, w, st, s, l, g, b, mode, e, k, … }, dt )     (e, k: net/pack.js; another flip counted in k: it's flipped here)
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { abs, attribute, color, fwidth, mix, normalGeometry, positionGeometry, smoothstep, step, mrt, normalView, positionViewDirection, time, uniform, float, vec3, vec4 } from 'three/tsl';
-import { toon } from './shade.js';
+import { abs, attribute, cameraPosition, color, fwidth, mix, modelWorldMatrixInverse, mrt, mx_noise_float, normalGeometry, normalView, positionGeometry, positionViewDirection, smoothstep, step, time, uniform, uv, float, vec3, vec4 } from 'three/tsl';
+import { U, toon } from './shade.js';
+import { createLauncher } from './launcher.js';
 import { HELM, createDriver } from './drivers.js';
 import { FLIP } from '../game/kart.js';
 import { CHARACTERS, known } from '../game/characters.js';
@@ -13,16 +14,19 @@ import { CHARACTERS, known } from '../game/characters.js';
 const WHEELS = [ [ - 0.78, 0.33, 0.82, 0.33 ], [ 0.78, 0.33, 0.82, 0.33 ], [ - 0.84, 0.4, - 0.78, 0.4 ], [ 0.84, 0.4, - 0.78, 0.4 ] ];
 const { damp } = THREE.MathUtils;
 let made = null;
-// a flame, from its foot up y: an orange one, seen only from inside ( so it's an edge about the other ), and in it a yellow one
-let fire = null; function flame() {
+// a flame, from its foot up y: a sheet of fire that turns about that to be seen, its edge eaten away, each on its own (as hell's are: park-view.js)
+let fire = null; function flame( seed ) {
 
 	if ( ! fire ) {
 
-		const g = new THREE.LatheGeometry( [ [ 0, 0 ], [ 0.13, 0.01 ], [ 0.23, 0.2 ], [ 0.25, 0.42 ], [ 0.19, 0.78 ], [ 0.09, 1.2 ], [ 0, 1.6 ] ].map( ( p ) => new THREE.Vector2( ...p ) ), 14 ), out = new THREE.MeshBasicNodeMaterial( { side: THREE.BackSide } ), inner = new THREE.MeshBasicNodeMaterial();
-		out.colorNode = color( 0xff5a14 ); inner.colorNode = color( 0xffd93d ); fire = { g, out, inner };
+		const g = new THREE.PlaneGeometry( 1, 1, 1, 6 ).translate( 0, 0.5, 0 ), m = new THREE.MeshBasicNodeMaterial( { side: THREE.DoubleSide, alphaTest: 0.5 } ), own = uniform( 0 ).onObjectUpdate( ( { object } ) => object.userData.seed ), u = uv();
+		const eye = modelWorldMatrixInverse.mul( vec4( cameraPosition, 1 ) ).xyz, side = vec3( eye.z, 0, eye.x.negate() ).normalize(), t = U.time; // ( its foot's at 0 )
+		const sway = mx_noise_float( vec3( own, u.y.mul( 1.3 ).sub( t.mul( 5 ) ), 3 ) ).mul( u.y ).mul( 0.35 ); m.positionNode = side.mul( positionGeometry.x.mul( 0.62 ).add( sway ) ).add( vec3( 0, positionGeometry.y.mul( 1.4 ), 0 ) );
+		const lick = mx_noise_float( vec3( u.x.mul( 3.4 ).add( own ), u.y.mul( 3 ).sub( t.mul( 7.5 ) ), own.add( t ) ) ), body = u.x.sub( 0.5 ).abs().mul( 2 ).add( u.y.pow( 1.3 ).mul( 0.8 ) ).add( smoothstep( 0.2, 0, u.y ).mul( 0.42 ) ).add( lick.mul( u.y.mul( 0.5 ).add( 0.28 ) ) );
+		m.colorNode = mix( mix( mix( vec3( 1, 1, 0.86 ), vec3( 1, 0.88, 0.36 ), step( 0.24, body ) ), vec3( 1, 0.5, 0.05 ), step( 0.46, body ) ), vec3( 0.95, 0.19, 0.02 ), step( 0.68, body ) ).mul( 1.3 ); m.opacityNode = step( body, 0.88 ); m.mrtNode = mrt( { normal: vec4( normalView, 0 ) } ); fire = { g, m };
 
 	}
-	const all = new THREE.Group(), a = new THREE.Mesh( fire.g, fire.out ), b = new THREE.Mesh( fire.g, fire.inner ); b.scale.set( 0.62, 0.72, 0.62 ); all.add( a, b ); return all;
+	const o = new THREE.Mesh( fire.g, fire.m ); o.userData.seed = seed; return o;
 
 }
 function parts() {
@@ -64,7 +68,7 @@ function parts() {
 const M = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), Q = new THREE.Quaternion(), at = {};
 export function createKartView( scene, character ) {
 
-	const P = parts(), fires = [ - 0.36, 0.36 ].map( ( x ) => { const m = flame(); m.position.set( x, 0.63, - 1.66 ); m.rotation.set( - 0.72, 0, x > 0 ? - 0.22 : 0.22 ); /* (up and out, to be seen from behind) */ m.visible = false; return m; } ), root = new THREE.Group(), tilt = new THREE.Group(), turn = new THREE.Group(), paint = { tint: new THREE.Color(), stripe: new THREE.Vector4( 0, 0, 0, 0 ) }; root.add( turn ); turn.add( tilt ); scene.add( root ); tilt.add( ...fires );
+	const P = parts(), fires = [ - 0.36, 0.36 ].map( ( x ) => { const m = flame( Math.random() * 40 + x ); m.position.set( x, 0.63, - 1.66 ); m.rotation.set( - 0.72, 0, x > 0 ? - 0.22 : 0.22 ); /* (up and out, to be seen from behind) */ m.visible = false; return m; } ), root = new THREE.Group(), tilt = new THREE.Group(), turn = new THREE.Group(), paint = { tint: new THREE.Color(), stripe: new THREE.Vector4( 0, 0, 0, 0 ) }; root.add( turn ); turn.add( tilt ); scene.add( root ); tilt.add( ...fires ); const guns = createLauncher( tilt );
 	const hull = new THREE.Mesh( P.body, P.mat ); hull.userData.paint = paint; hull.castShadow = true; hull.receiveShadow = true; tilt.add( hull );
 	const wheels = WHEELS.map( ( [ x, y, z, r ], i ) => { const g = new THREE.Group(), w = new THREE.Mesh( P.wheel, P.mat ); w.userData.paint = paint; w.scale.setScalar( r ); w.castShadow = true; g.position.set( x, y, z ); g.add( w ); tilt.add( g ); return { g, w, x, y, z, r, front: i < 2 }; } );
 	const more = ( g, x, y, z ) => { const m = new THREE.Mesh( g, P.mat ); m.userData.paint = paint; m.castShadow = true; m.position.set( x, y, z ); m.visible = false; tilt.add( m ); return m; }, floats = more( P.floats, 0, 0, 0 ), wings = more( P.wings, 0, 0, 0 ), prop = more( P.prop, 0, 0.62, - 1.62 ), tub = more( P.tub, 0, 0, 0 );
@@ -78,7 +82,7 @@ export function createKartView( scene, character ) {
 		root, up, pos: root.position, at: null, // (at: the world it's in; game.js puts it there)
 		get character() { return id; }, set character( v ) { be( v ); },
 		set color( c ) { own.set( c ); if ( ! gilt ) paint.tint.copy( own ); }, set fur( c ) { dip( fur, c ); }, set fur2( c ) { dip( fur2, c ); }, set fur3( c ) { dip( fur3, c ); }, set stripe( c ) { dip( paint.stripe, c ); }, get visible() { return root.visible; }, set visible( v ) { root.visible = v; },
-		hit() { who.hit(); },
+		hit() { who.hit(); }, set armed( v ) { guns.armed = v; }, kick() { guns.kick(); }, // (launcher.js)
 		update( T, k, dt, cheer = false ) {
 
 			T.frame( k.d, k.u, at ); const c = Math.cos( k.a ), s = Math.sin( k.a );
@@ -105,9 +109,10 @@ export function createKartView( scene, character ) {
 			if ( k.e & 8 ) { gilt = true; paint.tint.setHSL( age * 1.6 % 1, 1, 0.6 ); } else if ( gilt ) { gilt = false; paint.tint.copy( own ); }
 			// (flames out of the exhausts for as long as it's boosted, a burst of them as it begins)
 			blaze = k.b || k.e & 8 ? blaze > 0.9 ? damp( blaze, 1, 5, dt ) : 1.55 : damp( blaze, 0, 11, dt ); fires.forEach( ( m, i ) => { m.visible = blaze > 0.04; const f = 1 + 0.2 * Math.sin( age * 47 + i * 2 ) + 0.13 * Math.sin( age * 83 + i ); m.scale.set( blaze * ( 1.12 - 0.12 * f ), blaze * f, blaze * ( 1.12 - 0.12 * f ) ); } );
+			guns.update( dt, root, k.vd );
 			joy = damp( joy, cheer ? 1 : 0, 6, dt ); who.update( { st, s: k.s ?? 0, quick, g: !! k.g || mode > 0, boost: blaze > 0.3, joy, helm: helm.rotation.z }, dt );
 		},
-		dispose() { who.dispose(); root.removeFromParent(); }
+		dispose() { who.dispose(); guns.dispose(); root.removeFromParent(); }
 	};
 
 }

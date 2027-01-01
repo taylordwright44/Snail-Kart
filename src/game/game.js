@@ -31,8 +31,8 @@ import { createRev } from './rev.js';
 import { COLORS, hex } from './colors.js';
 import { CHARACTERS } from './characters.js';
 import { sound } from './audio.js';
-import { createItems, ITEMS } from './items.js';
-import { createMech, BEAM, BLASTS, SWEEP, WAVE } from './mech.js';
+import { createItems, ITEMS, GUNS } from './items.js';
+import { createFoes, BEAM, DASH, BLASTS, SWEEP, WAVE } from './mech.js';
 import { tuned, PRESETS } from './tune.js';
 import { clock as world, FALL, WARN } from './course.js';
 import { saved, save } from './name.js';
@@ -69,22 +69,23 @@ export function createGame( { engine, input, me } ) {
 	let extras = [], toldOf = '', toldAt = 0;
 	/** everyone's told once the next race's tracks are here (or this one's) */
 	const loaded = ( now ) => { if ( title ) return; const S = M.state, r = S.phase === 'ready' ? S.route : S.next, key = r.join(); if ( S.phase === 'race' || S.players[ myId() ]?.has === key || ( toldOf === key && now - toldAt < 700 ) || r.some( ( i ) => ! worlds.has( i ) && ! ready.broken.has( i ) ) ) return; toldOf = key; toldAt = now; act( { type: 'loaded', key } ); };
-	const at = ( d ) => worldOf( R.route[ R.leg( d ).i ] ), dwell = ( v, d ) => { const w = at( d ); if ( v.at !== w ) { v.at = w; w.home.add( v.root ); } };
+	const at = ( d ) => worldOf( R.route[ R.leg( d ).i ] ), dwell = ( v, d ) => { const w = at( d ); v.armed = ! title && F.arms( d ); if ( v.at !== w ) { v.at = w; w.home.add( v.root ); } };
 	const show = ( w ) => { for ( const o of worlds.values() ) o.home.visible = o === w; engine.theme( w.T.theme ); engine.light( w.sun.x, w.sun.y, w.sun.z ); };
 	const lay = ( route ) => { const s = route.join(); if ( laid === s ) return true; if ( route.some( ( i ) => ! worlds.has( i ) ) ) return false; laid = s; R = createRoute( route.map( getTrack ) ); R.route = route; key = ''; return true; };
 	// ---- what's picked up and thrown (items.js), and what's said about it
 	const say = ( text ) => { note = { text, t: performance.now() }; }, nameOf = ( id ) => ( id === myId() ? 'you' : bots.find( ( b ) => b.id === id )?.name ?? net?.others.get( id )?.name ?? 'someone' ), teach = ( key ) => { if ( done !== null || late || auto || told[ key ] || tip.t > 0 ) return; told[ key ] = 1; save( 'told', told ); tip.key = key; tip.t = 5; }; // (each thing once, ever)
-	const BY = { banana: 'Slipped!', mine: 'Boom!', shell: 'Shelled!', seeker: 'Shelled!', star: 'Flattened!', slime: 'Slimed!', cross: 'Ouch!', salt: 'Salted!', roll: 'Bowled over!', stomp: 'Squashed!', bomb: 'Bombed!', wall: 'Smack!', swan: 'Honk!', train: 'Choo choo!', crossing: 'Choo choo!', wheel: 'Clonk!', car: 'Beep beep!', die: 'Bad roll!', orb: 'Clack!', slot: 'No luck!', comet: 'Comet!', laser: 'Blasted!', beam: 'Zapped!', blast: 'Boom!', wave: 'Shocked!', ghost: 'Boo!', waltz: 'Boo!', axe: 'Chopped!', hand: 'Grabbed!', bat: 'Batted!', coffin: 'Dead end!', swing: 'Clang!', clam: 'Snapped up!', rune: 'Incinerated!', jelly: 'Stung!', arm: 'Slammed!' }, TINT = { shell: [ 0x37b24d, 0xb2f2bb ], seeker: [ 0xe8362f, 0xffffff ], banana: [ 0xffd21f, 0xfff3b0 ], mine: [ 0xffe27a, 0xff8a1f, 0x3a4152 ], slime: [ 0x8ce04a, 0xd3ff9e ], star: [ 0xffd23f, 0xffffff ], decoy: [ 0xff9a2e, 0xfff4e0 ], salt: [ 0xffffff, 0xdfe9f5 ], laser: [ 0x4dff7a, 0xeafff0 ] };
+	const BY = { banana: 'Slipped!', mine: 'Boom!', shell: 'Shelled!', seeker: 'Shelled!', star: 'Flattened!', slime: 'Slimed!', cross: 'Ouch!', salt: 'Salted!', roll: 'Bowled over!', stomp: 'Squashed!', bomb: 'Bombed!', wall: 'Smack!', swan: 'Honk!', train: 'Choo choo!', crossing: 'Choo choo!', wheel: 'Clonk!', car: 'Beep beep!', die: 'Bad roll!', orb: 'Clack!', slot: 'No luck!', comet: 'Comet!', laser: 'Blasted!', beam: 'Zapped!', blast: 'Boom!', wave: 'Shocked!', ghost: 'Boo!', waltz: 'Boo!', axe: 'Chopped!', hand: 'Grabbed!', bat: 'Batted!', coffin: 'Dead end!', swing: 'Clang!', clam: 'Snapped up!', rune: 'Incinerated!', jelly: 'Stung!', arm: 'Slammed!', fire: 'Fireball!', bite: 'Chomped!' }, TINT = { shell: [ 0x37b24d, 0xb2f2bb ], seeker: [ 0xe8362f, 0xffffff ], banana: [ 0xffd21f, 0xfff3b0 ], mine: [ 0xffe27a, 0xff8a1f, 0x3a4152 ], slime: [ 0x8ce04a, 0xd3ff9e ], star: [ 0xffd23f, 0xffffff ], decoy: [ 0xff9a2e, 0xfff4e0 ], salt: [ 0xffffff, 0xdfe9f5 ], laser: [ 0x4dff7a, 0xeafff0 ] };
 	const hurt = ( by ) => { sound.ouch(); jolt = 1; mine.hit(); say( R.leg( k.d ).T.def.by?.[ by ] ?? BY[ by ] ?? 'Ouch!' ); }, who = { get id() { return myId(); }, get k() { return k; }, place: 1, of: 1, hold: 1 };
-	// (the mech in space's great tube: mech.js)
-	const F = createMech( { tell: ( m ) => net?.tell( { ...m, n: M.state.n & 65535, t: M.clock() } ), said( what, q, x ) {
+	// (what fights back: the mech in space's great tube, the eye over hell: mech.js. foe: which of them is there where I'm looking)
+	const foe = () => { const q = F.seen( seenAt ); return q && ( q.kind === 'mech' || q.on || q.view.down && q.view.fell < 6 ) ? q : null; }, F = createFoes( { tell: ( m ) => net?.tell( { ...m, n: M.state.n & 65535, t: M.clock() } ), said( what, q, x, f ) {
 
-		const V = F.view, w = V && [ ...worlds.values() ].find( ( o ) => o.T === V.T ), here = F.in( seenAt );
+		const V = f.view, eye = f.kind === 'eye', w = V && [ ...worlds.values() ].find( ( o ) => o.T === V.T ), here = f.in( seenAt ), body = w && ( eye ? w.park?.eye : w.space );
 		if ( what === 'struck' ) { spray( q.k.d, q.k.u, q.k.h + 0.6, { n: 26, speed: 7, up: 4, size: 0.14, life: 0.7, colors: [ 0xff5fc8, 0xffe27a, 0xffffff ] } ); if ( q === who ) hurt( x ); }
-		else if ( what === 'dent' ) { w?.space.dent(); if ( here ) w?.fx.burst( ...V.T.place( V.s - 2, V.u, V.h ), { n: 8, speed: 9, up: 1, size: 0.22, life: 0.45, g: 1, colors: TINT.laser } ); if ( x === myId() ) sound.dent(); }
-		else if ( what === 'down' ) { w?.space.down(); if ( here ) { sound.boom( 0.7 ); sound.boost(); sound.goal(); jolt = 1; w?.fx.burst( ...V.T.place( V.s, V.u, V.h ), { n: 120, speed: 22, up: 4, size: 0.5, life: 1.6, g: 2, colors: [ 0xff8a1f, 0xffe27a, 0xffffff, 0x7a4dff ] } ); } }
-		else if ( what === 'back' ) { if ( here ) say( 'The mech is back!' ); }
-		else if ( what === 'attack' && here && ! title ) { sound.charge( ( { beam: BEAM.warn, sweep: SWEEP.warn, blast: 0.5, wave: WAVE.warn } )[ x ] / pace() ); teach( 'mech' ); }
+		else if ( what === 'dent' ) { body?.dent(); if ( here ) w?.fx.burst( ...V.T.place( V.s - 2, V.u, V.h ), { n: 8, speed: 9, up: 1, size: 0.22, life: 0.45, g: 1, colors: TINT.laser } ); if ( x === myId() ) sound.dent(); }
+		else if ( what === 'down' ) { body?.down(); if ( here ) { sound.boom( 0.7 ); sound.boost(); sound.goal(); jolt = 1; w?.fx.burst( ...V.T.place( V.s, V.u, V.h ), { n: 120, speed: 22, up: 4, size: 0.5, life: 1.6, g: 2, colors: [ 0xff8a1f, 0xffe27a, 0xffffff, 0x7a4dff ] } ); } }
+		else if ( what === 'back' ) { if ( here ) say( eye ? 'It\'s back!' : 'The mech is back!' ); }
+		else if ( what === 'wakes' ) { if ( eye && here && ! title ) { say( 'The Eye has seen you' ); sound.roar(); jolt = 1; } }
+		else if ( what === 'attack' && here && ! title ) { sound.charge( ( { beam: BEAM.warn, sweep: SWEEP.warn, blast: 0.5, wave: WAVE.warn, dash: DASH.warn } )[ x ] / pace() ); if ( x === 'dash' ) sound.roar(); teach( eye ? 'eye' : 'mech' ); }
 
 	} } );
 	const W = createItems( { foe: F, most: () => ( M.state.opts.salted ? M.state.opts.salts : Infinity ), tell: ( m ) => net?.tell( { ...m, n: M.state.n & 65535, t: M.clock() } ), said( what, q, x, by ) {
@@ -93,9 +94,13 @@ export function createGame( { engine, input, me } ) {
 		if ( what === 'coin' ) { if ( me ) { pops ++; sound.coin( k.coins ); spray( k.d + 1, k.u, k.h + 0.8, { n: 5, speed: 3, up: 2, size: 0.09, life: 0.4, colors: [ 0xffd23f, 0xfff3b0 ] } ); } }
 		else if ( what === 'box' ) { if ( near ) spray( q.k.d + 1, q.k.u, q.k.h + 1, { n: 22, speed: 6, up: 3, size: 0.13, life: 0.6, colors: COLORS } ); if ( me ) sound.box(); }
 		else if ( what === 'got' ) { if ( me ) { sound.got(); teach( 'item' ); } }
+		else if ( what === 'armed' && ! x ) { if ( me ) { sound.knock( 4 ); sound.box(); teach( 'rockets' ); } }
+		else if ( what === 'dropped' ) { if ( me ) { sound.knock( 2 ); trigger = false; } }
+		else if ( what === 'used' && x === 'rockets' ) return;
+		else if ( what === 'broke' && x.kind === 'rocket' ) { if ( x.live > 0 && near ) { spray( x.d, x.u, x.h, { n: 20, speed: 13, up: 2, size: 0.3, life: 0.45, g: 3, colors: [ 0xffc02e, 0xff7a1a, 0xff3a10, 0x4a3a40 ] } ); sound.boom( 0.14 * near ); } }
 		else if ( what === 'armed' ) { spray( x.s + R.leg( q.k.d ).from, x.u, x.h, { n: 18, speed: 6, up: 3, size: 0.13, life: 0.6, colors: TINT.laser } ); if ( me ) { sound.box(); teach( 'blaster' ); } }
 		else if ( what === 'used' && x === 'blaster' ) { if ( me ) sound.zap(); else if ( near > 0.5 ) sound.zap( 0.35 * near ); }
-		else if ( what === 'broke' && x.kind === 'laser' ) { if ( near && by ) spray( x.d, x.u, x.h, { n: 5, speed: 5, up: 1, size: 0.1, life: 0.3, colors: TINT.laser } ); }
+		else if ( what === 'broke' && x.kind === 'laser' ) { if ( near && by ) spray( x.d, x.u, x.h, { n: 14, speed: 10, up: 2, size: 0.2, life: 0.4, colors: TINT.laser } ); }
 		else if ( what === 'used' ) { if ( me ) { if ( x === 'bubble' ) sound.shield(); else if ( x === 'star' ) sound.gold(); else if ( x.startsWith( 'dash' ) ) sound.boost(); else if ( x === 'salt' ) sound.launch(); else if ( x === 'decoy' ) { sound.shield(); teach( 'guard' ); } else sound.lob(); } else if ( near > 0.3 && ! /dash|bubble|star/.test( x ) ) sound.lob( near * 0.7 ); }
 		else if ( what === 'hit' ) { spray( q.k.d, q.k.u, q.k.h + 0.6, { n: 26, speed: 7, up: 4, size: 0.14, life: 0.7, colors: TINT[ x.kind ] } ); if ( me ) hurt( x.kind ); else if ( near ) sound.knock( 6 * near ); }
 		else if ( what === 'blocked' ) { if ( me ) { say( 'Blocked!' ); sound.got(); sound.pop(); spray( k.d, k.u, k.h + 0.8, { n: 26, speed: 8, up: 3, size: 0.15, life: 0.6, colors: [ 0xff9a2e, 0xffe9c2, 0xffffff ] } ); } }
@@ -144,7 +149,7 @@ export function createGame( { engine, input, me } ) {
 	const line = () => { // (everyone to the start, all of them the same way round)
 
 		const S0 = M.state, ids = net ? [ ...net.session.members ].sort( ( a, b ) => a.order - b.order ).map( ( m ) => m.id ) : [ 'me' ], slot = net ? S0.players[ myId() ]?.slot ?? Math.max( 0, ids.indexOf( myId() ) ) : ALONE, g = R.grid( slot );
-		k = newKart( g.d, g.u, tuned( me.tune ) ); Object.assign( prev, { d: k.d, u: k.u, h: 0, a: 0 } ); lap = 1; lapT = 0; laps = []; done = null; slung = 0; tip.t = 0; start = ''; note = { text: '', t: - 9 }; W.start( R ); F.start( R ); wants = wish( who ); over0 = 0; rev.reset(); wrong = 0; cam.snap = true; cam.watch = null; seenAt = k.d; auto = null; rush.update( 9, 0, false );
+		k = newKart( g.d, g.u, tuned( me.tune ) ); Object.assign( prev, { d: k.d, u: k.u, h: 0, a: 0 } ); lap = 1; lapT = 0; laps = []; done = null; slung = 0; tip.t = 0; start = ''; note = { text: '', t: - 9 }; W.start( R ); F.start( R, pace() ); wants = wish( who ); over0 = 0; rev.reset(); wrong = 0; cam.snap = true; cam.watch = null; seenAt = k.d; auto = null; rush.update( 9, 0, false );
 		for ( const b of bots ) b.view.dispose(); bots = [];
 		if ( ! net && ! title && M.state.phase !== 'lobby' ) { const free = COLORS.filter( ( c ) => c !== me.color ); bots = RIVALS.slice( 0, ALONE ).map( ( _, i ) => rival( i, `bot${ i }`, free[ i * 2 % free.length ], i ) ); }
 
@@ -229,7 +234,7 @@ export function createGame( { engine, input, me } ) {
 		// ---- what they have, used: once for each press
 		who.place = order.findIndex( ( q ) => q.id === who.id ) + 1; who.of = order.length; for ( const b of bots ) { b.place = order.findIndex( ( q ) => q.id === b.id ) + 1; b.of = order.length; }
 		if ( racing && playing && ! paused ) { // (a blaster fires for as long as it's held; what's under it waits for another press)
-			cool -= dt; const gun = k.items[ 0 ]?.id === 'blaster'; if ( ! inp.item ) trigger = false; else if ( ! had || ( trigger && gun && cool <= 0 ) ) { W.use( who, everyone(), inp.brake || inp.look ); trigger = gun; cool = 0.16; }
+			cool -= dt; const gun = GUNS.has( k.items[ 0 ]?.id ); if ( ! inp.item ) trigger = false; else if ( ! had || ( ( trigger || k.items[ 0 ]?.id === 'rockets' ) && gun && cool <= 0 ) ) { W.use( who, everyone(), inp.brake || inp.look ); trigger = gun; cool = k.items[ 0 ]?.id === 'rockets' ? 0.2 : 0.16; }
 			 if ( inp.swap && ! swapped && W.swap( who ) ) sound.swap(); if ( k.items.some( ( q ) => q.wait ) && ( roll -= dt ) < 0 ) { roll = 0.075; sound.roll(); } } else if ( ! playing ) k.items = []; had = !! inp.item; swapped = !! inp.swap;
 		threat = racing && playing && ! paused ? W.threat( who ) : null; if ( threat ) { if ( ! threat.soft ) teach( 'warn' ); if ( threat.soft ) { if ( ! beeps ) sound.warn( 0 ); beeps = 0.3; } else if ( ( beeps -= dt ) < 0 ) { const close = 1 - Math.min( 1, threat.m / 90 ); beeps = 0.6 - 0.45 * close; sound.warn( close ); } } else beeps = 0;
 
@@ -311,19 +316,21 @@ export function createGame( { engine, input, me } ) {
 		// ---- trains: a whistle as one comes near, head on; a bell at a crossing with one on its way
 		if ( ! title && ! paused ) { const l = R.leg( my.d ), T = l.T, s = my.d - l.from; if ( T.theme === 'canyon' ) for ( const q of T.hazards ) if ( ! q.car && ( q.kind === 'train' || q.kind === 'crossing' ) ) { const o = T.where( q, world.t, spot ), m = T.gap( o.s, s ), cross = q.kind === 'crossing', near = m > ( cross ? 0 : 8 ) && m < ( cross ? 110 : 85 ) && o.on && ( cross ? Math.abs( o.u ) < 46 : Math.abs( o.u - my.u ) < 5 ); if ( ! near ) { fuses.set( q, 0 ); continue; } const k = 0.35 + 0.65 * ( 1 - m / 110 ); if ( cross ) { if ( clock - ( fuses.get( q ) || 0 ) > 0.45 ) { fuses.set( q, clock ); sound.bell( k ); } } else if ( ! fuses.get( q ) ) { fuses.set( q, 1 ); sound.whistle( k ); } } }
 		// ---- the mech's attacks, as each goes off: heard, felt, and sparks where a beam runs along the wall
-		const V = F.view; if ( V && ! title && ! paused && F.in( my.d ) ) for ( const p of V.shots ) {
+		const V = F.seen( my.d )?.view; if ( V && ! title && ! paused ) for ( const p of V.shots ) {
 
 			const e = V.t - p.t, ray = p.kind === 'beam' ? BEAM : p.kind === 'sweep' ? SWEEP : null, s = my.d - R.leg( my.d ).from;
 			if ( ray && e > ray.warn && e < ray.warn + ray.on ) {
 
 				if ( ! p.heard ) { p.heard = true; sound.beam( ray.on / pace() ); jolt = Math.max( jolt, 0.55 ); }
-				if ( Math.random() < dt * 60 ) for ( const u of p.us ) { const z = s - 4 + Math.random() * Math.max( 6, V.s - s ); view.at?.fx.burst( ...V.T.place( z, u + ( p.way ?? 0 ) * SWEEP.turn * ( e - ray.warn ), 0.3 ), { n: 3, speed: 9, up: 6, size: 0.17, life: 0.4, g: 12, over: V.T.frame( z, u, spot ).n, colors: [ 0xfff3b0, 0xff8a1f, 0xff3b20 ] } ); }
+				if ( Math.random() < dt * 60 ) for ( const u of p.us ) { const z = s - 4 + Math.random() * Math.max( 6, V.s - s ); view.at?.fx.burst( ...V.T.place( z, u + ( p.way ?? 0 ) * ( p.turn ?? SWEEP.turn ) * ( e - ray.warn ), 0.3 ), { n: 3, speed: 9, up: 6, size: 0.17, life: 0.4, g: 12, over: V.T.frame( z, u, spot ).n, colors: [ 0xfff3b0, 0xff8a1f, 0xff3b20 ] } ); }
 
 			}
 			if ( p.kind === 'wave' && ! p.heard && e > WAVE.warn ) { p.heard = true; sound.beam( 0.5 ); }
 			if ( p.kind === 'blast' ) for ( const q of p.at ) if ( ! q.heard && e > q.t ) { q.heard = true; const m = Math.hypot( V.T.gap( q.s, s ), V.T.across( s, q.u - my.u ) ); if ( e < q.t + BLASTS.on && m < 60 ) sound.boom( 0.45 * ( 1 - m / 60 ) ); }
 
 		}
+		// ---- rockets, as they leave somebody's launcher
+		for ( const t of W.things ) if ( t.kind === 'rocket' && ! t.gone ) { t.gone = true; const near = Math.max( 0, 1 - Math.abs( t.d - seenAt ) / 70 ); ( t.by === myId() ? mine : bots.find( ( b ) => b.id === t.by )?.view ?? views.get( t.by ) )?.kick?.(); if ( near && ! title && ! paused ) sound.rocket( t.by === myId() ? 1 : 0.3 * near ); }
 		// ---- sparks, flames, dust
 		puff -= dt; if ( puff < 0 && ! title ) {
 
@@ -342,6 +349,7 @@ export function createGame( { engine, input, me } ) {
 
 			}
 			// (what homes leaves a trail)
+			for ( const t of W.things ) if ( t.kind === 'rocket' && Math.abs( t.d - my.d ) < 130 ) { spray( t.d - 1.6, t.u, t.h, { n: 1, speed: 0.6, up: 0.2, life: 0.22, size: 0.2, g: 0, colors: [ 0xffd23f, 0xff8a1f ] } ); spray( t.d - 2.6, t.u, t.h, { n: 1, speed: 1, up: 0.4, life: 0.65, size: 0.19, g: - 1, colors: [ 0x9a8c8e, 0x746a70, 0x5a5058 ] } ); }
 			for ( const t of W.things ) if ( t.kind === 'salt' && Math.abs( t.d - my.d ) < 160 ) spray( t.d - Math.sign( t.vd ) * 1.4, t.u, t.h + 0.7, { n: 5, speed: 1.6, up: 0.4, life: 0.6, size: 0.22, g: 1, colors: [ 0xffffff, 0xdfe9f5, 0xff9a2e ] } );
 
 		}
@@ -377,7 +385,7 @@ export function createGame( { engine, input, me } ) {
 		else if ( R.portal( i ) && ! title && S.phase !== 'lobby' && half > 0 ) beyond = [ main, worldOf( R.route[ i + 1 ] ), leg.from + leg.T.L - my.d ];
 		if ( beyond ) gate.put( beyond[ 0 ].home, beyond[ 0 ].T, beyond[ 1 ].tint, beyond[ 2 ] ? THREE.MathUtils.smoothstep( half, 0, 40 ) : 1 ); else gate.put( null );
 		const soon = R.portal( i ) && half > 0 && half < 80;
-		Object.assign( hud, { rev: S.phase === 'ready' && ! title ? rev.at : null, start, late, watch: cam.watch ? nameOf( cam.watch ) : null, take: late && S.opts.fill && S.phase === 'race' && cam.watch && S.players[ cam.watch ]?.cpu !== undefined && S.players[ cam.watch ].done === null ? nameOf( cam.watch ) : null, others, tip: tip.t > 0 && k.mode !== 2 === ( tip.key !== 'fly' && tip.key !== 'land' ) ? tip.key : null, items: k.items, mech: F.in( seenAt ) && ! title ? F.view : null, threat, coins: k.coins, pops, note: now - note.t < 1500 ? note.text : '', slung: slung > 0, draft: q.draft / TOW.full, next: soon ? leg.T !== R.laps[ i + 1 ] && R.laps[ i + 1 ].name : null, arrived: R.portal( i - 1 ) ? leg.T.name : null, phase: title ? 'title' : S.phase, t: S.t, clock, time: cam.watch ? Math.max( 0, clock ) : done ?? Math.max( 0, clock ), lapTime: clock - lapT, last: laps.at( - 1 ) ?? null, lap: cam.watch ? Math.max( 1, Math.min( S.opts.laps, lapOf( R, q ) ) ) : lap, laps: S.opts.laps, place: order.findIndex( ( q ) => q.id === ( cam.watch ?? myId() ) ) + 1, mine: order.findIndex( ( q ) => q.id === myId() ) + 1, of: order.length, order, speed, level: q.level, charge: q.charge, slide: q.slide, wrong: wrong > 0.8, out: !! k.out, done, paused, left: S.end - S.t, boost: k.boost } );
+		Object.assign( hud, { rev: S.phase === 'ready' && ! title ? rev.at : null, start, late, watch: cam.watch ? nameOf( cam.watch ) : null, take: late && S.opts.fill && S.phase === 'race' && cam.watch && S.players[ cam.watch ]?.cpu !== undefined && S.players[ cam.watch ].done === null ? nameOf( cam.watch ) : null, others, tip: tip.t > 0 && k.mode !== 2 === ( tip.key !== 'fly' && tip.key !== 'land' ) ? tip.key : null, items: k.items, mech: title ? null : foe()?.view ?? null, threat, coins: k.coins, pops, note: now - note.t < 1500 ? note.text : '', slung: slung > 0, draft: q.draft / TOW.full, next: soon ? leg.T !== R.laps[ i + 1 ] && R.laps[ i + 1 ].name : null, arrived: R.portal( i - 1 ) ? leg.T.name : null, phase: title ? 'title' : S.phase, t: S.t, clock, time: cam.watch ? Math.max( 0, clock ) : done ?? Math.max( 0, clock ), lapTime: clock - lapT, last: laps.at( - 1 ) ?? null, lap: cam.watch ? Math.max( 1, Math.min( S.opts.laps, lapOf( R, q ) ) ) : lap, laps: S.opts.laps, place: order.findIndex( ( q ) => q.id === ( cam.watch ?? myId() ) ) + 1, mine: order.findIndex( ( q ) => q.id === myId() ) + 1, of: order.length, order, speed, level: q.level, charge: q.charge, slide: q.slide, wrong: wrong > 0.8, out: !! k.out, done, paused, left: S.end - S.t, boost: k.boost } );
 
 	}
 	/** how late it is on lap i, where a place has that: on a race's last, sunset, and night from half way round */
@@ -389,7 +397,7 @@ export function createGame( { engine, input, me } ) {
 		/** the picture: what's through the portal, if there's one to be seen, then all the rest */
 		draw() {
 
-			const here = R.leg( seenAt ), dress = ( w, p, i ) => { if ( w.palace ) { engine.mood( w.palace.update( p, title || M.state.phase === 'lobby' ? 0 : lateness( i, here ) ) ); const s = w.sun; engine.light( s.x, s.y, s.z ); w.land.root.visible = p.y < w.T.def.clouds + 4; } if ( w.temple ) engine.mood( w.temple.update( p ) ); if ( w.deep ) { const k = w.deep.update( p ); engine.dive( k ); w.land.show( k < 1 || p.y > - 4 ); } w.caves?.update( p ); w.caps?.update( p ); w.wind?.update( p ); w.fair?.update( p ); w.canyon?.update( p ); if ( w.park ) { w.park.update( p ); const m = w.park.light(); if ( m ) { engine.mood( m ); w.land.show( p.y > - 60 ); } } w.casino?.update( p ); w.haunted?.update( p ); w.space?.update( p, ! title && F.view?.T === w.T ? F.view : null, k.items[ 0 ]?.id === 'blaster' && W.lined( who, [] ) === 'mech' ); w.course.update( p, title || M.state.phase === 'lobby' ? null : W.gone( w.T ) ); w.drops.update( w.T, W.things.flatMap( ( t ) => { const l = R.leg( t.d ); return l.T === w.T ? { ...t, d: t.d - l.from } : []; } ) ); };
+			const here = R.leg( seenAt ), dress = ( w, p, i ) => { if ( w.palace ) { engine.mood( w.palace.update( p, title || M.state.phase === 'lobby' ? 0 : lateness( i, here ) ) ); const s = w.sun; engine.light( s.x, s.y, s.z ); w.land.root.visible = p.y < w.T.def.clouds + 4; } if ( w.temple ) engine.mood( w.temple.update( p ) ); if ( w.deep ) { const k = w.deep.update( p ); engine.dive( k ); w.land.show( k < 1 || p.y > - 4 ); } w.caves?.update( p ); w.caps?.update( p ); w.wind?.update( p ); w.fair?.update( p ); w.canyon?.update( p ); if ( w.park ) { const f = title ? null : F.all.find( ( q ) => q.kind === 'eye' && q.view?.T === w.T ); w.park.update( p, f?.view.down || f?.on ? f.view : null, GUNS.has( k.items[ 0 ]?.id ) && W.lined( who, [] ) === 'mech' ); const m = w.park.light(); if ( m ) { engine.mood( m ); w.land.show( p.y > - 60 ); } } w.casino?.update( p ); w.haunted?.update( p ); w.space?.update( p, ! title && F.seen( seenAt )?.view.T === w.T ? F.seen( seenAt ).view : null, GUNS.has( k.items[ 0 ]?.id ) && W.lined( who, [] ) === 'mech' ); w.course.update( p, title || M.state.phase === 'lobby' ? null : W.gone( w.T ) ); w.drops.update( w.T, W.things.flatMap( ( t ) => { const l = R.leg( t.d ); return l.T === w.T ? { ...t, d: t.d - l.from } : []; } ) ); };
 			const e = beyond && gate.aim( camera, beyond[ 0 ].T, beyond[ 1 ].T, beyond[ 2 ] );
 			if ( e ) { show( beyond[ 1 ] ); beyond[ 1 ].land.update( e.position ); dress( beyond[ 1 ], e.position, beyond[ 2 ] ? here.i + 1 : here.i ); gate.root.visible = false; engine.through( e, gate.rect ); gate.root.visible = true; }
 			show( main ); main.land.update( camera.position ); dress( main, camera.position, beyond && ! beyond[ 2 ] ? here.i - 1 : here.i ); { const in1 = main.deep?.in ?? 0, now = in1 > 0.5; if ( now !== wet0 && ! title && main.deep && Math.abs( R.at( seenAt ).y ) < 45 ) { sound.splash(); spray( k.d + 2, k.u, k.h + 1, { n: 70, speed: 9, up: 8, size: 0.2, life: 0.9, g: 14, colors: [ 0xffffff, 0x9fe4ff, 0x58dcd2 ] } ); } wet0 = now; sound.under( title ? 0 : in1 ); } engine.render();

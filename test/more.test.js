@@ -251,3 +251,13 @@ test( 'no nasty surprises: straight off any ramp, at any speed, there is no hole
 	clock.t = 0;
 
 } );
+test( 'up on a bridge or a gallery, nothing swinging or falling over the road below gets at you, nor is drawn through it', () => {
+
+	for ( let i = 0; i < TRACKS.length; i ++ ) { const T = getTrack( i ), tops = T.tops.filter( ( q ) => ! q.ramp && ! q.train && ! q.short ); for ( const q of T.hazards ) if ( [ 'swing', 'stomp', 'axe', 'arm' ].includes( q.kind ) ) for ( const d of tops ) for ( let ds = - 3; ds <= 3; ds ++ ) {
+
+		const s = T.wrap( q.s + ds ), x = T.wrap( s - d.s ); if ( x >= d.len ) continue; const { u, h, w } = d.at( s ); if ( h < 1.8 ) continue;
+		for ( let j = 0; j < 40; j ++ ) { clock.t = ( j + 0.01 ) * q.every / 40; for ( let x = u - w; x <= u + w; x += 0.5 ) assert.ok( T.danger( s, x, h ) !== q, `${ T.name ?? i }: ${ q.kind } at ${ q.s.toFixed( 0 ) }` ); if ( q.kind === 'swing' ) { const o = T.where( q, clock.t, {} ); assert.ok( Math.abs( o.u - u ) > w + 2.3 || o.h > h + 2.5 || o.h + 2.6 < h, `${ i }: drawn through, ${ q.s.toFixed( 0 ) }` ); } }
+
+	} }
+
+} );

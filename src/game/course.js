@@ -20,7 +20,7 @@
 //            [ { kind: 'stomp', s, u, r, every, phase } ]                   down on you: don't be under it
 //            [ { kind: 'geyser', s, u, r, up, every, phase } ]              up with you: be on it
 //            [ { kind: 'chase', s, len, u, by, every, r } ]                 down the road the way you go: len / every m/s
-//            [ { kind: 'swing', s, u, r, every, phase } ]                   to and fro over the road from HANG up: low only in the middle of it
+//            [ { kind: 'swing', s, u, r, every, phase, reach? } ]           to and fro over the road from HANG up: low only in the middle of it (reach: rad, if not REACH)
 //            [ { kind: 'spikes', s, u, r, every, phase } ]                  up out of the floor, and gone again; they peep out first
 //            [ { kind: 'twister', s, u, by, every, r, up } ]                to and fro across, and up with you
 //            [ { kind: 'mine', s, u, r, by?, every? } ]                    lying there; throws you up
@@ -168,7 +168,7 @@ export function createCourse( T, def ) {
 			else if ( q.kind === 'mine' && q.by ) o.u += q.by * sin( a * PI * 2 );
 			else if ( q.kind === 'stomp' || q.kind === 'axe' || q.kind === 'arm' ) { const up = 7; o.h = k < 0.55 ? up : k < 0.62 ? up * ( 1 - ( ( k - 0.55 ) / 0.07 ) ** 2 ) : k < 0.78 ? 0 : up * ease( ( k - 0.78 ) / 0.22 ); }
 			else if ( q.kind === 'chase' ) { o.s = q.s + q.len * k; o.u += q.by * sin( k * PI * 2 + floor( a ) * 2.4 ); }
-			else if ( q.kind === 'swing' ) { o.a = REACH * sin( a * PI * 2 ); o.u += HANG * sin( o.a ); o.h = HANG * ( 1 - cos( o.a ) ); }
+			else if ( q.kind === 'swing' ) { o.a = ( q.reach ?? REACH ) * sin( a * PI * 2 ); o.u += HANG * sin( o.a ); o.h = HANG * ( 1 - cos( o.a ) ); }
 			else if ( q.kind === 'spikes' || q.kind === 'hand' || q.kind === 'clam' ) o.on = k > 0.6 && k < 0.92;
 			else if ( q.kind === 'bomb' ) { const t = o.t = k * q.every; o.on = t > FALL && t < FALL + BLAST; o.h = t < FALL ? q.up * ( 1 - ( t / FALL ) ** 2 ) : 0; }
 			else if ( q.kind === 'rune' ) { const t = o.t = k * q.every; o.on = t > WARN && t < WARN + BURN; }

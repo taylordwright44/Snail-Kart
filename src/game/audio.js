@@ -112,7 +112,7 @@ export const sound = {
 	bell( near ) { tone( 1480, 1440, 0.3, { gain: 0.2 * near } ); tone( 2210, 2180, 0.18, { type: 'sine', gain: 0.1 * near } ); },
 	whistle( near ) { for ( const [ at, t ] of [ [ 0, 0.35 ], [ 0.45, 0.8 ] ] ) for ( const f of [ 466, 587, 698 ] ) tone( f * 0.97, f, t, { type: 'sawtooth', gain: 0.05 * near, at } ); },
 	/** a blaster, mine or near by; its bolt on the mech. Quiet: there are many of them */
-	zap( k = 1 ) { tone( 1250, 340, 0.1, { type: 'square', gain: 0.045 * k } ); }, dent() { tone( 1760, 1500, 0.05, { type: 'sine', gain: 0.08 } ); },
+	zap( k = 1 ) { tone( 1250, 340, 0.1, { type: 'square', gain: 0.045 * k } ); }, rocket( k = 1 ) { tone( 190, 620, 0.2, { type: 'sawtooth', gain: 0.06 * k } ); tone( 900, 260, 0.14, { type: 'square', gain: 0.018 * k } ); }, dent() { tone( 1760, 1500, 0.05, { type: 'sine', gain: 0.08 } ); },
 	/** the mech gathering its power, t s of it: a hum that climbs and swells, a shimmer quickening over it, and cut off as it's let go */
 	charge( t = 1 ) {
 
@@ -153,6 +153,8 @@ export const sound = {
 	go() { tone( 1040, 1040, 0.4, { type: 'square', gain: 0.12 } ); },
 	goal() { [ 523, 659, 784, 1047, 1319 ].forEach( ( f, i ) => tone( f, f, 0.32, { gain: 0.2, at: i * 0.085 } ) ); },
 	/** a mine; near: 0 … 1 */
+	/** something very big, and not pleased */
+	roar() { tone( 150, 48, 1.3, { type: 'sawtooth', gain: 0.17 } ); tone( 158, 41, 1.3, { type: 'sawtooth', gain: 0.14, at: 0.03 } ); tone( 620, 140, 0.9, { type: 'square', gain: 0.03, at: 0.05 } ); },
 	/** a pillar of fire, all at once: near 0 … 1 */
 	erupt( near ) { tone( 110, 46, 0.5, { type: 'sawtooth', gain: 0.12 * near } ); tone( 340, 900, 0.3, { type: 'sawtooth', gain: 0.05 * near } ); sound.boom( near * 0.35 ); },
 	boom( near ) {

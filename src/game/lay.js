@@ -14,7 +14,7 @@
 const { sin, cos, PI, max, round } = Math, TURN = PI / 180, STEP = 18;
 export const LISTS = [ 'coins', 'boxes', 'pads', 'ramps', 'holes', 'decks', 'mounds', 'springs', 'rocks', 'hazards', 'hoops', 'waves', 'sights', 'shorts', 'winds', 'gales', 'blimps', 'walls', 'blasters', 'rides', 'spins', 'songs' ];
 /** what a whole stretch is */
-export const SPANS = [ 'sea', 'field', 'ice', 'open', 'air', 'tube', 'bouncy', 'coaster', 'carpet', 'pinball', 'room', 'look', 'shaft', 'span' ];
+export const SPANS = [ 'sea', 'field', 'ice', 'open', 'air', 'tube', 'bouncy', 'coaster', 'carpet', 'pinball', 'room', 'look', 'shaft', 'span', 'boss' ];
 const ease = ( k ) => k * k * ( 3 - 2 * k );
 /** as steadily as can be, but gently begun and ended */
 const even = ( k, e = 0.16 ) => ( k < e ? k * k / 2 / e : k > 1 - e ? 1 - e - ( 1 - k ) ** 2 / 2 / e : k - e / 2 ) / ( 1 - e );

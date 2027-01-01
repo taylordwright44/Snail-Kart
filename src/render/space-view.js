@@ -10,6 +10,8 @@ import { clock } from '../game/course.js';
 import { BEAM, BLASTS, SWEEP, WAVE } from '../game/mech.js';
 import { mulberry32 } from './noise.js';
 import { BITS } from './props.js';
+import { createMechBody } from './mech-view.js';
+import { createShots } from './shots.js';
 import { U, toon } from './shade.js';
 
 const { PI, abs, min, max, sin: sn, cos: cs, hypot, floor } = Math, SEEN = 420, SHELL = 1.3, BAY = 48, SECTORS = 8;
@@ -110,18 +112,6 @@ export function* growTunnels( root, T ) {
 function floorOf( x ) { return x.sub( fract( x ) ); }
 function max2( a, b ) { return a.max( b ); }
 
-/** the mech, about its own middle, 9 m across, looking back at who chases it ( − z ) */
-const mechParts = () => {
-
-	const WHITE = 0xf2f4ff, DARK = 0x2a2f5c, HOT = 0xff5a36, VIOLET = 0x7a4dff, l = [];
-	l.push( ball( 2.1, 0, 0.1, 0, WHITE, 1.15, 1, 0.95 ), box( 3.4, 1, 2.7, 0, - 1.5, 0, VIOLET ), ball( 1.2, 0, - 2.5, 0, DARK, 1.2, 0.7, 1 ), box( 2.7, 0.7, 0.8, 0, 0.1, - 1.75, DARK ), box( 0.9, 1.5, 0.5, 0, - 0.7, - 2, HOT ) );
-	// (its head: a visor, brows cross with everybody, horns)
-	l.push( ball( 1.25, 0, 2.5, - 0.3, WHITE, 1.15, 0.85, 1 ), box( 2.5, 0.42, 0.6, 0, 1.75, - 1, DARK ), ...[ - 1, 1 ].flatMap( ( d ) => [ paint( new THREE.BoxGeometry( 1.35, 0.36, 0.5 ).rotateZ( d * 0.36 ).translate( d * 0.68, 3.0, - 1.22 ), VIOLET ), paint( new THREE.ConeGeometry( 0.34, 1.9, 8 ).rotateZ( - d * 0.55 ).translate( d * 1.35, 3.9, 0 ), HOT ) ] ) );
-	// (arms: great cannons, held at us; wings; jets behind)
-	for ( const d of [ - 1, 1 ] ) l.push( ball( 1.15, d * 3.1, 0.7, 0, VIOLET ), tubeZ( 0.75, 0.95, 3.2, d * 3.5, - 0.5, - 1.3, WHITE ), tubeZ( 1.05, 1.05, 0.6, d * 3.5, - 0.5, - 2.9, HOT ), tubeZ( 0.95, 0.75, 0.5, d * 3.5, - 0.5, 0.5, DARK ), paint( new THREE.BoxGeometry( 3.2, 0.25, 1.7 ).rotateZ( d * 0.5 ).translate( d * 3.3, 2.5, 1.1 ), VIOLET ), paint( new THREE.BoxGeometry( 0.8, 0.35, 1.9 ).rotateZ( d * 0.5 ).translate( d * 4.7, 3.27, 1.1 ), HOT ), tubeZ( 0.7, 0.5, 1.8, d * 1.2, 0.6, 2.2, DARK ), rodY( 0.55, 0.75, 1.9, d * 1.1, - 3.4, 0.2, WHITE ), ball( 0.85, d * 1.1, - 4.3, 0, DARK, 0.9, 0.5, 1.25 ) );
-	return mergeGeometries( l );
-
-};
 const SAT = () => mergeGeometries( [ box( 1.5, 1.7, 1.5, 0, 0, 0, 0xffc93d ), box( 1.6, 0.3, 1.6, 0, 0.3, 0, 0xffffff ), ...[ - 1, 1 ].flatMap( ( d ) => [ box( 0.8, 0.14, 0.14, d * 1.1, 0, 0, 0xdfe6ff ), box( 2.2, 1.5, 0.1, d * 2.5, 0, 0, 0x2f6ff0 ), ...[ - 0.72, 0, 0.72 ].map( ( x ) => box( 0.07, 1.52, 0.14, d * 2.5 + x, 0, 0, 0xffffff ) ), box( 2.2, 0.07, 0.14, d * 2.5, 0, 0, 0xffffff ) ] ), paint( new THREE.SphereGeometry( 0.9, 18, 6, 0, PI * 2, 0, 1 ).rotateX( PI ).translate( 0, 1.9, 0 ), 0xffffff ), rodY( 0.05, 0.05, 1.2, 0, 1.5, 0, 0xe8362f, 5 ), ball( 0.14, 0, 2.2, 0, 0xe8362f ) ] );
 
 export function createSpaceView( scene, T ) {
@@ -140,75 +130,47 @@ export function createSpaceView( scene, T ) {
 	for ( const q of T.hoops ) if ( ! q.fire ) { const r = q.r ?? 2.5, o = new THREE.Group(); add( new THREE.TorusGeometry( r, 0.26, 8, 40 ), rim, false, o ); const d = add( new THREE.CircleGeometry( r, 36 ), swirl, false, o ); d.renderOrder = 3; stand( T, o, q.s, q.u, q.h + 0.8 ); root.add( o ); seen.push( o ); }
 
 	// ---- the mech
-	const mech = new THREE.Group(), flash = uniform( 0 ), hurt = uniform( 0 ), skin = toon( { rim: 0.5, colorNode: own } ); skin.emissiveNode = skin.emissiveNode.add( own.mul( 0.42 ) ).add( vec3( 1, 0.95, 0.9 ).mul( flash ) ).add( vec3( 1, 0.15, 0.05 ).mul( hurt.mul( sin( U.time.mul( 14 ) ).mul( 0.5 ).add( 0.5 ) ).mul( 0.35 ) ) );
-	const body = add( mechParts(), skin, false, mech ), eye = glows(); eye.colorNode = mix( vec3( 1, 0.1, 0.08 ), vec3( 1, 0.9, 0.5 ), step( 0.86, fract( uv().x.sub( U.time.mul( 0.9 ) ) ) ) ); const visor = add( new THREE.BoxGeometry( 2.1, 0.42, 0.3 ).translate( 0, 2.55, - 1.42 ), eye, false, body ); void visor; mech.visible = false; root.add( mech );
-	const power = uniform( 0 ), glow = glows( { transparent: true, depthWrite: false } ); glow.colorNode = vec4( mix( vec3( 1, 0.25, 0.75 ), vec3( 1, 1, 0.9 ), power ), 0.85 ); const orbs = [ - 1, 1 ].map( ( d ) => { const o = add( new THREE.IcosahedronGeometry( 1, 2 ), glow, false, body ); o.position.set( d * 3.5, - 0.5, - 3.4 ); return o; } );
-	const flame = glows( { transparent: true, depthWrite: false } ); flame.colorNode = vec4( mix( vec3( 0.2, 0.7, 1 ), vec3( 1 ), smoothstep( 0.5, 1, uv().y ) ), smoothstep( 0, 0.8, uv().y ).mul( 0.85 ) ); const jets = [ [ - 1.2, 0.6, 3.2, 1 ], [ 1.2, 0.6, 3.2, 1 ] ].map( ( [ x, y, z, k ] ) => { const o = add( new THREE.ConeGeometry( 0.62, 4, 10, 1, true ).rotateX( PI / 2 ).translate( 0, 0, 2 ), flame, false, body ); o.position.set( x, y, z ); o.scale.setScalar( k ); return o; } );
+	const mech = new THREE.Group(), flash = uniform( 0 ), hurt = uniform( 0 ), body = new THREE.Group(), B = createMechBody( body ), skin = B.skin, hands = B.hands; mech.add( body ); mech.visible = false; root.add( mech );
+	skin.emissiveNode = skin.emissiveNode.add( vec3( 1, 0.95, 0.9 ).mul( flash ) ).add( vec3( 1, 0.15, 0.05 ).mul( hurt.mul( sin( U.time.mul( 14 ) ).mul( 0.5 ).add( 0.5 ) ).mul( 0.35 ) ) );
+	const power = uniform( 0 ), glow = glows( { transparent: true, depthWrite: false } ); glow.colorNode = vec4( mix( vec3( 1, 0.25, 0.75 ), vec3( 1, 1, 0.9 ), power ), 0.85 ); const orbs = hands.map( ( h ) => add( new THREE.IcosahedronGeometry( 1, 2 ), glow, false, h ) );
 	// (four corners of light about it: a blaster is on it)
 	const sight = glows( { depthTest: false, transparent: true } ); sight.colorNode = vec4( 0.35, 1, 0.45, 0.95 ); const lock = add( mergeGeometries( [ 0, 1, 2, 3 ].flatMap( ( i ) => [ new THREE.BoxGeometry( 2.2, 0.32, 0.1 ).translate( - 4.3, 5.4, 0 ), new THREE.BoxGeometry( 0.32, 2.2, 0.1 ).translate( - 5.3, 4.4, 0 ) ].map( ( g ) => g.rotateZ( i * PI / 2 ) ) ) ), sight, false, mech ); lock.position.z = - 3; lock.renderOrder = 9;
 
-	// ---- its beams. First a line along the wall as wide as what's to come, and a thread of light over it; then all of it: a white core that boils,
-	// a red sheath wound round with fire, swelling as it's let go and in pulses that run down it, and the glow of it on the wall
-	const N = 44, RIM = 10, sheet = ( cols, m ) => { const g = new THREE.BufferGeometry(), P = new THREE.BufferAttribute( new Float32Array( ( N + 1 ) * cols * 3 ), 3 ), K = new THREE.BufferAttribute( new Float32Array( ( N + 1 ) * cols * 3 ), 3 ), E = new THREE.BufferAttribute( new Float32Array( ( N + 1 ) * cols ), 1 ), Uv = [], I = []; for ( const a of [ P, K, E ] ) a.setUsage( THREE.DynamicDrawUsage ); for ( let i = 0; i <= N; i ++ ) for ( let j = 0; j < cols; j ++ ) { Uv.push( j / ( cols - 1 ), i / N ); if ( i && j ) { const k = i * cols + j; I.push( k - cols - 1, k - cols, k - 1, k - 1, k - cols, k ); } } g.setAttribute( 'position', P ); g.setAttribute( 'normal', K ); g.setAttribute( 'face', E ); g.setAttribute( 'uv', new THREE.Float32BufferAttribute( Uv, 2 ) ); g.setIndex( I ); const o = add( g, m, false ); o.frustumCulled = false; o.visible = false; return { o, P, K, E }; };
-	const added = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }, run = uv().y.mul( BEAM.back ), face = attribute( 'face', 'float' ), /* ( 1: the middle of it as it's seen, 0: its edge, less: its far side. It comes straight at the eye, so its normals wouldn't tell ) */ boil = mx_noise_float( vec3( uv().x.mul( 6.283 ).sin().mul( 1.5 ), run.mul( 0.22 ).sub( U.time.mul( 16 ) ), U.time.mul( 5 ) ) );
-	const close = mix( float( 0.16 ), float( 1 ), smoothstep( 6, 19, positionView.z.negate() ) ); // (thin where it's over my own kart: that's still to be seen, and driven)
-	const core = glows( { transparent: true, depthWrite: false } ); core.colorNode = vec4( mix( vec3( 1.7, 0.55, 0.08 ), vec3( 2.6, 2.5, 2.1 ), step( 0.5, face.add( boil.mul( 0.55 ) ) ) ), smoothstep( 0.02, 0.2, face ).mul( close ) );
-	const wound = fract( uv().x.mul( 2 ).add( run.mul( 0.09 ) ).sub( U.time.mul( 4.5 ) ) ), sheath = glows( { transparent: true, depthWrite: false } ); sheath.colorNode = vec4( mix( vec3( 1.1, 0.07, 0.04 ), vec3( 1.6, 0.75, 0.15 ), step( 0.62, wound ) ), smoothstep( 0, 0.55, face ).mul( close ).mul( step( 0.62, wound ).mul( 0.35 ).add( 0.5 ) ) );
-	const lanes = Array.from( { length: 6 }, () => { const on = uniform( 0 ), m = glows( { transparent: true, depthWrite: false } ), x = aabs( uv().x.sub( 0.5 ) ).mul( 2 ), dash = step( 0.5, fract( run.div( 5 ).add( U.time.mul( 4 ) ) ) ), side = step( 0.86, x ); m.colorNode = vec4( mix( mix( vec3( 1, 0.1, 0.08 ), vec3( 1, 0.6, 0.2 ), dash ), mix( vec3( 1.4, 0.8, 0.25 ), vec3( 1.1, 0.12, 0.04 ), x ), on ), mix( side.mul( 0.9 ).max( dash.mul( 0.4 ).add( 0.12 ) ), float( 1 ).sub( x ).mul( 0.75 ).max( side.mul( 0.7 ) ), on ) ); const l = { on, floor: sheet( 3, m ), core: sheet( RIM + 1, core ), sheath: sheet( RIM + 1, sheath ) }; l.floor.o.renderOrder = 4; l.core.o.renderOrder = 6; l.sheath.o.renderOrder = 5; return l; } );
-	const eyeNow = new THREE.Vector3(), c0 = new THREE.Vector3(), hand = new THREE.Vector3(), rnd = Array.from( { length: RIM + 1 }, ( _, j ) => [ cs( j / RIM * 2 * PI ), sn( j / RIM * 2 * PI ) ] );
-	/** wide: to each side, all of what tells; e: s since it was let go ( < 0: still to come, warn s of it), on: s it lasts */
-	const draw = ( l, n, V, u, wide, e, warn, on ) => {
-
-		const firing = e >= 0, ready = 1 + e / warn, end = min( 1, ( on - e ) / 0.12 ), fat = firing ? min( 1, 0.3 + e / 0.05 ) * ( 1 + 0.7 * Math.exp( - e * 9 ) ) * max( 0, end ) : 0.05 + 0.1 * ready * ready; l.on.value = firing ? 1 : 0; for ( const q of [ l.floor, l.core, l.sheath ] ) q.o.visible = true; l.sheath.o.visible = firing; orbs[ n % 2 ].getWorldPosition( hand );
-		const a = l.core.P.array, an = l.core.K.array, b = l.sheath.P.array, bn = l.sheath.K.array, f = l.floor.P.array, ce = l.core.E.array, se = l.sheath.E.array; let k = 0, m1 = 0, w = 0; const now = U.time.value;
-		for ( let i = 0; i <= N; i ++ ) {
-
-			const back = BEAM.back * ( i / N ) ** 1.25, s = V.s - 3 - back, j = min( 1, back / 26 ), ease = j * j * ( 3 - 2 * j ), q = T.frame( s, u, at ), p = T.place( s, u, 1.05 ); c0.set( p[ 0 ], p[ 1 ], p[ 2 ] ); if ( ease < 1 ) c0.lerp( hand, 1 - ease );
-			const pulse = 1 + 0.16 * sn( back * 0.55 - now * 42 ) + 0.07 * sn( back * 1.7 + now * 61 ), r1 = wide * 0.42 * fat * pulse * ( 0.6 + 0.4 * ease ), r2 = wide * 0.95 * fat * pulse * ( 0.45 + 0.55 * ease );
-			d.copy( eyeNow ).sub( c0 ); d.addScaledVector( X.fromArray( q.f ), - d.dot( X ) ).normalize();
-			for ( const [ c, y ] of rnd ) { ce[ m1 ] = se[ m1 ] = d.x * ( q.r[ 0 ] * c + q.n[ 0 ] * y ) + d.y * ( q.r[ 1 ] * c + q.n[ 1 ] * y ) + d.z * ( q.r[ 2 ] * c + q.n[ 2 ] * y ); m1 ++; for ( let x = 0; x < 3; x ++ ) { const o = q.r[ x ] * c + q.n[ x ] * y, m = x === 0 ? c0.x : x === 1 ? c0.y : c0.z; a[ k ] = m + o * r1; b[ k ] = m + o * r2; an[ k ] = bn[ k ] = o; k ++; } }
-			for ( const x of [ - wide, 0, wide ] ) { const g = T.place( s, u + x * min( 1, ease * 1.5 ), 0.1 ); f[ w ++ ] = g[ 0 ]; f[ w ++ ] = g[ 1 ]; f[ w ++ ] = g[ 2 ]; }
-
-		}
-		for ( const q of [ l.core.P, l.core.K, l.core.E, l.sheath.E, l.sheath.P, l.sheath.K, l.floor.P ] ) q.needsUpdate = true;
-
-	};
-	// (what it gathers: hoops of light closing on each cannon; and the flash as it's let go)
-	const hoopMat = glows( { ...added } ); hoopMat.colorNode = vec4( 1.5, 0.6, 0.2, 0.8 ); const hoopGeo = new THREE.TorusGeometry( 1, 0.07, 6, 28 ), gather = orbs.flatMap( ( q ) => [ 0, 1, 2 ].map( ( i ) => { const o = add( hoopGeo, hoopMat, false, body ); o.position.copy( q.position ); o.visible = false; return { o, i }; } ) );
-	const burst = glows( { ...added } ); { const p = uv().sub( 0.5 ).mul( 2 ), d = p.length(), rays = sin( p.y.atan( p.x ).mul( 7 ).add( U.time.mul( 3 ) ) ).abs(); burst.colorNode = vec4( mix( vec3( 1.6, 0.4, 0.1 ), vec3( 2, 1.8, 1.2 ), smoothstep( 0.6, 0.1, d ) ), smoothstep( rays.mul( 0.5 ).add( 0.45 ), 0.1, d ) ); } const flares = orbs.map( ( q ) => { const o = add( new THREE.PlaneGeometry( 2, 2 ), burst, false, body ); o.position.copy( q.position ); o.position.z -= 0.6; o.renderOrder = 7; o.visible = false; return o; } );
-	// ---- its missiles: where each comes down, closing in; the missile; the flash
+	// ---- its beams and its missiles (shots.js)
+	const added = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
 	const shell = mergeGeometries( [ rodY( 0.42, 0.42, 1.7, 0, 0.3, 0, 0xffffff ), paint( new THREE.ConeGeometry( 0.42, 0.9, 12 ).rotateX( PI ).translate( 0, - 1, 0 ), 0xff5a36 ), ...[ 0, 1, 2, 3 ].map( ( i ) => paint( new THREE.BoxGeometry( 0.1, 0.8, 0.6 ).translate( 0, 1, 0.5 ).rotateY( i * PI / 2 ), 0x7a4dff ) ) ] );
-	const bang = glows( { transparent: true, depthWrite: false } ); bang.colorNode = vec4( mix( vec3( 1, 0.45, 0.1 ), vec3( 1, 0.98, 0.75 ), smoothstep( 0.2, 0.9, normalView.z ) ), 0.85 );
-	const spots = Array.from( { length: BLASTS.n + 4 }, () => { const k = uniform( 0 ), m = glows( { transparent: true, depthWrite: false } ), d = uv().sub( 0.5 ).length().mul( 2 ), ed = smoothstep( 0.82, 0.86, d ).mul( smoothstep( 1, 0.97, d ) ), closing = smoothstep( 0.07, 0.03, d.sub( k.oneMinus() ).abs() ); m.colorNode = vec4( mix( vec3( 1, 0.15, 0.25 ), vec3( 1, 0.85, 0.2 ), closing ), ed.max( closing ).max( step( d, 0.98 ).mul( 0.3 ) ).mul( step( d, 1 ) ) ); const r = add( new THREE.CircleGeometry( BLASTS.r, 30 ).rotateX( - PI / 2 ), m, false ), b = add( shell, plain, false ), f = add( new THREE.IcosahedronGeometry( 1, 2 ), bang, false ); r.renderOrder = 4; return { r, b, f, k }; } );
+	const shots = createShots( T, root, hands, { bomb: shell, bombMat: plain } );
+	// (what it gathers: hoops of light closing on each cannon; and the flash as it's let go)
+	const hoopMat = glows( { ...added } ); hoopMat.colorNode = vec4( 1.5, 0.6, 0.2, 0.8 ); const hoopGeo = new THREE.TorusGeometry( 1, 0.07, 6, 28 ), gather = orbs.flatMap( ( q ) => [ 0, 1, 2 ].map( ( i ) => { const o = add( hoopGeo, hoopMat, false, q.parent ); o.visible = false; return { o, i }; } ) );
+	const burst = glows( { ...added } ); { const p = uv().sub( 0.5 ).mul( 2 ), d = p.length(), rays = sin( p.y.atan( p.x ).mul( 7 ).add( U.time.mul( 3 ) ) ).abs(); burst.colorNode = vec4( mix( vec3( 1.6, 0.4, 0.1 ), vec3( 2, 1.8, 1.2 ), smoothstep( 0.6, 0.1, d ) ), smoothstep( rays.mul( 0.5 ).add( 0.45 ), 0.1, d ) ); } const flares = orbs.map( ( q ) => { const o = add( new THREE.PlaneGeometry( 2, 2 ), burst, false, q.parent ); o.position.z = 0.5; o.renderOrder = 7; o.visible = false; return o; } );
 	// ---- its wave: a wall of light right round the tube, but for two ways through
 	const RN = 72, wave = ( () => { const g = new THREE.BufferGeometry(), P = new THREE.BufferAttribute( new Float32Array( RN * 12 ), 3 ), Uv = [], I = []; for ( let i = 0; i < RN; i ++ ) { Uv.push( i, 0, i + 1, 0, i, 1, i + 1, 1 ); const k = i * 4; I.push( k, k + 1, k + 2, k + 2, k + 1, k + 3 ); } g.setAttribute( 'position', P ); g.setAttribute( 'uv', new THREE.Float32BufferAttribute( Uv, 2 ) ); g.setIndex( I ); const m = glows( { transparent: true, depthWrite: false } ); m.colorNode = vec4( mix( vec3( 1, 0.16, 0.08 ), vec3( 1, 0.9, 0.4 ), smoothstep( 0.35, 0, uv().y ).max( step( 0.92, uv().y ) ) ), mix( float( 0.9 ), float( 0.45 ), uv().y ).mul( step( 0.3, fract( uv().x.div( 2 ).add( uv().y ).sub( U.time.mul( 3 ) ) ) ).mul( 0.35 ).add( 0.65 ) ) ); const o = add( g, m, false ); o.frustumCulled = false; o.visible = false; o.renderOrder = 4; return { o, P }; } )();
 	void vec2; void normalWorld;
 
-	let hitAt = - 9, downAt = - 9, wasDown = false; const p = new THREE.Vector3(), d = new THREE.Vector3(), up = new THREE.Vector3( 0, 1, 0 ), spin = new THREE.Quaternion(), muzzle = new THREE.Vector3();
+	let hitAt = - 9, downAt = - 9, last = 0, was = { charge: 0, lit: 0 }; const p = new THREE.Vector3(), d = new THREE.Vector3(), up = new THREE.Vector3( 0, 1, 0 ), spin = new THREE.Quaternion(), muzzle = new THREE.Vector3();
 	return {
 		root, mech, muzzle, dent() { hitAt = U.time.value; }, down() { downAt = U.time.value; },
 		update( eyeAt, V = null, aimed = false ) {
 
-			eyeNow.copy( eyeAt ); const now = U.time.value, t = clock.t, near = ( o, far = SEEN ) => o.position.distanceToSquared( eyeAt ) < far * far;
+			const now = U.time.value, t = clock.t, near = ( o, far = SEEN ) => o.position.distanceToSquared( eyeAt ) < far * far;
 			for ( const o of seen ) o.visible = near( o, 620 ); for ( const { o, q, i, base } of adrift ) if ( o.visible ) o.quaternion.copy( base ).multiply( spin.setFromAxisAngle( Y.set( 0.3, 1, q.look ? 0 : 0.4 ).normalize(), now * ( q.look ? 0.25 : 0.12 + 0.07 * ( i % 4 ) ) ) );
 			for ( const { q, o, t: tl } of comets ) { const w = T.where( q, t, spot ); o.visible = true; stand( T, o, w.s, w.u, w.h ); o.visible = near( o ); if ( ! o.visible ) continue; const way = w.v < 0 ? - 1 : 1; /* (behind it: x here is to the left, v to the right) */ tl.quaternion.setFromAxisAngle( Z.set( 0, 0, 1 ), - way * PI / 2 ); tl.scale.set( 1, 0.25 + abs( w.v ), 1 ); }
 			// ---- the mech, and what it's at
-			for ( const l of lanes ) for ( const q of [ l.floor, l.core, l.sheath ] ) q.o.visible = false; for ( const q of spots ) q.r.visible = q.b.visible = q.f.visible = false; wave.o.visible = false; const falling = V?.down && now - downAt < 3.4;
+			shots.hide(); wave.o.visible = false; const falling = V?.down && now - downAt < 3.4;
 			mech.visible = !! V && ( ! V.down || falling ); if ( ! mech.visible ) return; stand( T, mech, V.s, V.u, V.h ); if ( ! near( mech, 520 ) ) { mech.visible = false; return; }
-			const k = falling ? now - downAt : 0; body.rotation.set( 0.08 * sn( now * 2.3 ) + k * 2.2, 0.12 * sn( now * 1.3 ), 0.14 * sn( now * 1.7 ) + k * 3.1 ); body.position.set( 0, falling ? - k * k * 0.6 : 0, falling ? k * k * 9 : 0 ); body.scale.setScalar( 1.4 * ( falling ? max( 0.01, 1 - ( k / 3.4 ) ** 3 ) : 1 ) );
-			flash.value = max( 0, 1 - ( now - hitAt ) * 7 ) * 0.9; hurt.value = V.down ? 1 : V.hp < 0.34 ? 1 : 0; lock.visible = aimed && ! V.down; if ( lock.visible ) lock.scale.setScalar( 1.4 + 0.07 * sn( now * 12 ) ); for ( const j of jets ) j.scale.set( 1, 1, 0.75 + 0.35 * sn( now * 31 + j.position.x ) );
-			mech.updateWorldMatrix( true, true ); orbs[ 0 ].getWorldPosition( muzzle ); let charge = 0, lane = 0, lit = 0; const loud = ( e, on ) => { if ( e >= 0 ) lit = max( lit, min( 1, ( on - e ) / 0.15 ) * ( 0.75 + 1.1 * Math.exp( - e * 8 ) ) ); };
+			const k = falling ? now - downAt : 0; body.rotation.set( 0.08 * sn( now * 2.3 ) + k * 2.2, 0.12 * sn( now * 1.3 ), 0.14 * sn( now * 1.7 ) + k * 3.1 ); body.position.set( 0, falling ? - k * k * 0.6 : 0, falling ? k * k * 9 : 0 ); body.scale.setScalar( 1.55 * ( falling ? max( 0.01, 1 - ( k / 3.4 ) ** 3 ) : 1 ) );
+			flash.value = max( 0, 1 - ( now - hitAt ) * 7 ) * 0.9; hurt.value = V.down ? 1 : V.hp < 0.34 ? 1 : 0; lock.visible = aimed && ! V.down; if ( lock.visible ) lock.scale.setScalar( 1.4 + 0.07 * sn( now * 12 ) );
+			const wv = V.shots.find( ( a ) => a.kind === 'wave' && V.t >= a.t && V.t - a.t < WAVE.warn + 0.7 ), e = wv ? V.t - wv.t : 0, dt = min( 0.1, max( 0, now - last ) ); last = now;
+			B.update( { now, dt, eye: eyeAt, u: V.u, charge: V.down ? 0 : was.charge, lit: V.down ? 0 : was.lit, hp: V.hp, arms: wv ? e < WAVE.warn ? 1 : - 1 : 0, dent: now - hitAt < dt * 1.5, k } );
+			mech.updateWorldMatrix( true, true ); orbs[ 0 ].getWorldPosition( muzzle ); let charge = 0, lit = 0;
+			{ const q = shots.update( eyeAt, V, muzzle ); charge = q.charge; lit = q.lit; was = q; }
 			for ( const a of V.shots ) {
 
-				const e = V.t - a.t;
-				if ( a.kind === 'beam' && e < BEAM.warn + BEAM.on ) { charge = max( charge, min( 1, e / BEAM.warn ) ); loud( e - BEAM.warn, BEAM.on ); for ( const u of a.us ) if ( lane < lanes.length ) draw( lanes[ lane ], lane ++, V, u, BEAM.wide + 0.5, e - BEAM.warn, BEAM.warn, BEAM.on ); }
-				else if ( a.kind === 'sweep' && e < SWEEP.warn + SWEEP.on ) { charge = max( charge, min( 1, e / SWEEP.warn ) ); for ( const u of a.us ) if ( lane < lanes.length ) draw( lanes[ lane ], lane ++, V, u + a.way * SWEEP.turn * max( 0, e - SWEEP.warn ), SWEEP.wide + 0.5, e - SWEEP.warn, SWEEP.warn, SWEEP.on ); loud( e - SWEEP.warn, SWEEP.on ); }
-				else if ( a.kind === 'blast' ) a.at.forEach( ( q, i ) => { const o = spots[ i ]; if ( ! o || e > q.t + BLASTS.on ) return; if ( e < q.t ) { o.r.visible = o.b.visible = true; const k = max( 0, e / q.t ); o.k.value = k; stand( T, o.r, q.s, q.u, 0.14 ); d.fromArray( T.place( q.s, q.u, 0.5 ) ); const lift = ( T.round( q.s ) || 8 ) * 0.9; Y.fromArray( T.place( q.s, q.u, lift ) ); o.b.position.copy( muzzle ).lerp( Y, min( 1, k * 1.7 ) ).lerp( d, k ** 3 ); X.copy( d ).sub( o.b.position ).normalize(); o.b.quaternion.setFromUnitVectors( up, X.negate() ); } else { o.f.visible = true; stand( T, o.f, q.s, q.u, 0.8 ); o.f.scale.setScalar( BLASTS.r * ( 0.35 + 0.75 * Math.sqrt( ( e - q.t ) / BLASTS.on ) ) ); } } );
-				else if ( a.kind === 'wave' ) { if ( e < WAVE.warn ) charge = max( charge, 1.5 * e / WAVE.warn ); else if ( e < WAVE.warn + WAVE.live ) { const z = a.s - WAVE.back * ( e - WAVE.warn ), W = PI * ( T.round( z ) || 16 ), A = wave.P.array; wave.o.visible = true; let c = 0; for ( let i = 0; i < RN; i ++ ) { const u0 = - W + 2 * W * i / RN, u1 = u0 + 2 * W / RN, open = a.us.some( ( x ) => abs( T.across( z, ( u0 + u1 ) / 2 - x ) ) < WAVE.gate ), h = open ? 0 : WAVE.high; for ( const [ u, y ] of [ [ u0, 0 ], [ u1, 0 ], [ u0, h ], [ u1, h ] ] ) { const q = T.place( z, u, y ); A[ c ++ ] = q[ 0 ]; A[ c ++ ] = q[ 1 ]; A[ c ++ ] = q[ 2 ]; } } wave.P.needsUpdate = true; } }
+				const e = V.t - a.t; if ( a.kind === 'wave' ) { if ( e < WAVE.warn ) charge = max( charge, 1.5 * e / WAVE.warn ); else if ( e < WAVE.warn + WAVE.live ) { const z = a.s - WAVE.back * ( e - WAVE.warn ), W = PI * ( T.round( z ) || 16 ), A = wave.P.array; wave.o.visible = true; let c = 0; for ( let i = 0; i < RN; i ++ ) { const u0 = - W + 2 * W * i / RN, u1 = u0 + 2 * W / RN, open = a.us.some( ( x ) => abs( T.across( z, ( u0 + u1 ) / 2 - x ) ) < WAVE.gate ), h = open ? 0 : WAVE.high; for ( const [ u, y ] of [ [ u0, 0 ], [ u1, 0 ], [ u0, h ], [ u1, h ] ] ) { const q = T.place( z, u, y ); A[ c ++ ] = q[ 0 ]; A[ c ++ ] = q[ 1 ]; A[ c ++ ] = q[ 2 ]; } } wave.P.needsUpdate = true; } }
 
 			}
 			for ( const { o, i } of gather ) { const x = ( now * 1.9 + i / 3 ) % 1; o.visible = charge > 0.05 && ! lit; o.scale.setScalar( 0.3 + 3.4 * ( 1 - x ) * ( 0.4 + 0.6 * charge ) ); } for ( const o of flares ) { o.visible = lit > 0.02; o.scale.setScalar( 3.6 * lit * ( 1 + 0.12 * sn( now * 47 ) ) ); }
-			power.value = min( 1, charge ); for ( const o of orbs ) { o.visible = charge > 0.05; o.scale.setScalar( 0.2 + 1.3 * charge + 0.1 * sn( now * 40 ) ); }
+			power.value = min( 1, charge ); for ( const o of orbs ) { o.visible = charge > 0.05; o.scale.setScalar( 0.2 + 0.9 * charge + 0.1 * sn( now * 40 ) ); }
 
 		}
 	};

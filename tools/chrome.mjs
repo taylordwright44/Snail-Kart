@@ -7,7 +7,7 @@ export const sleep = ( ms ) => new Promise( ( r ) => setTimeout( r, ms ) );
 export async function openChrome( { size = '1600,900', limit = 100, flags = [], soft = false } = {} ) {
 
 	const PORT = 9400 + Math.floor( Math.random() * 400 ), profile = mkdtempSync( join( tmpdir(), 'snailkart-chrome-' ) );
-	const chrome = spawn( process.env.CHROME ?? 'google-chrome', [ ...( soft ? [ '--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing' ] : [ '--enable-unsafe-webgpu', '--ozone-platform=x11', '--use-angle=vulkan', '--enable-features=Vulkan,VulkanFromANGLE' ] ), '--no-first-run', '--no-default-browser-check', '--mute-audio', ...flags, '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion', `--remote-debugging-port=${ PORT }`, `--user-data-dir=${ profile }`, `--window-size=${ size }`, 'about:blank' ], { stdio: 'ignore' } );
+	const chrome = spawn( process.env.CHROME ?? 'google-chrome', [ ...( soft ? [ '--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing' ] : [ '--enable-unsafe-webgpu', '--ozone-platform=x11', '--use-angle=vulkan', '--enable-features=Vulkan,VulkanFromANGLE' ] ), '--no-first-run', '--no-default-browser-check', '--mute-audio', ...flags, '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion', `--remote-debugging-port=${ PORT }`, `--user-data-dir=${ profile }`, `--window-size=${ size }`, `--window-position=${ process.env.SCREEN ?? '0,0' }`, 'about:blank' ], { stdio: 'ignore' } );
 	const quit = async () => { if ( chrome.exitCode === null && ! chrome.signalCode ) { chrome.kill(); for ( let i = 0; i < 30 && chrome.exitCode === null && ! chrome.signalCode; i ++ ) await sleep( 100 ); if ( chrome.exitCode === null && ! chrome.signalCode ) chrome.kill( 'SIGKILL' ); await sleep( 300 ); } rmSync( profile, { recursive: true, force: true } ); };
 	for ( const s of [ 'SIGINT', 'SIGTERM' ] ) process.on( s, () => { chrome.kill( 'SIGKILL' ); process.exit( 130 ); } );
 	setTimeout( async () => { console.log( 'TIMED OUT' ); await quit(); process.exit( 2 ); }, limit * 1000 ).unref();
@@ -31,7 +31,7 @@ export async function openChrome( { size = '1600,900', limit = 100, flags = [], 
 
 		const v = await ( await fetch( `http://127.0.0.1:${ PORT }/json/version` ) ).json(), ws = new WebSocket( v.webSocketDebuggerUrl );
 		await new Promise( ( r ) => { ws.onopen = r; } );
-		const id = await new Promise( ( r ) => { ws.onmessage = ( e ) => r( JSON.parse( e.data ).result.targetId ); ws.send( JSON.stringify( { id: 1, method: 'Target.createTarget', params: { url, newWindow: true, left, top: 0, width: 900, height: 620 } } ) ); } );
+		const id = await new Promise( ( r ) => { ws.onmessage = ( e ) => r( JSON.parse( e.data ).result.targetId ); ws.send( JSON.stringify( { id: 1, method: 'Target.createTarget', params: { url, newWindow: true, left: left + Number( ( process.env.SCREEN ?? '0' ).split( ',' )[ 0 ] ), top: 0, width: 900, height: 620 } } ) ); } );
 		ws.close();
 		return attach( ( await ( await fetch( `http://127.0.0.1:${ PORT }/json/list` ) ).json() ).find( ( t ) => t.id === id ) );
 

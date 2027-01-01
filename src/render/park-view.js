@@ -5,7 +5,8 @@ import * as THREE from 'three/webgpu';
 import { attribute, color, float, instanceIndex, mix, mrt, mx_noise_float, normalView, positionGeometry, positionWorld, positionLocal, sin, smoothstep, step, texture, uv, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clock } from '../game/course.js';
-import { flock } from './course-view.js';
+import { beast } from './beasts.js';
+import { createEyeView } from './eye-view.js';
 import { growRunes, growUnder } from './hell-view.js';
 import { mulberry32 } from './noise.js';
 import { BITS } from './props.js';
@@ -131,7 +132,7 @@ export function* growPark( scene, T, land, stood = [] ) {
 	// ---- sheep about the fields: they look up as you pass, later; then they look at nothing else
 	const free = ( x, z, room ) => land.clear( x, z ) > room && land.lake( x, z ) > 1.4 && land.heightAt( x, z ) > ( T.def.water ?? - 9 ) + 1.2 && ! land.spots.some( ( o ) => hypot( o.x - x, o.z - z ) < ( o.r ?? 3 ) + 3 ), herd = [];
 	for ( let k = 0; k < 2400 && herd.length < 110; k ++ ) { const s = r() * T.L, d = r() < 0.5 ? - 1 : 1, [ x, , z ] = T.place( s, d * ( T.wall( s ) + 5 + r() * 34 ), 0 ); for ( let i = 0, n = 1 + r() * 4; i < n; i ++ ) { const a = x + ( r() - 0.5 ) * 15, b = z + ( r() - 0.5 ) * 15; if ( free( a, b, 2.5 ) && ! herd.some( ( o ) => hypot( o.x - a, o.z - b ) < 2.6 ) ) herd.push( { x: a, y: land.heightAt( a, b ) - 0.05, z: b, a: r() * PI * 2, k: 0.9 + r() * 0.35, hop: r() * 7 } ); } if ( k % 400 === 399 ) yield; }
-	const sheep = new THREE.InstancedMesh( mergeGeometries( flock( hell ) ), mat, max( 1, herd.length ) ); sheep.castShadow = true; sheep.receiveShadow = true; sheep.frustumCulled = false; root.add( sheep );
+	const sheep = new THREE.InstancedMesh( ( () => { const g = beast( hell ? 'ram' : 'sheep' ).clone(); g.deleteAttribute( 'joint' ); g.deleteAttribute( 'sweep' ); return g; /* (these stand and graze) */ } )(), mat, max( 1, herd.length ) ); sheep.castShadow = true; sheep.receiveShadow = true; sheep.frustumCulled = false; root.add( sheep );
 	yield;
 
 	// ---- wild flowers, in drifts, each of a colour
@@ -177,9 +178,10 @@ export function* growPark( scene, T, land, stood = [] ) {
 	}
 
 	const under = T.def.shaft?.length ? yield* growUnder( scene, T ) : null, runes = growRunes( scene, T ); let dark = 0;
-	return { root, /** how far down in it that is, and the light there */ light() { return under?.light( dark ); }, get deep() { return dark; }, update( eye ) {
+	const foe = T.def.boss?.length ? createEyeView( scene, T ) : null;
+	return { root, eye: foe, /** how far down in it that is, and the light there */ light() { return under?.light( dark ); }, get deep() { return dark; }, update( eye, view = null, aimed = false ) {
 
-		runes?.update( eye ); if ( under ) { dark = under.update( eye ); root.visible = eye.y > - 60; if ( ! root.visible ) return; }
+		runes?.update( eye ); foe?.update( eye, view, aimed ); if ( under ) { dark = under.update( eye ); root.visible = eye.y > - 60; if ( ! root.visible ) return; }
 		const t = clock.t; for ( const o of seen ) o.visible = ( o.userData.mid ?? o.position ).distanceTo( eye ) < o.userData.far + ( o.boundingSphere?.radius ?? 0 ); for ( const m of moving ) if ( ! m.o || m.o.visible ) m.go( t, eye );
 		let n = 0; for ( const q of herd ) { const dx = eye.x - q.x, dz = eye.z - q.z, d = hypot( dx, dz ); if ( d > 230 ) continue; if ( mood ) { const want = atan2( dx, dz ), turn = Math.atan2( sn( want - q.a ), cs( want - q.a ) ); q.a += turn * 0.12; } put.position.set( q.x, q.y + ( mood ? 0 : max( 0, sn( t * 1.3 + q.hop ) - 0.96 ) * 9 ), q.z ); put.rotation.set( ! mood && sn( t * 0.35 + q.hop ) > 0 ? 0.16 : 0, q.a, 0 ); put.scale.setScalar( q.k ); put.updateMatrix(); sheep.setMatrixAt( n ++, put.matrix ); } sheep.count = n; sheep.instanceMatrix.needsUpdate = true;
 
