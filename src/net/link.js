@@ -9,6 +9,7 @@
 //   net.tell( m ), net.heard = ( from, m ) => …   straight from one game to the others (items.js)
 //   net.act( a )                            a request to whoever runs the race
 import { tuned, PRESETS } from '../game/tune.js';
+import { heardLook } from '../game/looks.js';
 import { RIVALS, cpuId } from '../game/rivals.js';
 const SNAP_MS = 500, POSE_MS = 33;
 export function link( session, M ) {
@@ -19,12 +20,12 @@ export function link( session, M ) {
 	session.on( 'action', ( from, a ) => M.act( from, a, { ownerId: session.ownerId } ) );
 	const roster = ( members ) => {
 
-		for ( const m of members ) if ( m.id !== session.me ) { const o = others.get( m.id ) ?? { id: m.id, st: null, shown: null }; Object.assign( o, { name: String( m.name ).slice( 0, 24 ), color: m.look?.color, fur: m.look?.fur, character: m.look?.character, tune: tuned( m.look?.tune ), order: m.order } ); others.set( m.id, o ); }
+		for ( const m of members ) if ( m.id !== session.me ) { const o = others.get( m.id ) ?? { id: m.id, st: null, shown: null }; Object.assign( o, { name: String( m.name ).slice( 0, 24 ), ...heardLook( m.look ), tune: tuned( m.look?.tune ), order: m.order } ); others.set( m.id, o ); }
 		for ( const id of [ ...others.keys() ] ) if ( ! others.get( id ).cpu && ! members.some( ( m ) => m.id === id ) ) { gone.set( id, others.get( id ) ); others.delete( id ); }
 
 	};
 	session.on( 'roster', roster ); roster( session.members );
-	session.on( 'look', ( id, look ) => { const o = others.get( id ); if ( o ) { o.color = look?.color; o.fur = look?.fur; o.character = look?.character; o.tune = tuned( look?.tune ); } } );
+	session.on( 'look', ( id, look ) => { const o = others.get( id ); if ( o ) { Object.assign( o, heardLook( look ), { tune: tuned( look?.tune ) } ); } } );
 	const placed = ( id, p ) => { const o = others.get( id ); if ( ! o || o.st && p.n === o.st.n && p.t < o.st.t ) return; o.st = p; o.at = performance.now(); o.fresh = true; };
 	session.on( 'pose', placed ); session.on( 'cpus', ( l ) => { if ( ! M.running ) for ( const [ i, p ] of l ) placed( cpuId( i ), p ); } );
 	/** a CPU as someone else's kart: driven elsewhere from now on */

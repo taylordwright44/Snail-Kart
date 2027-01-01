@@ -39,9 +39,9 @@ import { saved, save } from './name.js';
 const SPARKS = [ [ 0xffffff ], [ 0x4fc3ff, 0xffffff ], [ 0xff9a2e, 0xffe27a ], [ 0xff5fd0, 0xffffff ] ];
 const { damp } = THREE.MathUtils;
 
-export function createGame( { engine, models, input, me } ) {
+export function createGame( { engine, input, me } ) {
 
-	const { scene, camera } = engine, rush = engine.speedFx, mine = createKartView( models, scene ), views = new Map();
+	const { scene, camera } = engine, rush = engine.speedFx, mine = createKartView( scene ), views = new Map();
 	let net = null, title = true, raced = 0, R = null, laid = '';
 	const members = () => ( net ? net.session.members.map( ( m ) => ( { id: m.id, active: m.id === net.session.me || !! net.session.status.get( m.id )?.active } ) ) : [ { id: 'me', active: true } ] );
 	/** colours nobody has first, then the rest */
@@ -86,7 +86,7 @@ export function createGame( { engine, models, input, me } ) {
 		else if ( what === 'attack' && here && ! title ) { sound.charge( ( { beam: BEAM.warn, sweep: SWEEP.warn, blast: 0.5, wave: WAVE.warn } )[ x ] / pace() ); teach( 'mech' ); }
 
 	} } );
-	const W = createItems( { foe: F, tell: ( m ) => net?.tell( { ...m, n: M.state.n & 65535, t: M.clock() } ), said( what, q, x, by ) {
+	const W = createItems( { foe: F, most: () => ( M.state.opts.salted ? M.state.opts.salts : Infinity ), tell: ( m ) => net?.tell( { ...m, n: M.state.n & 65535, t: M.clock() } ), said( what, q, x, by ) {
 
 		const me = q === who, at = q?.k ?? x, near = Math.max( 0, 1 - Math.abs( ( at?.d ?? 0 ) - seenAt ) / 60 );
 		if ( what === 'coin' ) { if ( me ) { pops ++; sound.coin( k.coins ); spray( k.d + 1, k.u, k.h + 0.8, { n: 5, speed: 3, up: 2, size: 0.09, life: 0.4, colors: [ 0xffd23f, 0xfff3b0 ] } ); } }
@@ -109,7 +109,7 @@ export function createGame( { engine, models, input, me } ) {
 	/** sparks at a place on the road, in the world it's in: up is the road's */
 	const GORE = { 0x9fe4ff: 0xe0283c, 0xc9f3ff: 0xe0283c, 0x58dcd2: 0x8f0a1b }, gory = ( d ) => { const l = R.leg( d ), T = l.T; return T.theme === 'haunted' && !! T.inside( T.seas, T.wrap( d - l.from ) ); }, spray = ( d, u, h, how ) => at( d ).fx.burst( ...R.place( d, u, h ), { ...how, ...( how.colors?.some( ( c ) => GORE[ c ] ) && gory( d ) ? { colors: how.colors.map( ( c ) => GORE[ c ] ?? 0xff7a78 ) } : {} ), over: R.frame( d, u, spot ).n } ), spot = {}; // (there it's a river of blood)
 	/** one of the game's own drivers, on the grid; its view, if there's one already */
-	const rival = ( i, id, color, slot, view = null ) => { const [ name, skill, pace, who, tune ] = RIVALS[ i ], g = R.grid( slot ), b = { id, i, name, color, pace, skill, k: newKart( g.d, g.u, tuned( PRESETS[ tune ][ 1 ] ) ), drive: createDriver( { skill, lane: ( i % 6 - 2 ) * 1.3 } ), view: view ?? createKartView( models, scene, who ), done: null, best: null, lapT: 0, lap: 1, hold: 2 }; b.view.color = color; b.wants = wish( b ); return b; };
+	const rival = ( i, id, color, slot, view = null ) => { const [ name, skill, pace, who, tune ] = RIVALS[ i ], g = R.grid( slot ), b = { id, i, name, color, pace, skill, k: newKart( g.d, g.u, tuned( PRESETS[ tune ][ 1 ] ) ), drive: createDriver( { skill, lane: ( i % 6 - 2 ) * 1.3 } ), view: view ?? createKartView( scene, who ), done: null, best: null, lapT: 0, lap: 1, hold: 2 }; b.view.color = color; b.wants = wish( b ); return b; };
 	/** a kart as it was last heard of ( st: pack.js; at: where it's got to since ), its coins and items kept in p: gone on with from here */
 	const goOn = ( k, st, at, p ) => {
 
@@ -283,14 +283,14 @@ export function createGame( { engine, models, input, me } ) {
 		wrong = racing && playing && my.vd < - 2 ? wrong + dt : 0;
 
 		// ---- everyone drawn
-		const rise = rising( k ); mine.color = me.color; mine.character = me.character; mine.fur = me.fur; mine.visible = ! late && ( ! k.ghost || Math.floor( now / 90 ) % 2 === 0 ); const from = mine.at; dwell( mine, my.d ); if ( from && from !== mine.at && ! cam.snap && racing && ! cam.watch ) crossed( from, mine.at );
+		const rise = rising( k ); mine.color = me.color; mine.character = me.character; mine.fur = me.fur; mine.fur2 = me.fur2; mine.fur3 = me.fur3; mine.stripe = me.stripe; mine.visible = ! late && ( ! k.ghost || Math.floor( now / 90 ) % 2 === 0 ); const from = mine.at; dwell( mine, my.d ); if ( from && from !== mine.at && ! cam.snap && racing && ! cam.watch ) crossed( from, mine.at );
 		mine.update( R, { ...my, rise }, dt, title ? Math.sin( now / 2600 ) > 0.5 : done !== null );
 		for ( const b of bots ) { const q = b.k, m = b.pd === undefined || Math.abs( q.d - b.pd ) > 3 ? poseOf( q ) : poseOf( q, mix( b.pd, q.d ), q.u - R.across( q.d, q.u - b.pu ) * ( 1 - f ), mix( b.ph, q.h ), turn( b.pa, q.a ) ); const was = b.view.at; dwell( b.view, m.d ); b.seen = m; if ( b.id === cam.watch && was && was !== b.view.at && ! cam.snap ) crossed( was, b.view.at, b.view, m ); b.view.update( R, { ...m, rise: rising( q ) }, dt, b.done !== null ); }
 		if ( net ) {
 
 			net.frame( now, dt, M.clock(), { ...poseOf( k ), n: S.n & 65535, t: M.clock(), mute: late }, R, racing || S.phase === 'ready' ? bots.map( ( b ) => [ b.i, { ...poseOf( b.k ), n: S.n & 65535, t: M.clock() } ] ) : [] );
 			for ( const [ id, v ] of views ) if ( ! net.others.has( id ) ) { v.dispose(); views.delete( id ); }
-			for ( const q of net.others.values() ) { let v = views.get( q.id ); if ( ! v ) views.set( q.id, v = createKartView( models, scene ) ); v.visible = !! q.shown && ! isLate( S, q.id ); if ( ! q.shown ) continue; v.character = q.character; v.color = hex( q.color ) ?? '#cccccc'; v.fur = hex( q.fur ); const was = v.at; dwell( v, q.shown.d ); if ( q.id === cam.watch && was && was !== v.at && ! cam.snap ) crossed( was, v.at, v, q.shown ); v.update( R, { ...q.st, ...q.shown }, dt, S.players[ q.id ]?.done != null ); }
+			for ( const q of net.others.values() ) { let v = views.get( q.id ); if ( ! v ) views.set( q.id, v = createKartView( scene ) ); v.visible = !! q.shown && ! isLate( S, q.id ); if ( ! q.shown ) continue; v.character = q.character; v.color = hex( q.color ) ?? '#cccccc'; v.fur = hex( q.fur ); v.fur2 = hex( q.fur2 ); v.fur3 = hex( q.fur3 ); v.stripe = hex( q.stripe ); const was = v.at; dwell( v, q.shown.d ); if ( q.id === cam.watch && was && was !== v.at && ! cam.snap ) crossed( was, v.at, v, q.shown ); v.update( R, { ...q.st, ...q.shown }, dt, S.players[ q.id ]?.done != null ); }
 
 		}
 		// ---- whom the picture follows: me; and once I'm in, or if I came too late to be in it, whoever's still at it, one or another of them
@@ -400,7 +400,7 @@ export function createGame( { engine, models, input, me } ) {
 		/** the first track, and all that's in every one of them, behind the loading screen */
 		async warm( say ) {
 
-			extras = Object.keys( CHARACTERS ).map( ( id ) => createKartView( models, scene, id ) ); ready.slice = 60; rush.update( 9, 99, true ); say( `Building ${ TRACKS[ 0 ].name }` );
+			extras = Object.keys( CHARACTERS ).map( ( id ) => createKartView( scene, id ) ); ready.slice = 60; rush.update( 9, 99, true ); say( `Building ${ TRACKS[ 0 ].name }` );
 			const tell = setInterval( () => say( `${ ready.done < 0.35 ? 'Building' : 'Painting' } ${ TRACKS[ 0 ].name }: ${ Math.round( ready.done * 100 ) }%` ), 100 ); try { await ready.pump(); } finally { clearInterval( tell ); }
 			if ( ready.broken.size ) throw new Error( 'the track could not be built' );
 			for ( const v of extras ) v.dispose(); extras = []; gate.put( null ); lay( [ 0 ] ); line(); frame( 0.016, performance.now() ); show( main ); engine.render(); await engine.renderer.backend.device?.queue?.onSubmittedWorkDone();

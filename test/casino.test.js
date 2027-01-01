@@ -69,7 +69,7 @@ test( 'from one wheel to the other: flown or by the cards, and both get there', 
 } );
 test( 'its two songs: one in the city, the other from the casino till the bottom of the pinball table; the rest but Shell Summit have none of their own', () => {
 
-	const D = drumOf( T ), R = createRoute( [ T, T ] ); void R; assert.equal( T.song( 5 ), 'sky' ); assert.equal( T.song( D.a - 60 ), 'sky' ); assert.equal( T.song( D.a + 5 ), 'casino' ); assert.equal( T.song( T.def.pinball[ 0 ].s + 200 ), 'casino' ); assert.equal( T.song( T.L - 100 ), 'sky' ); assert.equal( T.song( - 20 ), 'sky' );
+	const D = drumOf( T ), R = createRoute( [ T, T ] ); void R; assert.equal( T.song( 5 ), 'city' ); assert.equal( T.song( D.a - 60 ), 'city' ); assert.equal( T.song( D.a + 5 ), 'casino' ); assert.equal( T.song( T.def.pinball[ 0 ].s + 200 ), 'casino' ); assert.equal( T.song( T.L - 100 ), 'city' ); assert.equal( T.song( - 20 ), 'city' );
 	for ( const i of TRACKS.keys() ) if ( getTrack( i ) !== T && getTrack( i ).theme !== 'peaks' ) assert.equal( getTrack( i ).song, null ); // (summit.test.js)
 
 } );

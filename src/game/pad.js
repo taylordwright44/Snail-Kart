@@ -12,6 +12,7 @@
 //
 // A button is 'b0' … 'b15' (the standard layout: w3c.github.io/gamepad), a stick pushed one way 'a3+' or 'a2-' (only the right one's: the
 // left steers). Start ( b9 ) is always the menu's.
+import { createBinds } from './binds.js';
 const XBOX = [ 'A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'Left stick click', 'Right stick click' ], SONY = [ '✕', '◯', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3' ], NINTENDO = [ 'B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+', 'Left stick click', 'Right stick click' ];
 const LOGITECH = [ 2, 3, 1, 4, 5, 6, 7, 8, 9, 10, 11, 12 ].map( ( n ) => `Button ${ n }` ); // (Dual Action, Rumblepad 2, F710 set to D: only numbers on them)
 const CROSS = [ 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right' ], PUSHED = { 'a2-': 'Right stick left', 'a2+': 'Right stick right', 'a3-': 'Right stick up', 'a3+': 'Right stick down' };
@@ -20,19 +21,9 @@ const OURS = [ MENU, 16 ], EVERY = 90, LONG = 170; // (16: the maker's own butto
 
 export function createPad( { actions, sticks = false, list = () => navigator.getGamepads?.() ?? [], saved = () => null, save = () => {}, past = [] } ) {
 
-	const names = Object.keys( actions ), usual = () => Object.fromEntries( names.map( ( a ) => [ a, [ ...actions[ a ][ 1 ] ] ] ) );
 	const valid = ( c ) => typeof c === 'string' && ( /^b(\d|[12]\d)$/.test( c ) && ! OURS.includes( + c.slice( 1 ) ) || sticks && Object.hasOwn( PUSHED, c ) );
-	// (what was kept: only what's known, no button twice; an action that's new since then gets its own, if they're free)
-	const clean = ( kept ) => {
-
-		if ( ! kept || typeof kept !== 'object' || past.includes( JSON.stringify( kept ) ) ) return usual(); // (past: what used to be usual; never changed, so it's what is now)
-		const had = new Set(), out = {}, take = ( l ) => ( Array.isArray( l ) ? l : [] ).filter( ( c ) => valid( c ) && ! had.has( c ) && had.add( c ) ).slice( 0, SLOTS );
-		for ( const a of names ) if ( a in kept ) out[ a ] = take( kept[ a ] );
-		for ( const a of names ) out[ a ] ??= take( actions[ a ][ 1 ] );
-		return out;
-
-	};
-	let binds = clean( saved( 'pad' ) ), strength = Math.max( 0, Math.min( 1, + ( saved( 'rumble', 0.8 ) ?? 0.8 ) || 0 ) );
+	const own = createBinds( { actions, slots: SLOTS, valid, key: 'pad', saved, save, past } ), { names, assign, usual } = own;
+	let strength = Math.max( 0, Math.min( 1, + ( saved( 'rumble', 0.8 ) ?? 0.8 ) || 0 ) );
 	let B = [], was = [], A = [ 0, 0, 0, 0 ], rest = null, last = null, on = false, using = false, eaten = new Set(), hits = [], next = 0, playing = false, t = 0;
 	const raw = ( c ) => ( c[ 0 ] === 'b' ? B[ + c.slice( 1 ) ] ?? 0 : Math.max( 0, ( A[ + c[ 1 ] ] ?? 0 ) * ( c[ 2 ] === '+' ? 1 : - 1 ) ) ), least = ( c ) => ( c[ 0 ] === 'b' ? c === 'b6' || c === 'b7' ? 0.3 : FULL : 0.6 );
 	const every = () => [ ...B.keys() ].map( ( i ) => 'b' + i ).concat( Object.keys( PUSHED ) ), value = ( c ) => ( P.busy || eaten.has( c ) ? 0 : raw( c ) );
@@ -49,7 +40,7 @@ export function createPad( { actions, sticks = false, list = () => navigator.get
 	};
 	const P = {
 		actions, names, busy: false, trying: false, hum: 0,
-		get binds() { return binds; }, get on() { return on; }, get using() { return using; }, set using( v ) { using = v; if ( ! v ) rest = null; }, get rumbles() { return !! last?.vibrationActuator?.playEffect; },
+		get binds() { return own.all; }, get on() { return on; }, get using() { return using; }, set using( v ) { using = v; if ( ! v ) rest = null; }, get rumbles() { return !! last?.vibrationActuator?.playEffect; },
 		get strength() { return strength; }, set strength( v ) { strength = v; save( 'rumble', v ); },
 		poll( now = performance.now() ) {
 
@@ -65,25 +56,16 @@ export function createPad( { actions, sticks = false, list = () => navigator.get
 		eat() { for ( const c of every() ) if ( raw( c ) >= least( c ) ) eaten.add( c ); },
 		axis: ( i ) => ( P.busy ? 0 : A[ i ] ), stick: ( i ) => A[ i ], held: ( i ) => ( B[ i ] ?? 0 ) > FULL,
 		/** a button by its number, unless it has a job of its own */
-		spare: ( i ) => ( names.some( ( a ) => binds[ a ].includes( 'b' + i ) ) ? 0 : value( 'b' + i ) ),
-		value: ( a ) => Math.max( 0, ...binds[ a ].map( value ) ), down: ( a ) => binds[ a ].some( ( c ) => value( c ) >= least( c ) ),
+		spare: ( i ) => ( names.some( ( a ) => own.all[ a ].includes( 'b' + i ) ) ? 0 : value( 'b' + i ) ),
+		value: ( a ) => Math.max( 0, ...own.all[ a ].map( value ) ), down: ( a ) => own.all[ a ].some( ( c ) => value( c ) >= least( c ) ),
 		/** held, whatever menu's open, but for the buttons in `but` */
-		still: ( a, but = [] ) => binds[ a ].some( ( c ) => ! but.includes( c ) && raw( c ) >= least( c ) ),
+		still: ( a, but = [] ) => own.all[ a ].some( ( c ) => ! but.includes( c ) && raw( c ) >= least( c ) ),
 		/** what's pressed that could be given a job; 'menu' for Start */
 		get any() { return ( B[ MENU ] ?? 0 ) > FULL ? 'menu' : every().find( ( c ) => valid( c ) && raw( c ) >= least( c ) ) ?? null; },
-		/** the button takes this action's place; whoever had it gets the old one. The same one again: cleared */
-		assign( a, slot, c ) {
-
-			if ( ! valid( c ) || ! binds[ a ] ) return false; const own = binds[ a ], old = own[ slot ];
-			if ( old === c ) own.splice( slot, 1 );
-			else { const from = names.find( ( n ) => binds[ n ].includes( c ) ); if ( from ) { const l = binds[ from ], i = l.indexOf( c ); if ( old ) l[ i ] = old; else l.splice( i, 1 ); } own[ Math.min( slot, own.length ) ] = c; }
-			save( 'pad', binds ); return true;
-
-		},
-		usual() { binds = usual(); save( 'pad', null ); },
+		assign, usual,
 		label( c ) { if ( c[ 0 ] === 'a' ) return PUSHED[ c ]; const i = + c.slice( 1 ), id = last?.id ?? ''; if ( last && last.mapping !== 'standard' ) return `Button ${ i + 1 }`; return ( /046d.*c21[689]/i.test( id ) ? LOGITECH : /sony|playstation|dualsense|dualshock|054c/i.test( id ) ? SONY : /nintendo|switch|joy-?con|057e/i.test( id ) ? NINTENDO : XBOX )[ i ] ?? CROSS[ i - 12 ] ?? `Button ${ i + 1 }`; },
 		/** how to say it: the action's first button */
-		name: ( a ) => ( binds[ a ][ 0 ] ? P.label( binds[ a ][ 0 ] ) : 'its button (none set)' ),
+		name: ( a ) => ( own.all[ a ][ 0 ] ? P.label( own.all[ a ][ 0 ] ) : 'its button (none set)' ),
 		hit( k ) { k = Math.max( 0, Math.min( 1, k ) ); if ( k < 0.05 ) return; hits.push( { k, t, long: 130 + 270 * k } ); motor( true, t ); }
 	};
 	return P;

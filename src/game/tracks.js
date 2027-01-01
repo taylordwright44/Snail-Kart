@@ -606,7 +606,7 @@ export const TRACKS = [
 		//  it plays with, high over the town: cards, dice, slot machines, two roulette tables, a card road from one to the other or a flight; and home down a pinball machine)
 		name: 'Neon Jackpot', theme: 'casino', seed: 7, tint: 0xff4fa8, high: - 99, about: 'Drift a neon city, then climb the casino to roads of cards, roulette tables and a pinball run',
 		...lay( [
-			{ go: 150, w: 11, y: 2, sights: [ { kind: 'blimp', s: 0, r: 190, up: 62 }, { kind: 'sign', s: 128, name: 'drift', w: 20, high: 9.5 } ], songs: [ { s: 0, name: 'sky' } ], boxes: [ { s: 58 } ], pads: [ { s: 108, len: 7 } ], coins: [ { s: 76, n: 8, u: 5 } ] },
+			{ go: 150, w: 11, y: 2, sights: [ { kind: 'blimp', s: 0, r: 190, up: 62 }, { kind: 'sign', s: 128, name: 'drift', w: 20, high: 9.5 } ], songs: [ { s: 0, name: 'city' } ], boxes: [ { s: 58 } ], pads: [ { s: 108, len: 7 } ], coins: [ { s: 76, n: 8, u: 5 } ] },
 			{ go: 84, turn: 95, w: 9.5, coins: [ { s: 14, n: 16, u: 5 } ] },
 			{ go: 120, w: 9.5, hazards: traffic( 38, 80, [ [ - 5, - 1, 11, 1 ] ] ), coins: [ { s: 20, n: 9, u: 5 }, { s: 70, n: 8, u: 0 } ], pads: [ { s: 88, len: 7, u: 5, w: 2.4 } ] },
 			// (hairpins)
@@ -672,7 +672,7 @@ export const TRACKS = [
 			{ go: 640, turn: 120, w: 15, y: 2, pinball: true, rocks: bumpers( [ 70, 0, 2 ], [ 88, - 11 ], [ 88, 11 ], [ 180, - 9, 2 ], [ 180, 9, 2 ], [ 200, 0, 2 ], [ 216, - 11 ], [ 216, 11 ], [ 300, 0, 2.2 ], [ 314, - 10 ], [ 314, 10 ], [ 408, - 9, 2 ], [ 408, 9, 2 ], [ 426, 0, 2 ], [ 520, 0, 2 ], [ 534, - 10 ], [ 534, 10 ] ),
 				hazards: [ ...flippers( 17.6, 10.5, 130, 254, 364, 474 ), ...[ [ - 7, 0 ], [ 0, 0.35 ], [ 7, 0.68 ] ].map( ( [ u, phase ] ) => ( { kind: 'roll', look: 'steel', s: 30, len: 580, u, by: 4, every: 24, phase, r: 1.7 } ) ) ],
 				coins: [ { s: 106, n: 9, u: 0 }, { s: 230, n: 9, u: 0 }, { s: 340, n: 9, u: 0 }, { s: 450, n: 9, u: 0 }, { s: 560, n: 12, u: 0, sway: 5 } ], pads: [ { s: 40, len: 7, u: 0, w: 3 }, { s: 150, len: 7, u: 0, w: 3 }, { s: 268, len: 7, u: 0, w: 4 }, { s: 390, len: 7, u: 0, w: 3 }, { s: 496, len: 7, u: 0, w: 4 }, { s: 590, len: 7 } ], boxes: [ { s: 280, us: [ - 9, - 3, 3, 9 ] } ] },
-			{ go: 60, w: 11, songs: [ { s: 6, name: 'sky' } ] },
+			{ go: 60, w: 11, songs: [ { s: 6, name: 'city' } ] },
 			{ go: 100, turn: - 60, w: 11, pads: [ { s: 8, len: 7 }, { s: 76, len: 7 } ] },
 			{ go: 90, w: 11, pads: [ { s: 8, len: 7 } ] }
 		], { w: 11, y: 2 } )

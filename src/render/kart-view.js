@@ -1,18 +1,17 @@
-// Whoever drives (game/characters.js: public/models/<id>.glb) in a kart made here; the kart's body is its player's colour. On the sea
+// Whoever drives (drivers.js) in a kart made here; the kart's body is its player's colour. On the sea
 // it grows floats, in the air wings, its wheels folded away.
-//   const models = await loadModels( renderer );  const v = createKartView( models, scene );  v.color = '#ff4d5e';  v.character = 'monkey';  v.fur = '#34c759' | null (as it is);
+//   const v = createKartView( scene );  v.color = '#ff4d5e';  v.character = 'monkey';  v.fur, v.fur2, v.fur3 = '#34c759' | null (as it is);  v.stripe = '#f7f7f2' | null (none);
 //   v.update( T, { d, u, h, a, vd, w, st, s, l, g, b, mode, e, k, … }, dt )     (e, k: net/pack.js; another flip counted in k: it's flipped here)
 import * as THREE from 'three/webgpu';
-import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { attribute, color, max, min, smoothstep, mix, mrt, normalView, positionViewDirection, texture, time, uniform, uv, float, vec3, vec4 } from 'three/tsl';
+import { abs, attribute, color, fwidth, mix, normalGeometry, positionGeometry, smoothstep, step, mrt, normalView, positionViewDirection, time, uniform, float, vec3, vec4 } from 'three/tsl';
 import { toon } from './shade.js';
-import { loadAll } from './assets.js';
+import { HELM, createDriver } from './drivers.js';
 import { FLIP } from '../game/kart.js';
 import { CHARACTERS, known } from '../game/characters.js';
 
 const WHEELS = [ [ - 0.78, 0.33, 0.82, 0.33 ], [ 0.78, 0.33, 0.82, 0.33 ], [ - 0.84, 0.4, - 0.78, 0.4 ], [ 0.84, 0.4, - 0.78, 0.4 ] ];
-const { damp } = THREE.MathUtils, HELM = 0.6; // (rad: how far the steering wheel is tipped up to the driver)
+const { damp } = THREE.MathUtils;
 let made = null;
 // a flame, from its foot up y: an orange one, seen only from inside ( so it's an edge about the other ), and in it a yellow one
 let fire = null; function flame() {
@@ -49,7 +48,10 @@ function parts() {
 	// (its own colour: looked up as each is drawn. A uniform a kart would be the first one's for all of them)
 	const tint = uniform( new THREE.Color() ).onObjectUpdate( ( { object }, self ) => { self.value.copy( object.userData.paint?.tint ?? self.value ); } );
 	const fade = uniform( 1 ).onObjectUpdate( ( { object } ) => object.userData.paint?.fade ?? 1 );
-	const mat = toon( { rim: 0.4, colorNode: mix( attribute( 'color', 'vec3' ), tint, attribute( 'own', 'float' ) ), transparent: false } );
+	// (stripes, if it's to have them: two from its nose over its tail, one along each side; and on its wings)
+	const band = uniform( new THREE.Vector4() ).onObjectUpdate( ( { object }, self ) => { const s = object.userData.paint?.stripe; if ( s ) self.value.copy( s ); else self.value.set( 0, 0, 0, 0 ); } ), P0 = positionGeometry, out = abs( P0.x ), strip = ( v, a, b ) => { const w = fwidth( v ).max( 0.002 ); return smoothstep( a, w.add( a ), v ).mul( smoothstep( w.add( b ), b, v ) ); };
+	const lines = strip( out, 0.07, 0.2 ).mul( step( 0.3, P0.y ) ).add( strip( P0.y, 0.4, 0.48 ).mul( step( 0.58, out ) ).mul( step( out, 0.8 ) ).mul( step( 0.5, abs( normalGeometry.x ) ) ) ).add( strip( out, 1.45, 1.62 ) ).clamp( 0, 1 );
+	const mat = toon( { rim: 0.4, colorNode: mix( attribute( 'color', 'vec3' ), mix( tint, band.xyz, lines.mul( band.w ) ), attribute( 'own', 'float' ) ), transparent: false } );
 	void fade;
 	const film = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false } ), edge = float( 1 ).sub( normalView.dot( positionViewDirection ).abs() ), hue = edge.mul( 5 ).add( time.mul( 2 ) );
 	film.colorNode = vec3( hue.sin(), hue.add( 2.1 ).sin(), hue.add( 4.2 ).sin() ).mul( 0.25 ).add( vec3( 0.7, 0.92, 1 ) ); film.opacityNode = edge.pow( 1.6 ).mul( 0.85 ).add( 0.1 ); film.mrtNode = mrt( { normal: vec4( normalView, 0 ) } );
@@ -59,66 +61,24 @@ function parts() {
 
 }
 
-const NONE = new THREE.Vector4( 0, 0, 0, 0 ); // (three's own starts with a 1 in it: dyed black)
-export async function loadModels( renderer ) {
-
-	const ids = Object.keys( CHARACTERS ), all = await loadAll( renderer, ids ), who = {};
-	all.forEach( ( m, i ) => {
-
-		// (its fur or shell is what's orange and not dark; its face, eyes and ears aren't. As the kart's own: looked up as each is drawn)
-		const [ , bright ] = CHARACTERS[ ids[ i ] ].fur, fur = uniform( new THREE.Vector4() ).onObjectUpdate( ( { object }, self ) => { self.value.copy( object.userData.fur ?? NONE ); } );
-		const dyed = ( c ) => { const hi = max( c.r, c.g, c.b ), lo = min( c.r, c.g, c.b ), is = smoothstep( 0.62, 0.84, hi.sub( lo ).div( hi.add( 0.001 ) ) ).mul( smoothstep( 0.02, 0.09, c.g.sub( c.b ).div( hi.add( 0.001 ) ) ) ).mul( smoothstep( 0.14, 0.26, hi ) ); return mix( c, fur.xyz.mul( hi.div( bright ).min( 1.15 ) ), is.mul( fur.w ) ); };
-		m.scene.traverse( ( o ) => { if ( o.isMesh ) { o.material = toon( { colorNode: dyed( texture( o.material.map, uv() ).rgb ), rim: 0.35 } ); o.castShadow = true; o.frustumCulled = false; } } );
-		who[ ids[ i ] ] = { body: m.scene, clips: m.animations, sat: CHARACTERS[ ids[ i ] ].sits ? sit( m.scene, m.animations ) : null };
-
-	} );
-	return { who };
-
-}
-/** someone who stands, sat down: how each limb's bone has to be turned, worked out once. → { hips (their height), turns: [ [ bone, turn, is it a leg? ] ] } */
-function sit( body, clips ) {
-
-	const c = clone( body ), mixer = new THREE.AnimationMixer( c ), turns = [], a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Quaternion(), q = new THREE.Quaternion(), bone = ( n ) => c.getObjectByName( 'mixamorig' + n );
-	mixer.clipAction( clips.find( ( k ) => k.name === 'Idle' ) ).play(); mixer.update( 0.01 ); c.updateMatrixWorld( true );
-	const aim = ( from, to, x, y, z, leg ) => { const n = bone( from ); a.setFromMatrixPosition( n.matrixWorld ); b.setFromMatrixPosition( bone( to ).matrixWorld ).sub( a ).normalize(); q.setFromUnitVectors( b, a.set( x, y, z ).normalize() ); n.parent.getWorldQuaternion( p ); n.quaternion.premultiply( p.clone().invert().multiply( q ).multiply( p ) ); n.updateMatrixWorld( true ); turns.push( [ n.name, n.quaternion.clone(), leg ] ); };
-	const hips = bone( 'Hips' ), high = a.setFromMatrixPosition( hips.matrixWorld ).y; turns.push( [ hips.name, hips.quaternion.clone(), true ] );
-	for ( const [ side, d ] of [ [ 'Left', 1 ], [ 'Right', - 1 ] ] ) {
-
-		aim( side + 'UpLeg', side + 'Leg', d * 0.3, 0.05, 1, true ); aim( side + 'Leg', side + 'Foot', d * 0.02, - 0.5, 1, true );
-		aim( side + 'Arm', side + 'ForeArm', d * 0.55, - 0.75, 0.6, false ); aim( side + 'ForeArm', side + 'Hand', d * - 0.35, 0.12, 1, false );
-
-	}
-	return { high, at: hips.position.clone(), hips: hips.name, turns };
-
-}
-
 const M = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), Q = new THREE.Quaternion(), at = {};
-export function createKartView( models, scene, character ) {
+export function createKartView( scene, character ) {
 
-	const P = parts(), fires = [ - 0.36, 0.36 ].map( ( x ) => { const m = flame(); m.position.set( x, 0.63, - 1.66 ); m.rotation.set( - 0.72, 0, x > 0 ? - 0.22 : 0.22 ); /* (up and out, to be seen from behind) */ m.visible = false; return m; } ), root = new THREE.Group(), tilt = new THREE.Group(), turn = new THREE.Group(), paint = { tint: new THREE.Color() }; root.add( turn ); turn.add( tilt ); scene.add( root ); tilt.add( ...fires );
+	const P = parts(), fires = [ - 0.36, 0.36 ].map( ( x ) => { const m = flame(); m.position.set( x, 0.63, - 1.66 ); m.rotation.set( - 0.72, 0, x > 0 ? - 0.22 : 0.22 ); /* (up and out, to be seen from behind) */ m.visible = false; return m; } ), root = new THREE.Group(), tilt = new THREE.Group(), turn = new THREE.Group(), paint = { tint: new THREE.Color(), stripe: new THREE.Vector4( 0, 0, 0, 0 ) }; root.add( turn ); turn.add( tilt ); scene.add( root ); tilt.add( ...fires );
 	const hull = new THREE.Mesh( P.body, P.mat ); hull.userData.paint = paint; hull.castShadow = true; hull.receiveShadow = true; tilt.add( hull );
 	const wheels = WHEELS.map( ( [ x, y, z, r ], i ) => { const g = new THREE.Group(), w = new THREE.Mesh( P.wheel, P.mat ); w.userData.paint = paint; w.scale.setScalar( r ); w.castShadow = true; g.position.set( x, y, z ); g.add( w ); tilt.add( g ); return { g, w, x, y, z, r, front: i < 2 }; } );
 	const more = ( g, x, y, z ) => { const m = new THREE.Mesh( g, P.mat ); m.userData.paint = paint; m.castShadow = true; m.position.set( x, y, z ); m.visible = false; tilt.add( m ); return m; }, floats = more( P.floats, 0, 0, 0 ), wings = more( P.wings, 0, 0, 0 ), prop = more( P.prop, 0, 0.62, - 1.62 ), tub = more( P.tub, 0, 0, 0 );
 	const helm = more( P.helm, 0, 0, 0 ); helm.visible = true;
 	const film = new THREE.Mesh( P.ball, P.film ); film.position.y = 0.75; film.visible = false; film.renderOrder = 3; root.add( film );
-	const fur = new THREE.Vector4( 0, 0, 0, 0 ); let id = null, who, mixer, idle, cheers, ouch, head, neck, sat, limbs;
-	const leave = () => { mixer.stopAllAction(); mixer.uncacheRoot( who ); who.traverse( ( o ) => o.skeleton?.dispose() ); who.removeFromParent(); };
-	const be = ( as ) => {
-
-		as = known( as ); if ( as === id ) return; if ( id ) leave(); id = as;
-		const C = CHARACTERS[ id ], m = models.who[ id ]; who = clone( m.body ); who.scale.setScalar( C.size ); who.position.set( ...C.seat ); helm.position.set( ...C.helm ); sat = m.sat; if ( sat ) who.position.y -= sat.high * C.size; tilt.add( who ); who.traverse( ( o ) => { if ( o.isMesh ) o.userData.fur = fur; } );
-		mixer = new THREE.AnimationMixer( who ); const clip = ( n ) => mixer.clipAction( m.clips.find( ( c ) => c.name === n ) ); idle = clip( 'Idle' ); cheers = clip( 'Victory_Cheer' ); ouch = clip( 'Collision_Hit' );
-		idle.play(); idle.time = Math.random() * 2; cheers.play().setEffectiveWeight( 0 ); ouch.setLoop( THREE.LoopOnce ); head = who.getObjectByName( C.head ); neck = who.getObjectByName( C.neck );
-		limbs = sat?.turns.map( ( [ n, q, leg ] ) => [ who.getObjectByName( n ), q, leg ] );
-
-	};
+	const fur = new THREE.Vector4( 0, 0, 0, 0 ), fur2 = fur.clone(), fur3 = fur.clone(), dip = ( v, c ) => { if ( c ) { hue.set( c ); v.set( hue.r, hue.g, hue.b, 1 ); } else v.w = 0; }; let id = null, who = null;
+	const be = ( as ) => { as = known( as ); if ( as === id ) return; who?.dispose(); id = as; who = createDriver( id ); who.fur = fur; who.fur2 = fur2; who.fur3 = fur3; helm.position.set( ...CHARACTERS[ id ].helm ); tilt.add( who.root ); };
 	be( character );
 	let roll = 0, st = 0, yaw = 0, pitch = 0, squash = 0, sv = 0, joy = 0, wasG = 1, sea = 0, air = 0, cart = 0, high = 0, climb = 0, age = Math.random() * 9, first = true, seen = null, flip = 0, way = 0, spun = 0, blown = 0, gilt = false, blaze = 0; const own = new THREE.Color(), hue = new THREE.Color(), up = new THREE.Vector3( 0, 1, 0 );
 	return {
 		root, up, pos: root.position, at: null, // (at: the world it's in; game.js puts it there)
 		get character() { return id; }, set character( v ) { be( v ); },
-		set color( c ) { own.set( c ); if ( ! gilt ) paint.tint.copy( own ); }, set fur( c ) { if ( c ) { hue.set( c ); fur.set( hue.r, hue.g, hue.b, 1 ); } else fur.w = 0; }, get visible() { return root.visible; }, set visible( v ) { root.visible = v; },
-		hit() { ouch.reset().setEffectiveWeight( 1 ).setEffectiveTimeScale( 1.6 ).play(); },
+		set color( c ) { own.set( c ); if ( ! gilt ) paint.tint.copy( own ); }, set fur( c ) { dip( fur, c ); }, set fur2( c ) { dip( fur2, c ); }, set fur3( c ) { dip( fur3, c ); }, set stripe( c ) { dip( paint.stripe, c ); }, get visible() { return root.visible; }, set visible( v ) { root.visible = v; },
+		hit() { who.hit(); },
 		update( T, k, dt, cheer = false ) {
 
 			T.frame( k.d, k.u, at ); const c = Math.cos( k.a ), s = Math.sin( k.a );
@@ -145,12 +105,9 @@ export function createKartView( models, scene, character ) {
 			if ( k.e & 8 ) { gilt = true; paint.tint.setHSL( age * 1.6 % 1, 1, 0.6 ); } else if ( gilt ) { gilt = false; paint.tint.copy( own ); }
 			// (flames out of the exhausts for as long as it's boosted, a burst of them as it begins)
 			blaze = k.b || k.e & 8 ? blaze > 0.9 ? damp( blaze, 1, 5, dt ) : 1.55 : damp( blaze, 0, 11, dt ); fires.forEach( ( m, i ) => { m.visible = blaze > 0.04; const f = 1 + 0.2 * Math.sin( age * 47 + i * 2 ) + 0.13 * Math.sin( age * 83 + i ); m.scale.set( blaze * ( 1.12 - 0.12 * f ), blaze * f, blaze * ( 1.12 - 0.12 * f ) ); } );
-			joy = damp( joy, cheer ? 1 : 0, 6, dt ); idle.setEffectiveWeight( 1 - joy ); cheers.setEffectiveWeight( joy ); mixer.update( dt );
-			if ( sat ) { limbs[ 0 ][ 0 ].position.copy( sat.at ); for ( const [ b, q, leg ] of limbs ) if ( leg ) b.quaternion.copy( q ); else if ( joy < 0.99 ) b.quaternion.slerp( q, 1 - joy ); }
-			// (looking where it goes; ears back with the wind)
-			for ( const [ b, f ] of [ [ neck, 0.2 ], [ head, 0.3 ] ] ) b?.quaternion.premultiply( Q.setFromAxisAngle( THREE.Object3D.DEFAULT_UP, - ( st + ( k.s ?? 0 ) * 0.6 ) * f * ( 1 - joy ) ) );
+			joy = damp( joy, cheer ? 1 : 0, 6, dt ); who.update( { st, s: k.s ?? 0, quick, g: !! k.g || mode > 0, boost: blaze > 0.3, joy, helm: helm.rotation.z }, dt );
 		},
-		dispose() { leave(); root.removeFromParent(); }
+		dispose() { who.dispose(); root.removeFromParent(); }
 	};
 
 }

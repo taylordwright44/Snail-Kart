@@ -1,14 +1,23 @@
 // The race's rules, and a kart's place as it's sent
+import { keep, liked } from '../src/game/liked.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRace, routeOf, ranked, isLate, READY, HURRY } from '../src/game/race.js';
 import { pack, unpack, packs, unpacks } from '../src/net/pack.js';
 
 const race = ( ids = [ 'a', 'b' ] ) => { const here = ids.map( ( id ) => ( { id, active: true } ) ), M = createRace( { roster: () => here, tracks: 1 } ); M.start( null ); const run = ( s ) => { for ( let t = 0; t < s; t += 1 / 60 ) M.update( 1 / 60 ); }; return { M, here, run, act: ( id, a ) => M.act( id, a, { ownerId: 'a' } ) }; };
+test( 'the lobby as they like it: what they changed, and no more; the track by name; nonsense does no harm', () => {
+
+	const kept = {}, io = { saved: ( k ) => kept[ k ] ?? null, save: ( k, v ) => { kept[ k ] = JSON.parse( JSON.stringify( v ) ); } }, tracks = [ { name: 'A' }, { name: 'B' } ]; assert.deepEqual( liked( tracks, io.saved ), {} );
+	keep( { track: 1 }, { track: 1, laps: 5 }, tracks, io ); keep( { salts: 12 }, { track: 1, laps: 5, salts: 9 }, tracks, io ); assert.deepEqual( kept.lobby, { track: 'B', salts: 9 } ); assert.deepEqual( liked( [ { name: 'B' }, ...tracks.slice( 0, 1 ) ], io.saved ), { track: 0, salts: 9 } ); assert.deepEqual( liked( [ { name: 'C' } ], io.saved ), { salts: 9 }, 'a track that\'s gone' );
+	kept.lobby = 'nonsense'; assert.equal( liked( tracks, io.saved ).track, undefined );
+
+} );
 test( 'a race from the lobby to its results: only the host starts it, once each through', () => {
 
 	const { M, run, act } = race(); run( 0.1 );
-	assert.equal( act( 'b', { type: 'start' } ), false ); assert.ok( act( 'a', { type: 'opts', opts: { laps: 5, track: 9, speed: 7 } } ) ); assert.deepEqual( M.state.opts, { track: 0, laps: 5, speed: 1, portals: true, collide: true, cpus: 0, fill: true } );
+	assert.equal( act( 'b', { type: 'start' } ), false ); assert.ok( act( 'a', { type: 'opts', opts: { laps: 5, track: 9, speed: 7 } } ) ); assert.deepEqual( M.state.opts, { track: 0, laps: 5, speed: 1, portals: true, collide: true, cpus: 0, fill: true, salted: true, salts: 3 } );
+	act( 'a', { type: 'opts', opts: { salts: 99, salted: false } } ); assert.deepEqual( [ M.state.opts.salts, M.state.opts.salted ], [ 9, false ] ); act( 'a', { type: 'opts', opts: { salts: - 1, salted: true } } ); assert.equal( M.state.opts.salts, 0 );
 	act( 'a', { type: 'opts', opts: { speed: 3 } } ); assert.equal( M.state.opts.speed, 3 ); assert.equal( act( 'b', { type: 'opts', opts: { speed: 0 } } ), false );
 	assert.ok( act( 'a', { type: 'start' } ) ); assert.ok( M.clock() < 0 ); assert.equal( act( 'a', { type: 'done', n: M.state.n, t: 1 } ), false );
 	run( READY + 60 ); assert.equal( M.state.phase, 'race' ); assert.equal( act( 'a', { type: 'done', n: M.state.n - 1, t: 50 } ), false );

@@ -97,6 +97,17 @@ test( 'what is dropped behind stops what is coming: a banana a shell, a decoy ev
 	}
 
 } );
+test( 'the host may say how many salt missiles: none, one, or as many as come', () => {
+
+	for ( const [ cap, least, most ] of [ [ 0, 0, 0 ], [ 1, 1, 1 ], [ Infinity, 6, 1e9 ] ] ) {
+
+		let got = 0, told = 0; const who = { id: 'a', k: newKart( 0 ), place: 8, of: 8 }, W = createItems( { rand: mulberry32( 5 ), most: () => cap, tell: ( q ) => { if ( q.k === 'salts' ) told ++; }, said: ( what, q, x ) => { if ( what === 'got' && x === 'salt' ) got ++; } } ), c = R.laps[ 0 ].boxes[ 0 ]; W.start( R );
+		for ( let t = 0; t < 240; t += DT ) { clock.t = t; const { k } = who; k.d = c.s; k.u = c.u; k.h = 0; if ( k.items.length && ! k.items[ 0 ].wait ) k.items.shift(); W.step( DT, [ who ], [ { id: 'a', d: k.d, u: k.u, h: 0 } ] ); }
+		clock.t = 0; assert.ok( got >= least && got <= most, `${ cap }: ${ got }` ); if ( cap === Infinity ) assert.equal( told, 0 );
+
+	}
+
+} );
 test( 'nonsense from the others does nothing', () => { const { M: [ a ] } = two(); for ( const m of [ null, {}, { k: 'use' }, { k: 'use', q: { kind: 'shell', id: 'x', d: 'no' } }, { k: 'use', q: { kind: 'rocket', id: 'x', d: 1, u: 1, h: 1 } }, { k: 'gone', id: 9 }, { k: 'use', q: { kind: 'constructor', id: 'x', d: 1, u: 1, h: 1 } } ] ) a.W.hear( m, 0 ); assert.equal( a.W.things.length, 0 ); for ( let i = 0; i < 300; i ++ ) a.W.hear( { k: 'use', q: { kind: 'shell', id: `s${ i }`, d: i % 2 ? 1e300 : i, u: 9, h: 1, vd: 1e99 } }, 1e9 ); assert.ok( a.W.things.length <= 90 ); a.W.step( DT, [ a.who ], [] ); } );
 test( 'three salt missiles a race, for everyone together, whoever rolls them and even at the same moment; the next race has its own', () => {
 

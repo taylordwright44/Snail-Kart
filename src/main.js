@@ -3,9 +3,10 @@
 import { createFullscreen } from './ui/fullscreen.js';
 import { song } from './render/themes.js';
 import { createEngine } from './render/engine.js';
-import { loadModels } from './render/kart-view.js';
 import { createGame } from './game/game.js';
 import { COLORS, hex, ownColor } from './game/colors.js';
+import { keep, liked } from './game/liked.js';
+import { lookOf, readLooks } from './game/looks.js';
 import { known } from './game/characters.js';
 import { clean, point, PRESETS } from './game/tune.js';
 import { createInput } from './game/input.js';
@@ -25,15 +26,15 @@ import { createMusic, MUSIC } from './game/music.js';
 import { U } from './render/shade.js';
 
 const q = new URLSearchParams( location.search ), load = document.querySelector( '#load' ), calm = matchMedia( '(prefers-reduced-motion: reduce)' ).matches; document.title = GAME_NAME;
-const me = { name: q.get( 'name' ) ?? saved( 'name', '' ), color: saved( 'color' ), character: known( q.get( 'character' ) ?? saved( 'character' ) ), fur: hex( saved( 'fur' ) ), tune: clean( saved( 'tune' ) ) }; if ( ! COLORS.includes( me.color ) ) me.color = COLORS[ Math.floor( Math.random() * COLORS.length ) ];
-const look = () => ( { color: me.color, fur: me.fur, character: me.character, tune: me.tune } ), myName = () => ( me.name || 'Snail' ).slice( 0, 18 ), say = ( t ) => { load.querySelector( 'p' ).textContent = t; };
+const me = { name: q.get( 'name' ) ?? saved( 'name', '' ), color: saved( 'color' ), character: known( q.get( 'character' ) ?? saved( 'character' ) ), get fur() { return this.dyes[ this.character ].fur; }, get fur2() { return this.dyes[ this.character ].fur2; }, get fur3() { return this.dyes[ this.character ].fur3; }, tune: clean( saved( 'tune' ) ) }; Object.assign( me, readLooks( saved, me.character ) ); if ( ! COLORS.includes( me.color ) ) me.color = COLORS[ Math.floor( Math.random() * COLORS.length ) ];
+const look = () => lookOf( me ), myName = () => ( me.name || 'Snail' ).slice( 0, 18 ), say = ( t ) => { load.querySelector( 'p' ).textContent = t; };
 // (what a ban goes by: made up here, says nothing about anyone)
 let tag = saved( 'tag' ); if ( typeof tag !== 'string' ) save( 'tag', tag = [ ...crypto.getRandomValues( new Uint8Array( 12 ) ) ].map( ( v ) => v.toString( 16 ).padStart( 2, '0' ) ).join( '' ) );
 
 try {
 
 	say( 'Starting' ); const engine = await createEngine( { scale: saved( 'scale', matchMedia( '(hover: none) and (pointer: coarse)' ).matches ? 0.75 : 1 ) } );
-	say( 'Fetching the drivers' ); const models = await loadModels( engine.renderer ), input = createInput( engine.renderer.domElement ), G = createGame( { engine, models, input, me } ); input.invert = saved( 'invert', false ); input.tricks = saved( 'tricks', true ); await G.warm( say );
+	const input = createInput( engine.renderer.domElement ), G = createGame( { engine, input, me } ); input.invert = saved( 'invert', false ); input.tricks = saved( 'tricks', true ); await G.warm( say );
 	setVolume( saved( 'volume', 0.6 ) ); engine.speedFx.enabled = saved( 'rush', ! calm ); const music = createMusic(); music.volume = saved( 'music', MUSIC );
 	for ( const e of [ 'pointerdown', 'pointerup', 'keydown' ] ) addEventListener( e, () => music.start( unlock() ) );
 	const full = G.full = createFullscreen( { isTouch: () => input.touch, saved, save } ), awake = createAwake(), state = () => G.M.state;
@@ -56,8 +57,9 @@ try {
 	let retry = ''; // (the code to come back with)
 	const failed = ( e ) => { ui.status( e?.message ? e.message[ 0 ].toUpperCase() + e.message.slice( 1 ) + '.' : 'Something went wrong.' ); if ( e?.old ) { retry = e.old; ui.reload(); } ui.busy( false ); };
 	const retune = ( l ) => { me.tune = l; save( 'tune', l ); online?.setLook( look() ); };
-	const opts = ( o ) => G.act( { type: 'opts', opts: o } );
-	const open = async ( pub ) => { enter( await Session.host( { transport: transport(), name: myName(), look: look(), tag, seed: 0, config: { public: pub, voice: pub ? false : saved( 'voice', true ) } } ) ); advertise(); };
+	const opts = ( o ) => { if ( G.act( { type: 'opts', opts: o } ) !== false && ( ! online || online.isOwner ) ) keep( o, state().opts, TRACKS, { saved, save } ); }, asLiked = () => G.act( { type: 'opts', opts: liked( TRACKS, saved ) } );
+	const voiced = ( pub ) => ( pub ? saved( 'voicePublic', false ) : saved( 'voice', true ) ); // (with strangers: off, unless they've turned it on there before)
+	const open = async ( pub ) => { const ask = saved( 'ask', false ) === true; enter( await Session.host( { transport: transport(), name: myName(), look: look(), tag, seed: 0, autoAccept: ! ask, config: { public: pub, voice: voiced( pub ), ask } } ) ); asLiked(); advertise(); };
 	// into someone's game. (there's an answer soon, or word that the host's been asked, or nobody's there. patient: it may be a slow connection)
 	const reach = async ( code, patient ) => {
 
@@ -78,8 +80,8 @@ try {
 	setInterval( advertise, 1000 );
 	let seen = []; const finder = createFinder( { transport, show: ( r ) => { seen = r?.games ?? []; ui.finder.show( r ); } } );
 	const ui = createUI( { me, on: {
-		pad: () => input.pad, online: () => !! online, voice: () => voice, solo() { G.play( null ); },
-		async host() { ui.busy( true ); ui.status( 'Making a game…' ); try { await open( false ); } catch ( e ) { failed( e ); } },
+		pad: () => input.pad, input: () => input, online: () => !! online, voice: () => voice, solo() { G.play( null ); asLiked(); },
+		async host() { ui.busy( true ); ui.status( 'Making a game…' ); try { await open( saved( 'public', false ) === true ); } catch ( e ) { failed( e ); } },
 		async join( code ) { if ( ! code.trim() ) { ui.status( 'Type the code your friend gave you.' ); return; } ui.busy( true ); ui.status( 'Joining…' ); try { await reach( code, true ); } catch ( e ) { failed( e ); } },
 		reload() { location.assign( `${ location.pathname }?join=${ encodeURIComponent( retry ) }&fresh=${ Date.now() }${ outerPage() ? '&in=1' : '' }` ); }, // (fresh: not a copy the browser kept)
 		// ---- open games
@@ -97,17 +99,17 @@ try {
 			} catch ( e ) { failed( e ); }
 
 		},
-		pub() { const v = ! online.config.public; online.setConfig( { public: v, voice: v ? false : saved( 'voice', true ) } ); advertise(); ui.say( '', v ? 'Anyone can find this game now. Voice chat is off: the switch turns it on' : 'Only those with the code can join now' ); },
+		pub() { const v = ! online.config.public; save( 'public', v ); online.setConfig( { public: v, voice: voiced( v ) } ); advertise(); ui.say( '', v ? `Anyone can find this game now.${ voiced( v ) ? '' : ' Voice chat is off: the switch turns it on' }` : 'Only those with the code can join now' ); },
 		room( v ) { save( 'room', v.trim().slice( 0, 24 ) ); advertise(); },
 		color( c ) { me.color = c; save( 'color', c ); online?.setLook( look() ); ui.redraw(); },
-		fur( c ) { me.fur = hex( c ); save( 'fur', me.fur ); online?.setLook( look() ); ui.redraw(); },
+		dye( v ) { const [ part, c ] = v.split( ',' ); if ( part === 'stripe' ) save( 'stripe', me.stripe = hex( c ) ); else { me.dyes[ me.character ][ part ] = hex( c ); save( 'dyes', me.dyes ); } online?.setLook( look() ); ui.redraw(); },
 		character( c ) { me.character = known( c ); save( 'character', me.character ); online?.setLook( look() ); ui.redraw(); },
 		tune( v ) { const [ i, by ] = v.split( ',' ).map( Number ); retune( point( me.tune, i, by ) ); }, preset( i ) { retune( clean( PRESETS[ + i ]?.[ 1 ] ) ); },
 		async copy( _, b ) { const url = `${ location.origin }${ location.pathname }?join=${ online.code }`; try { await navigator.clipboard.writeText( url ); b.textContent = 'Copied'; } catch { prompt( 'Invite link:', url ); } },
 		kick( id ) { online?.kick( id ); }, ban( id ) { online?.kick( id, true ); }, unban( t ) { online?.unban( t ); }, end() { ui.menu( false ); online?.end(); }, pass( id ) { online?.passHost( id ); }, mute( id ) { voice?.mute( id ); }, talk( v ) { voice?.talk( v ); },
-		voiceOn() { const v = online.config.voice === false; online.setConfig( { voice: v } ); if ( ! online.config.public ) save( 'voice', v ); }, auto() { online.autoAccept = ! online.autoAccept; online.setConfig( { ask: ! online.autoAccept } ); },
+		voiceOn() { const v = online.config.voice === false; online.setConfig( { voice: v } ); save( online.config.public ? 'voicePublic' : 'voice', v ); }, auto() { online.autoAccept = ! online.autoAccept; online.setConfig( { ask: ! online.autoAccept } ); save( 'ask', ! online.autoAccept ); },
 		mic( v ) { if ( voice ) voice.input = v; save( 'mic', v ); }, voices( v ) { if ( voice ) voice.volume = v; save( 'voices', v ); },
-		track( i ) { opts( { track: + i } ); }, laps( n ) { opts( { laps: + n } ); }, speed( i ) { opts( { speed: + i } ); }, portals() { opts( { portals: ! state().opts.portals } ); }, cpus( by ) { opts( { cpus: ( state().opts.cpus ?? 0 ) + + by } ); }, fill() { opts( { fill: ! state().opts.fill } ); }, take() { G.take(); }, collide() { opts( { collide: ! state().opts.collide } ); }, start() { G.act( { type: 'start' } ); }, reset() { G.reset(); },
+		track( i ) { opts( { track: + i } ); }, laps( n ) { opts( { laps: + n } ); }, speed( i ) { opts( { speed: + i } ); }, portals() { opts( { portals: ! state().opts.portals } ); }, cpus( by ) { opts( { cpus: ( state().opts.cpus ?? 0 ) + + by } ); }, fill() { opts( { fill: ! state().opts.fill } ); }, salted() { opts( { salted: ! state().opts.salted } ); }, salts( by ) { opts( { salts: state().opts.salts + + by } ); }, take() { G.take(); }, collide() { opts( { collide: ! state().opts.collide } ); }, start() { G.act( { type: 'start' } ); }, reset() { G.reset(); },
 		again() { G.act( { type: 'lobby' } ); G.act( { type: 'start' } ); ui.menu( false ); }, lobby() { G.act( { type: 'lobby' } ); ui.menu( false ); }, resume() { ui.menu( false ); },
 		leave() { ui.menu( false ); if ( online ) online.leave(); else { G.act( { type: 'lobby' } ); G.stopped(); } }, title() { location.assign( location.pathname + ( outerPage() ? '?in=1' : '' ) ); },
 		chat( text ) { const t = online?.chat( text ); if ( t ) ui.say( myName(), t, me.color ); return t || ! online ? 0 : online.wait; },
