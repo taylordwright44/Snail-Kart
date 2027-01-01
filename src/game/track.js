@@ -7,6 +7,7 @@
 //     pads: [ { s, len, u?, w? } ]                speed pads (no u: right across)
 //     ice: [ { s, len, from?, to? } ]             tyres hardly hold there (from u to u: only there, a canal beside the way)
 //     rush: how much faster it lets them go down a drop, for how steep it is; and a third of that all along a still tube
+//     span: [ { s, len } ]                        a bridge: clear of the ground. under: lower than that it's deep in the ground, and the land above knows nothing of it
 //     high: m                                     over that it stands clear of the ground (q.off: so does whatever holds you)
 //     sea: [ { s, len, river? } ]                 no road but water, at height def.water: a boat there. A river: as high as the road would be, and faster
 //     air: [ { s, len } ]                         no road at all: it flies, up and down as well (T.top: how high)
@@ -75,7 +76,7 @@ export function createTrack( def ) {
 	S.forEach( ( q, i ) => { q.wet = within( waters, i * STEP, 14 ); q.flat = max( within( waters.map( ( w ) => ( { s: w.s - 45, len: w.len + 90 } ) ), i * STEP, 35 ), within( fields, i * STEP, 20 ) ); /* (and leans no more, some way before) */ q.aloft = within( airs.filter( ( a ) => ! a.w ), i * STEP, 1 ) > 0; q.brink = within( opens, i * STEP, 1 ) > 0; q.coast = within( coasters, i * STEP, 16 ); q.meadow = within( fields, i * STEP, 1 ) > 0; q.flow = within( rivers, i * STEP, 14 ); /* (a river lies as its road does, and carries them down) */ const w = within( still, i * STEP, 14 ); q.p[ 1 ] += ( ( def.water ?? 0 ) - q.p[ 1 ] ) * w * w * ( 3 - 2 * w ); } );
 	// ---- the way it goes, and leaning into its bends
 	for ( let i = 0; i < N; i ++ ) S[ i ].f = unit( [ 0, 1, 2 ].map( ( c ) => near( i + 1 ).p[ c ] - near( i - 1 ).p[ c ] ) );
-	S.forEach( ( q, i ) => { let k = 0; for ( let j = - 8; j <= 8; j ++ ) k += near( i + j ).up[ 1 ] < 0.96 ? 1 / 17 : 0; q.tip = k; q.ride = max( k, q.coast, within( chains, i * STEP, 16 ) ); /* (a road on a chain holds them from its first link) */ q.off = q.ride > 0 || ( q.wet >= 1 && ! q.flow ) || q.aloft || q.brink || q.p[ 1 ] > ( def.high ?? Infinity ); } );
+	S.forEach( ( q, i ) => { let k = 0; for ( let j = - 8; j <= 8; j ++ ) k += near( i + j ).up[ 1 ] < 0.96 ? 1 / 17 : 0; q.tip = k; q.ride = max( k, q.coast, within( chains, i * STEP, 16 ) ); /* (a road on a chain holds them from its first link) */ q.under = q.p[ 1 ] < ( def.under ?? - Infinity ); q.off = q.under || q.ride > 0 || within( def.span ?? [], i * STEP, 1 ) > 0 || ( q.wet >= 1 && ! q.flow ) || q.aloft || q.brink || q.p[ 1 ] > ( def.high ?? Infinity ); } );
 	const bend = S.map( ( q, i ) => { const a = near( i - 3 ).f, b = near( i + 3 ).f, r = unit( cross( q.f, q.up ) ); return dot( [ 0, 1, 2 ].map( ( c ) => b[ c ] - a[ c ] ), r ) / ( 6 * STEP ); } );
 	S.forEach( ( q, i ) => {
 
@@ -85,7 +86,7 @@ export function createTrack( def ) {
 		q.r = [ 0, 1, 2 ].map( ( j ) => r[ j ] * c - up[ j ] * s ); q.n = [ 0, 1, 2 ].map( ( j ) => up[ j ] * c + r[ j ] * s ); q.w = q.p[ 3 ]; q.wall = q.w + VERGE + ( EDGE - VERGE ) * q.ride; if ( q.brink ) { q.wall = q.w + BRINK; if ( within( roofs, i * STEP, 0.01 ) > 0 ) q.wall = q.w + VERGE + ( BRINK - VERGE ) * eased( i * STEP ); }
 		// (how hard it's pulled to the road, of the usual: by its weight, or held)
 		q.pull = q.ride > 0 ? 1 : q.n[ 1 ];
-		const c1 = curled( i * STEP ); q.bend = 0; if ( c1 ) { q.bend = c1.k / c1.r; q.wall = Math.PI * c1.r; q.still = c1.still; q.ride = max( q.ride, min( 1, c1.k * 4 ) ); q.pull = q.pull + ( 1 - q.pull ) * q.ride; if ( c1.k > 0.02 ) q.off = true; } if ( within( bouncy, i * STEP, 1 ) > 0 ) q.off = true;
+		const c1 = curled( i * STEP ); q.bend = 0; if ( c1 ) { q.bend = c1.k / c1.r; q.wall = Math.PI * c1.r; q.still = c1.still; q.ride = max( q.ride, min( 1, c1.k * 4 ) ); q.pull = q.pull + ( 1 - q.pull ) * q.ride; if ( c1.k > 0.02 ) q.off = true; } if ( within( bouncy, i * STEP, 1 ) > 0 ) q.off = true; if ( q.f[ 1 ] > 0.2 && within( ( def.shaft ?? [] ).map( ( w ) => ( { s: w.s - 50, len: w.len + 60 } ) ), i * STEP, 1 ) > 0 ) q.still = true; /* (up a shaft: what's under them blows them out of it) */
 
 	} );
 	S.forEach( ( q, i ) => { const a = near( i - 3 ).f, b = near( i + 3 ).f, d = [ 0, 1, 2 ].map( ( c ) => ( b[ c ] - a[ c ] ) / ( 6 * STEP ) ); q.kr = dot( d, q.r ); q.kv = dot( d, q.n ); } );

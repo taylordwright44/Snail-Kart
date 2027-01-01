@@ -71,9 +71,11 @@ export function createWindView( scene, T ) {
 	const ships = T.blimps.map( ( q ) => { const o = new THREE.Group(); add( body, mat, true, o ); for ( const d of [ - 1, 1 ] ) { const b = add( spin, mat, false, o ); b.scale.setScalar( 1.5 ); b.position.set( d * 3.4, - 5.2, - 3.2 ); spins.push( { b, v: 22 } ); } o.traverse( ( m ) => { m.frustumCulled = false; } ); root.add( o ); return { q, o }; } );
 	// ---- its bombs: falling, the ring they'll land in, the flash
 	const shell = mergeGeometries( [ ball( 1, 0, 0, 0, 0x2a2f3c, 1, 1.25, 1 ), solid( new THREE.TorusGeometry( 0.98, 0.1, 6, 24 ).rotateX( PI / 2 ), 0xf4583e ), cyl( 0.34, 0.2, 0.7, 0, 1.5, 0, 0x2a2f3c ), ...[ 0, 1, 2, 3 ].map( ( i ) => solid( new THREE.BoxGeometry( 0.1, 0.9, 0.75 ).translate( 0, 1.7, 0.5 ).rotateY( i * PI / 2 ), 0xffc93d ) ) ] );
+	// (or a rock out of the sky, all alight, its fire behind it)
+	const rock = bombs.some( ( q ) => q.look ) ? mergeGeometries( [ plain( part( BITS.lump( 1.5, 9, 2 ), 0x5a3438, 0 ) ), ...[ [ 0.4, 0.5 ], [ 2.4, - 0.5 ], [ 4.4, 0.3 ] ].map( ( [ a, y ] ) => ball( 0.62, Math.sin( a ) * 1.05, y, Math.cos( a ) * 1.05, 0xff7a1a ) ), cyl( 0.05, 1.5, 7.5, 0, 4.1, 0, 0xff6a14, 9 ), cyl( 0.05, 0.95, 5, 0, 3.1, 0, 0xffd24a, 9 ) ] ) : null, hot = toon( { rim: 0.3, colorNode: attribute( 'color', 'vec3' ) } ); hot.emissiveNode = hot.emissiveNode.add( attribute( 'color', 'vec3' ).mul( attribute( 'color', 'vec3' ).r.sub( 0.5 ).max( 0 ).mul( 1.6 ) ) );
 	const drops = bombs.map( ( q ) => {
 
-		const m = add( shell ), k = uniform( 0 ), on = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, side: THREE.DoubleSide } ), d = uv().sub( 0.5 ).length().mul( 2 ), edge = smoothstep( 0.82, 0.86, d ).mul( smoothstep( 1, 0.97, d ) ), closing = smoothstep( 0.07, 0.03, d.sub( k.oneMinus() ).abs() );
+		const m = q.look ? add( rock, hot ) : add( shell ), k = uniform( 0 ), on = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, side: THREE.DoubleSide } ), d = uv().sub( 0.5 ).length().mul( 2 ), edge = smoothstep( 0.82, 0.86, d ).mul( smoothstep( 1, 0.97, d ) ), closing = smoothstep( 0.07, 0.03, d.sub( k.oneMinus() ).abs() );
 		on.colorNode = vec4( mix( vec3( 1, 0.2, 0.1 ), vec3( 1, 0.85, 0.2 ), closing ), edge.max( closing ).max( step( d, 0.98 ).mul( 0.28 ) ).mul( step( d, 1 ) ) ); on.mrtNode = mrt( { normal: vec4( normalView, 0 ) } );
 		const r = add( new THREE.CircleGeometry( q.r, 36 ).rotateX( - PI / 2 ), on, false ); r.receiveShadow = false; stand( T, r, q.s, q.u, 0.14 + ( T.floor( q.s, q.u ) ?? 0 ) );
 		const f = add( new THREE.IcosahedronGeometry( 1, 2 ), bang, false ); f.receiveShadow = false; stand( T, f, q.s, q.u, 1 ); f.visible = false; return { q, m, r, k, f, h: T.floor( q.s, q.u ) ?? 0 };
@@ -94,7 +96,7 @@ export function createWindView( scene, T ) {
 			for ( const { q, m, r, k, f, h } of drops ) {
 
 				const w = T.where( q, t, spot ), fell = w.t / FALL, close = near( r, 300 ); m.visible = close && fell < 1; r.visible = close && fell < 1; f.visible = close && fell >= 1 && w.t < FALL + BLAST; k.value = Math.min( 1, fell );
-				if ( m.visible ) { stand( T, m, q.s, q.u, h + Math.max( 0.6, w.h ) ); m.rotateX( Math.PI ); m.rotateY( now * 3 ); m.scale.setScalar( 1.05 ); } if ( f.visible ) { const e = ( w.t - FALL ) / BLAST; f.scale.setScalar( q.r * ( 0.35 + 0.75 * Math.sqrt( e ) ) ); }
+				if ( m.visible ) { stand( T, m, q.s, q.u, h + Math.max( 0.6, w.h ) ); if ( q.look ) { m.rotateX( - 0.3 ); m.position.addScaledVector( Z, - w.h * 0.3 ); } else m.rotateX( Math.PI ); m.rotateY( now * 3 ); m.scale.setScalar( 1.05 ); } if ( f.visible ) { const e = ( w.t - FALL ) / BLAST; f.scale.setScalar( q.r * ( 0.35 + 0.75 * Math.sqrt( e ) ) ); }
 
 			}
 

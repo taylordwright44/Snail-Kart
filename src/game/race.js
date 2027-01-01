@@ -1,7 +1,7 @@
 // The race everyone shares: which track, the clock, who's in and how fast. One machine runs it (session.js picks which, and hands
 // it on when that player tabs out); the others copy it. No three.js.
 //
-//   const M = createRace( { roster: () => [ { id, active } ], tracks: n, colors: () => [ … ] } )     (colors: what CPUs may have, one each; none, no CPUs)
+//   const M = createRace( { roster: () => [ { id, active } ], tracks: n, later, colors: () => [ … ] } )     (later: as routeOf has it; colors: what CPUs may have, one each; none, no CPUs)
 //   M.update( dt )     every frame          M.state            { phase, t, n, opts, players: { id: { done, best } }, … }
 //   M.act( from, a, { ownerId } )           something a player asks for or did:
 //        { type: 'opts', opts } { type: 'start' } { type: 'end' } { type: 'lobby' }      (the host's)
@@ -21,17 +21,19 @@ import { MAX_PLAYERS } from './name.js';
 import { MOST, cpuId } from './rivals.js';
 export const READY = 4, HURRY = 40, LAPS = [ 1, 3, 5 ], SPEEDS = [ [ 'Slow', 0.8 ], [ 'Normal', 1 ], [ 'Fast', 1.25 ], [ 'Turbo', 1.5 ] ]; // s (HURRY: what's left for the others once someone's in)
 const LONG = 900;
-/** the track each lap is on: every other one somewhere else, picked at random, never the same twice running */
-export function routeOf( { track, laps, portals }, tracks, rand = Math.random ) {
+/** the track each lap is on: every other one somewhere else, picked at random, never the same twice running. later: { track: [ then, last ] }: one that
+changes as the race goes on. Its last lap of more than one is always on last; then, on the one in the middle; neither's ever somewhere to end up by chance */
+export function routeOf( { track, laps, portals }, tracks, rand = Math.random, later = {} ) {
 
-	let was = track; const others = () => { const all = Array.from( { length: tracks }, ( _, i ) => i ).filter( ( i ) => i !== track ), fresh = all.filter( ( i ) => i !== was ); return fresh.length ? fresh : all; };
-	return Array.from( { length: laps }, ( _, i ) => { if ( ! portals || i % 2 === 0 || i === laps - 1 || tracks < 2 ) return track; const o = others(); return was = o[ Math.floor( rand() * o.length ) ]; } );
+	const hidden = new Set( Object.values( later ).flat() ), open = Array.from( { length: tracks }, ( _, i ) => i ).filter( ( i ) => ! hidden.has( i ) ), [ then, last ] = later[ track ] ?? [ track, track ], home = ( i ) => ( laps < 2 || i === 0 ? track : i === laps - 1 ? last : i < ( laps - 1 ) / 2 ? track : then );
+	let was = track; const others = () => { const all = open.filter( ( i ) => i !== track ), fresh = all.filter( ( i ) => i !== was ); return fresh.length ? fresh : all; };
+	return Array.from( { length: laps }, ( _, i ) => { if ( ! portals || i % 2 === 0 || i === laps - 1 || open.length < 2 ) return home( i ); const o = others(); return was = o[ Math.floor( rand() * o.length ) ]; } );
 
 }
 
-export function createRace( { roster, tracks = 1, wait = 0, colors = () => [], color = () => '#cccccc', most = MAX_PLAYERS } ) {
+export function createRace( { roster, tracks = 1, later = {}, wait = 0, colors = () => [], color = () => '#cccccc', most = MAX_PLAYERS } ) {
 
-	let S = { tick: 0, phase: 'lobby', t: 0, n: 0, end: LONG, opts: { track: 0, laps: 3, speed: 1, portals: true, collide: true, cpus: 0, fill: true, salted: true, salts: SALTS }, route: [ 0 ], next: [ 0 ], hold: false, held: 0, players: {} }, acc = 0; S.next = routeOf( S.opts, tracks );
+	let S = { tick: 0, phase: 'lobby', t: 0, n: 0, end: LONG, opts: { track: 0, laps: 3, speed: 1, portals: true, collide: true, cpus: 0, fill: true, salted: true, salts: SALTS }, route: [ 0 ], next: [ 0 ], hold: false, held: 0, players: {} }, acc = 0; S.next = routeOf( S.opts, tracks, Math.random, later );
 	const fresh = () => ( { done: null, best: null } ), under = () => S.phase === 'race' || S.phase === 'final';
 	const M = { running: false, changed: false };
 	const go = ( phase ) => { S.phase = phase; S.t = 0; M.changed = true; };
@@ -72,8 +74,8 @@ export function createRace( { roster, tracks = 1, wait = 0, colors = () => [], c
 			const me = Object.hasOwn( S.players, from ) ? S.players[ from ] : null, host = from === ownerId, racing = me && S.phase === 'race' && a.n === S.n && ! me.late && me.done === null && Number.isFinite( a.t ) && a.t > 0;
 			switch ( a.type ) {
 
-				case 'opts': { if ( ! host || S.phase !== 'lobby' ) return false; const o = { ...S.opts, ...a.opts }, was = S.opts; S.opts = { track: Number.isInteger( o.track ) && o.track >= 0 && o.track < tracks ? o.track : 0, laps: LAPS.includes( o.laps ) ? o.laps : 3, speed: Number.isInteger( o.speed ) && SPEEDS[ o.speed ] ? o.speed : 1, portals: o.portals !== false, collide: o.collide !== false, cpus: Number.isInteger( o.cpus ) ? Math.max( 0, Math.min( MOST, o.cpus ) ) : 0, fill: o.fill !== false, salted: o.salted !== false, salts: Number.isInteger( o.salts ) ? Math.max( 0, Math.min( SALTS_MOST, o.salts ) ) : SALTS }; S.route = [ S.opts.track ]; if ( [ 'track', 'laps', 'portals' ].some( ( k ) => was[ k ] !== S.opts[ k ] ) ) S.next = routeOf( S.opts, tracks ); break; }
-				case 'start': if ( ! host || ( S.phase !== 'lobby' && S.phase !== 'final' ) ) return false; S.n ++; S.end = LONG; S.route = S.next; S.next = routeOf( S.opts, tracks ); S.held = 0; {
+				case 'opts': { if ( ! host || S.phase !== 'lobby' ) return false; const o = { ...S.opts, ...a.opts }, was = S.opts; S.opts = { track: Number.isInteger( o.track ) && o.track >= 0 && o.track < tracks && ! Object.values( later ).some( ( l ) => l.includes( o.track ) ) ? o.track : 0, laps: LAPS.includes( o.laps ) ? o.laps : 3, speed: Number.isInteger( o.speed ) && SPEEDS[ o.speed ] ? o.speed : 1, portals: o.portals !== false, collide: o.collide !== false, cpus: Number.isInteger( o.cpus ) ? Math.max( 0, Math.min( MOST, o.cpus ) ) : 0, fill: o.fill !== false, salted: o.salted !== false, salts: Number.isInteger( o.salts ) ? Math.max( 0, Math.min( SALTS_MOST, o.salts ) ) : SALTS }; S.route = [ S.opts.track ]; if ( [ 'track', 'laps', 'portals' ].some( ( k ) => was[ k ] !== S.opts[ k ] ) ) S.next = routeOf( S.opts, tracks, Math.random, later ); break; }
+				case 'start': if ( ! host || ( S.phase !== 'lobby' && S.phase !== 'final' ) ) return false; S.n ++; S.end = LONG; S.route = S.next; S.next = routeOf( S.opts, tracks, Math.random, later ); S.held = 0; {
 
 					// (the CPUs in front, everyone else behind them)
 					const was = S.players, people = roster(), hues = colors(), many = Math.max( 0, Math.min( S.opts.cpus, hues.length, most - people.length ) ); S.players = {};

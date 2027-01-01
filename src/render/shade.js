@@ -7,7 +7,7 @@ const C = ( v ) => uniform( new THREE.Color( v ) );
 /** what a theme sets (themes.js) */
 export const U = {
 	sunDir: uniform( new THREE.Vector3( 0.4, 0.7, 0.3 ).normalize() ), sunCol: C( 0xfff0d0 ), zenith: C( 0x3f86d6 ), horizon: C( 0xcfe6f2 ),
-	golden: uniform( 0 ), cover: uniform( 0.5 ), time: uniform( 0 ), haze: uniform( 420 ), mottle: uniform( 1 ), cool: uniform( 0 ), stars: uniform( 0 ), aurora: uniform( 0 ), moon: uniform( 0 ), lume: uniform( 0 ), blocks: uniform( 0 ), dive: uniform( 0 ), near: uniform( 50 ), most: uniform( 0.92 ), late: uniform( 0 ), // (blocks: walls of cut stone; moon: how wide, rad; lume: how much what glows does; near: how far off the haze begins, m; most: as thick as it gets; late: how far on the day is, 0 … 1: night; cool: ground that's cloud, 1: its mottle's blue)
+	golden: uniform( 0 ), cover: uniform( 0.5 ), time: uniform( 0 ), haze: uniform( 420 ), mottle: uniform( 1 ), cool: uniform( 0 ), stars: uniform( 0 ), aurora: uniform( 0 ), moon: uniform( 0 ), lume: uniform( 0 ), blocks: uniform( 0 ), dive: uniform( 0 ), near: uniform( 50 ), most: uniform( 0.92 ), late: uniform( 0 ), gloom: uniform( 0 ), // (blocks: walls of cut stone; moon: how wide, rad; lume: how much what glows does; near: how far off the haze begins, m; most: as thick as it gets; late: how far on the day is, 0 … 1: night; cool: ground that's cloud, 1: its mottle's blue)
 	tileA: C( 0xffffff ), tileB: C( 0xffffff ), moveA: C( 0xffffff ), moveB: C( 0xffffff ), side: C( 0xffffff ), sideB: C( 0xffffff ), boost: C( 0xffffff ), boostB: C( 0xffffff ), rail: C( 0xffffff ), wall: C( 0xffffff ), bumper: C( 0xffffff ),
 	ice: C( 0xffffff ), iceB: C( 0xffffff ), pad: C( 0xffffff ), padB: C( 0xffffff ), cap: C( 0xffffff ), spot: C( 0xffffff ), stem: C( 0xffffff ), solar: C( 0xffffff ), solarB: C( 0xffffff ), rock: C( 0xffffff ), rockB: C( 0xffffff ),
 	spook: C( 0xffffff ), spookB: C( 0xffffff ), glow: C( 0xffffff ), road: C( 0x85899e ), roadB: C( 0x9397ac ),
@@ -53,6 +53,13 @@ export const mottled = ( base, p = positionWorld.xz ) => {
 	const m1 = mx_noise_float( vec3( p.mul( 0.4 ), 0.5 ) ), m2 = mx_noise_float( vec3( p.mul( 0.09 ), 2.5 ) );
 	const c = mix( base, mix( base.mul( vec3( 1.18, 1.14, 0.7 ) ).add( vec3( 0.04, 0.04, 0 ) ), base.mul( vec3( 0.8, 0.9, 1.04 ) ), U.cool ), smoothstep( 0.05, 0.45, m1.add( m2.mul( 0.6 ) ) ).mul( U.mottle.mul( 0.8 ) ) );
 	return mix( c, c.mul( vec3( 0.6, 0.78, 0.82 ) ), smoothstep( - 0.15, - 0.5, m1.mul( 0.5 ).add( m2 ) ).mul( U.mottle.mul( 0.7 ) ) );
+
+};
+/** lava: bright, slow, a dark skin in plates adrift on it ( p: m; hot: 0 … 1, where there's none of that, by its banks ) */
+export const molten = ( p, hot = float( 0 ), o = {} ) => {
+
+	const t = U.time, q = p.add( vec2( t.mul( 0.5 ), t.mul( 0.3 ) ) ), a = mx_noise_float( vec3( q.mul( 0.11 ), t.mul( 0.08 ) ) ), b = mx_noise_float( vec3( q.mul( 0.34 ), t.mul( 0.15 ).add( 4 ) ) ), seam = abs( a.add( b.mul( 0.45 ) ) ), plate = smoothstep( 0.06, 0.17, seam ).mul( hot.oneMinus() );
+	const c = mix( mix( color( 0xffd84a ), color( 0xff7a12 ), smoothstep( 0, 0.08, seam ) ), mix( color( 0xd8300a ), color( 0x7a1608 ), smoothstep( 0.2, 0.42, seam ) ), plate ), m = toon( { rim: 0, colorNode: c.mul( 0.25 ), ...o } ); m.emissiveNode = c.mul( 0.95 ); return m;
 
 };
 // a canyon's cliffs: layer on layer, each its own colour, not quite level
@@ -139,8 +146,9 @@ export const sky = ( dir, camPos ) => {
 	const lit = mix( vec3( 1, 0.99, 0.97 ), U.sunCol.mul( vec3( 1.05, 0.95, 0.9 ) ), U.golden.mul( 0.7 ) ), shade = mix( vec3( 0.66, 0.73, 0.86 ), vec3( 0.72, 0.55, 0.6 ), U.golden.mul( 0.8 ) );
 	const far = skyColor( normalize( vec3( dir.x, max( dir.y, 0.02 ).mul( 0.3 ), dir.z ) ) );
 	const cc = mix( mix( lit, shade, thick.mul( 0.85 ) ), far, smoothstep( 3000, 26000, t ).mul( 0.85 ) );
+	const cloud = mix( cc, mix( vec3( 0.2, 0.06, 0.05 ), vec3( 0.62, 0.17, 0.07 ), thick.oneMinus().mul( 0.7 ) ).add( far.mul( 0.25 ) ), U.gloom );
 	const base = skyColor( dir ).add( U.sunCol.mul( 6 ).mul( smoothstep( 0.9993, 0.9996, dot( dir, U.sunDir ) ) ) );
-	const m = moonlit( dir ), night = mix( base, cc, smoothstep( EDGE[ 0 ], EDGE[ 1 ], n ).mul( smoothstep( 0, 0.06, dir.y ) ) ).add( starry( dir ).mul( U.stars ) ).add( aurora( dir ) );
+	const m = moonlit( dir ), night = mix( base, cloud, smoothstep( EDGE[ 0 ], EDGE[ 1 ], n ).mul( smoothstep( 0, 0.06, dir.y ) ) ).add( starry( dir ).mul( U.stars ) ).add( aurora( dir ) );
 	const above = mix( night, vec3( 0 ), m.w ).add( m.xyz );
 	return mix( above, deepColor( dir ), U.dive );
 };

@@ -142,6 +142,8 @@ export const sound = {
 	puff( near ) { tone( 260, 60, 0.28, { type: 'sine', gain: 0.4 * near } ); tone( 1400, 300, 0.12, { gain: 0.08 * near } ); },
 	lamp() { [ 988, 1319, 1760 ].forEach( ( f, i ) => tone( f, f, 0.3, { type: 'sine', gain: 0.1, at: i * 0.05 } ) ); },
 	charged() { tone( 1175, 1175, 0.08, { type: 'sine', gain: 0.07 } ); },
+	/** a needle dragged off its record */
+	scratch() { tone( 900, 190, 0.16, { type: 'sawtooth', gain: 0.16 } ); tone( 260, 1500, 0.13, { type: 'sawtooth', gain: 0.15, at: 0.15 } ); tone( 1700, 90, 0.42, { type: 'sawtooth', gain: 0.18, at: 0.28 } ); tone( 70, 38, 1.1, { type: 'square', gain: 0.12, at: 0.62 } ); },
 	warp() { tone( 240, 1500, 0.4, { type: 'sine', gain: 0.22 } ); tone( 1500, 500, 0.35, { gain: 0.1, at: 0.12 } ); },
 	banana( big ) { tone( 880, 1320, 0.09, { gain: 0.18 } ); tone( 1320, 1760, 0.14, { gain: 0.16, at: 0.07 } ); if ( big ) { tone( 1760, 2217, 0.14, { gain: 0.16, at: 0.15 } ); tone( 2217, 2637, 0.22, { gain: 0.14, at: 0.23 } ); } },
 	haunt() { tone( 180, 420, 0.5, { type: 'sine', gain: 0.1 } ); tone( 186, 440, 0.55, { type: 'sine', gain: 0.1, at: 0.03 } ); },
@@ -151,6 +153,8 @@ export const sound = {
 	go() { tone( 1040, 1040, 0.4, { type: 'square', gain: 0.12 } ); },
 	goal() { [ 523, 659, 784, 1047, 1319 ].forEach( ( f, i ) => tone( f, f, 0.32, { gain: 0.2, at: i * 0.085 } ) ); },
 	/** a mine; near: 0 … 1 */
+	/** a pillar of fire, all at once: near 0 … 1 */
+	erupt( near ) { tone( 110, 46, 0.5, { type: 'sawtooth', gain: 0.12 * near } ); tone( 340, 900, 0.3, { type: 'sawtooth', gain: 0.05 * near } ); sound.boom( near * 0.35 ); },
 	boom( near ) {
 
 		if ( ! ctx || ctx.state !== 'running' ) return;

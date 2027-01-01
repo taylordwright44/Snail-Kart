@@ -1,6 +1,7 @@
 // The tracks: each a big one, laid out stretch by stretch (lay.js; what can be on one: course.js, track.js). u: + is right.
 import { createTrack } from './track.js';
 import { lay } from './lay.js';
+import { park } from './park.js';
 /** streams of wind, and hoops along the middle of each */
 const streams = ( winds, more = [] ) => ( { winds, hoops: [ ...more, ...winds.flatMap( ( q ) => { const n = Math.round( q.len / 44 ), l = []; for ( let i = 0; i <= n; i ++ ) { const k = 0.02 + 0.93 * i / n, a = Math.PI * 2 * ( q.turns ?? 0 ) * k, R = q.round ?? 0; l.push( { s: q.s + q.len * k, u: q.u + R * Math.sin( a ), h: q.h - R * Math.cos( a ) } ); } return l; } ) ] } );
 /** a burning hoop: off a ramp, or for who leaps from the water; one that stands in the water, to go through; mines, each at [ s, u ] */
@@ -752,8 +753,11 @@ export const TRACKS = [
 			{ go: 80, turn: 35, w: 10, coins: [ { s: 16, n: 12, u: 5 } ] },
 			{ go: 90, w: 10, y: 6, pads: [ { s: 8, len: 7 } ] }
 		], { w: 10, y: 6 } )
-	}
+	},
+	...park( lay ) // (the meadow, and what becomes of it)
 ];
+/** tracks that change as a race goes on: { track: [ what it is in the middle, on the last lap ] } */
+export const LATER = Object.fromEntries( TRACKS.flatMap( ( t, i ) => ( t.later ? [ [ i, t.later.map( ( n ) => i + n ) ] ] : [] ) ) );
 
 
 const made = new Map();

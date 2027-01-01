@@ -23,6 +23,27 @@ export const THEMES = {
 		trees: [ 'round', 'round', 'round', 'pine', 'pine' ], thick: 0.02, flowers: [ 0xe83a2f, 0xffd23f, 0xffffff, 0x4f7ff0, 0xa56be8, 0xff7fb0 ], leaves: [ 0x5f9e38, 0x7fb53e, 0x4c8a3a, 0x93b847 ], pines: [ 0x2c6a3c, 0x37763f ],
 		tiles: { tileA: 0x3fb6e8, tileB: 0xe9f7ff, moveA: 0xff9d2e, moveB: 0xffe3ab, side: 0x2b6fb0, rail: 0xffd23f, wall: 0xf25c54, bumper: 0xff4d8d }
 	},
+	park: { // (a meadow with sheep on it, under high hills; and, below, what becomes of it as the race goes on: park.js, park-view.js)
+		sun: [ 0.45, 0.72, 0.35 ], sunCol: 0xffebc0, strength: 3.1, zenith: 0x1c6ae0, horizon: 0xc6e8fa, golden: 0.04, cover: 0.49, haze: 620, fill: [ 0xa8cff5, 0x6a7a4a, 1.4 ], song: 'meadow',
+		ground: 0x5b9a35, rock: 0x8a8f86, cap: 0xf4f8ff, capAt: 130, grass: 0x6aa83a, many: 560, sea: [ 0x7fdccb, 0x3aa9d8, 0x2376c4 ], shore: 0xd8c68a,
+		trees: [ 'round', 'round', 'round', 'round', 'pine', 'pine', 'pine', 'bush', 'bush', 'bale' ], sizes: { round: [ 2.8, 0.9, 1.8 ], pine: [ 2.2, 0.9, 1.9 ], bush: [ 1.2, 0.9, 1.7 ], bale: [ 1.2, 0.9, 1.3 ] },
+		leaves: [ 0x5f9e38, 0x7fb53e, 0x4c8a3a, 0x93b847 ], tints: { pine: [ 0x2c6a3c, 0x37763f ] },
+		tiles: { road: 0x8a8d96, roadB: 0x969aa4, moveA: 0x9a6a3c, moveB: 0xc4935a, side: 0x7a5a3a, sideB: 0x8f6c48, wall: 0x3f9a5a, rail: 0xfff3dd }
+	},
+	uneasy: {
+		sun: [ 0.45, 0.4, 0.35 ], sunCol: 0xffcc9a, strength: 2.9, zenith: 0x6a5f9e, horizon: 0xffb98a, golden: 0.34, cover: 0.56, haze: 460, fill: [ 0xd8b4c0, 0x7a6a4a, 1.4 ], song: 'meadow', slow: 0.84,
+		ground: 0x7f9638, rock: 0x8a7f78, cap: 0xf4e0d8, capAt: 130, grass: 0x8f9c3a, many: 560, sea: [ 0xa8c49a, 0x6f9a8c, 0x4f7686 ], shore: 0xc8ac78,
+		trees: [ 'round', 'round', 'round', 'round', 'pine', 'pine', 'pine', 'bush', 'bush', 'bale' ], sizes: { round: [ 2.8, 0.9, 1.8 ], pine: [ 2.2, 0.9, 1.9 ], bush: [ 1.2, 0.9, 1.7 ], bale: [ 1.2, 0.9, 1.3 ] },
+		leaves: [ 0x9a8f38, 0xc08a34, 0x8a7a34, 0xb86a30 ], tints: { pine: [ 0x4c6238, 0x5a6a3a ] },
+		tiles: { road: 0x8a848c, roadB: 0x969098, moveA: 0x8f5f38, moveB: 0xb88350, side: 0x7a5a3a, sideB: 0x8f6c48, wall: 0xc98a2e, rail: 0xfff3dd }
+	},
+	hell: { // (cracks: of light, all over the ground; lava: its sea; gloom: how dark its clouds are)
+		sun: [ 0.45, 0.42, 0.35 ], sunCol: 0xffc8a4, strength: 2.9, zenith: 0x3a0610, horizon: 0xf4501c, golden: 0.16, cover: 0.58, gloom: 1, haze: 560, fill: [ 0xd09aa0, 0x7a3a3c, 1.5 ], cracks: true, lava: true,
+		ground: 0x4a2a26, rock: 0x3a2428, cap: 0x2a1a1e, capAt: 130, grass: 0x6a2f22, blades: 0.5, many: 560, sea: [ 0xffd23a, 0xff8a1a, 0xf0480c ], shore: 0x6a2a1a,
+		trees: [ 'burnt', 'burnt', 'burnt', 'burnt', 'spire', 'spire', 'spire', 'cinders', 'cinders', 'bale' ], sizes: { burnt: [ 2.8, 0.9, 1.8 ], spire: [ 2.2, 0.9, 1.9 ], cinders: [ 1.2, 0.9, 1.7 ], bale: [ 1.2, 0.9, 1.3 ] },
+		leaves: [ 0x3a2024, 0x2e1a20, 0x4a2620 ], tints: {},
+		tiles: { road: 0x6e6870, roadB: 0x7a747e, moveA: 0x4a2c26, moveB: 0x6a3c2e, side: 0x3a1c1c, sideB: 0x4a2622, wall: 0xc81e14, rail: 0xffb02e, field: 0x5a2e24, boost: 0x1fb8ff, boostB: 0xe8fbff, pad: 0x1fb8ff, padB: 0xe8fbff }
+	},
 	canyon: {
 		sun: [ - 0.6, 0.36, 0.5 ], sunCol: 0xffc98a, strength: 3.1, zenith: 0x1f74dc, horizon: 0xe9e4da, golden: 0.12, mottle: 0.5, cover: 0.44, haze: 620, fill: [ 0xd0d0e0, 0x8a6a4a, 1.4 ], strata: 1, many: 520, // (canyon-view.js)
 		ground: 0xd9a868, rock: 0xb0563a, cap: 0xdf9a5e, capAt: 60, grass: 0xb9a04a, land: 'mesas', sizes: { cactus: [ 1.7, 0.8, 1.7 ], bush: [ 1.2, 0.8, 1.5 ], rock: [ 3.4, 0.4, 1 ] }, tints: { rock: [ 0xb0563a, 0xc26a44, 0xd98148 ], bush: [ 0x9a8a3e, 0xb39a48, 0x7f8f46 ] },

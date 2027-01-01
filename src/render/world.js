@@ -2,13 +2,13 @@
 //   landOf( T )        → { heightAt( x, z ), away( x, z ) (m from the middle of the road), lake }     no graphics: the tests ask it too
 //   yield* growWorld( scene, T, theme )  → { update( camera position ) }
 import * as THREE from 'three/webgpu';
-import { attribute, color, float, max, mix, mrt, vec2, vec3, vec4, dot, pow, sin, step, smoothstep, mx_noise_float, positionGeometry, positionLocal, positionWorld, normalGeometry, normalView, cameraViewMatrix } from 'three/tsl';
+import { attribute, color, float, max, mix, mrt, vec2, vec3, vec4, dot, pow, sin, step, smoothstep, mx_noise_float, positionGeometry, positionLocal, positionWorld, normalGeometry, normalView, cameraViewMatrix, cameraPosition } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createNoise3, fbm, ridged, mulberry32 } from './noise.js';
 import { funnelOf } from '../game/whirl.js';
 import { mountainOf } from './mountain.js';
 import { KINDS } from './props.js';
-import { U, toon, mottled, strata, sway } from './shade.js';
+import { U, toon, mottled, molten, strata, sway } from './shade.js';
 import { createSights, spotsOf, LOG } from './sights.js';
 import { shared } from './share.js';
 import { CLOUDS, createClouds } from './skies.js';
@@ -17,9 +17,10 @@ import { growCity } from './city-view.js';
 
 const geos = {}; // (the shapes of what stands about: the same ones on every track)
 const CELL = 4, SHORE = 1.5, PIECES = 7, OUT = 90, FAR = 1100, WATER = - 0.9, STREET = - 1.6;
+export const MAW = 21; // m: how wide a shaft into the ground is, from its middle
 const ease = ( a, b, v ) => { const t = Math.min( 1, Math.max( 0, ( v - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
 
-const boxOf = ( T ) => { const box = { x0: Infinity, x1: - Infinity, z0: Infinity, z1: - Infinity }; for ( const q of T.S ) { box.x0 = Math.min( box.x0, q.p[ 0 ] ); box.x1 = Math.max( box.x1, q.p[ 0 ] ); box.z0 = Math.min( box.z0, q.p[ 2 ] ); box.z1 = Math.max( box.z1, q.p[ 2 ] ); } return box; };
+const boxOf = ( T ) => { const box = { x0: Infinity, x1: - Infinity, z0: Infinity, z1: - Infinity }; for ( const q of T.S ) { if ( q.under ) continue; box.x0 = Math.min( box.x0, q.p[ 0 ] ); box.x1 = Math.max( box.x1, q.p[ 0 ] ); box.z0 = Math.min( box.z0, q.p[ 2 ] ); box.z1 = Math.max( box.z1, q.p[ 2 ] ); } return box; };
 export function landOf( T ) {
 
 	if ( T.theme === 'sky' ) return { heightAt: () => CLOUDS, away: () => 72, clear: () => 60, lake: () => 9, box: boxOf( T ), spots: [] }; // (none: clouds, far down)
@@ -29,7 +30,7 @@ export function landOf( T ) {
 	if ( T.theme === 'casino' ) return { heightAt: () => STREET, away: () => 72, clear: () => 60, lake: () => 9, box: boxOf( T ), spots: [] }; // (a city's streets, flat, under it all)
 
 	const n = createNoise3( T.def.seed ?? 21 ), G = 36, cells = new Map(), key = ( i, j ) => i * 4096 + j;
-	const hill = mountainOf( T ), within = ( i ) => hill !== null && hill.under( i * T.STEP ); // (a road through a mountain: the land goes over it)
+	const hill = mountainOf( T ), within = ( i ) => T.S[ i ].under || hill !== null && hill.under( i * T.STEP ); // (a road through a mountain: the land goes over it)
 	T.S.forEach( ( q, i ) => { if ( within( i ) ) return; const k = key( Math.floor( q.p[ 0 ] / G ) + 500, Math.floor( q.p[ 2 ] / G ) + 500 ); if ( ! cells.has( k ) ) cells.set( k, [] ); cells.get( k ).push( i ); } );
 	const box = boxOf( T );
 	// (all that's in the 5 × 5 cells about one, put together once)
@@ -41,7 +42,7 @@ export function landOf( T ) {
 		return best === null ? null : { q: T.S[ best ], d: d2, clear: far, i: best };
 
 	};
-	const lows = new Map(), low = ( x, y, z, w, slope ) => { if ( y > 30 ) return; const k = key( Math.floor( x / G ) + 500, Math.floor( z / G ) + 500 ); ( lows.get( k ) ?? lows.set( k, [] ).get( k ) ).push( [ x, y, z, w, slope ] ); };
+	const lows = new Map(), low = ( x, y, z, w, slope ) => { if ( y > 30 || y < ( T.def.under ?? - Infinity ) ) return; const k = key( Math.floor( x / G ) + 500, Math.floor( z / G ) + 500 ); ( lows.get( k ) ?? lows.set( k, [] ).get( k ) ).push( [ x, y, z, w, slope ] ); };
 	// (where there's nothing to stop anyone falling, or no road for so far: a drop, deeper toward its middle. Under a pit, out of its way)
 	const drop = ( s, len, most, w ) => { for ( let a = 0; a <= len; a ++ ) { const [ x, y, z ] = T.place( s + a, 0, 0 ); low( x, y - Math.min( most, 3 + 0.8 * Math.min( a, len - a ) ), z, w + 2, 1.5 ); } };
 	for ( const q of T.opens ) drop( q.s, q.len, 14, T.wall( q.s + q.len / 2 ) ); for ( const q of T.holes ) if ( q.w > 50 ) drop( q.s, q.len, 9, T.wall( q.s ) ); else for ( let a = 0; a <= q.len; a ++ ) { const [ x, y, z ] = T.place( q.s + a, q.u, 0 ); low( x, y - 3.4, z, q.w + 6, 1.5 ); }
@@ -58,8 +59,10 @@ export function landOf( T ) {
 	const L = T.def.lake, c = L && T.at( L.s ), lake = L ? ( x, z ) => { const X = x - c.x, Z = z - c.z, along = X * c.f[ 0 ] + Z * c.f[ 2 ], over = X * c.r[ 0 ] + Z * c.r[ 2 ]; return Math.hypot( along / ( L.rz + Math.max( 0, Math.abs( over ) - 14 ) * 0.7 ), over / L.rx ); } : () => 9;
 	const water = T.def.water, mesas = T.theme === 'canyon', bank = ( x, z ) => { const r = near( x, z, true ); return r?.q.flow ? r.clear : 99; }; // (a sea's level, or none; how far from a river)
 	// (a sea with a road along its bottom: dug out deep about that)
-	const pits = new Map(), DIG = 160, abyss = water === undefined ? [] : T.S.filter( ( q, i ) => i % 6 === 0 && q.p[ 1 ] < water - 6 ), floorAt = ( x, z ) => { let d2 = DIG * DIG; const a = Math.floor( x / DIG ), b = Math.floor( z / DIG ); for ( let i = a - 1; i <= a + 1; i ++ ) for ( let j = b - 1; j <= b + 1; j ++ ) for ( const p of pits.get( key( i + 500, j + 500 ) ) ?? [] ) d2 = Math.min( d2, ( p[ 0 ] - x ) ** 2 + ( p[ 2 ] - z ) ** 2 ); return ease( DIG, 50, Math.sqrt( d2 ) ); };
+	const pits = new Map(), DIG = 160, abyss = water === undefined ? [] : T.S.filter( ( q, i ) => i % 6 === 0 && ! q.under && q.p[ 1 ] < water - 6 ), floorAt = ( x, z ) => { let d2 = DIG * DIG; const a = Math.floor( x / DIG ), b = Math.floor( z / DIG ); for ( let i = a - 1; i <= a + 1; i ++ ) for ( let j = b - 1; j <= b + 1; j ++ ) for ( const p of pits.get( key( i + 500, j + 500 ) ) ?? [] ) d2 = Math.min( d2, ( p[ 0 ] - x ) ** 2 + ( p[ 2 ] - z ) ** 2 ); return ease( DIG, 50, Math.sqrt( d2 ) ); };
 	for ( const { p } of abyss ) { const k = key( Math.floor( p[ 0 ] / DIG ) + 500, Math.floor( p[ 2 ] / DIG ) + 500 ); ( pits.get( k ) ?? pits.set( k, [] ).get( k ) ).push( p ); }
+	// (a river under a bridge, out to both sides of it)
+	const gorge = T.def.gorge ? { ...T.at( T.def.gorge.s ), ...T.def.gorge } : null; if ( gorge ) { const p = T.at( gorge.s ); gorge.x = p.x + p.f[ 0 ] * ( gorge.on ?? 0 ); gorge.z = p.z + p.f[ 2 ] * ( gorge.on ?? 0 ); }
 	const heightAt = ( x, z ) => {
 
 		const out = Math.hypot( Math.max( box.x0 - x, 0, x - box.x1 ), Math.max( box.z0 - z, 0, z - box.z1 ) );
@@ -82,6 +85,7 @@ export function landOf( T ) {
 
 		}
 		for ( const [ X, Y, Z, W, k ] of below( x, z ) ) y = Math.min( y, Y + Math.max( 0, Math.sqrt( ( X - x ) * ( X - x ) + ( Z - z ) * ( Z - z ) ) - W ) * k ); // (and never up through where it's off it)
+		if ( gorge ) { const X = x - gorge.x, Z = z - gorge.z, u = X * gorge.r[ 0 ] + Z * gorge.r[ 2 ], e = Math.abs( X * gorge.f[ 0 ] + Z * gorge.f[ 2 ] - 16 * Math.sin( u * 0.011 ) * ease( 20, 120, Math.abs( u ) ) ), k = ease( gorge.long, gorge.long - 110, Math.abs( u ) ) * ( r ? ease( 4, 34, r.clear ) + ease( 40, 14, Math.abs( u ) ) * ( 1 - ease( 4, 34, r.clear ) ) : 1 ), half = gorge.half * ( 1 - 0.45 * ease( 40, 150, Math.abs( u ) ) ); y += ( Math.min( y, water - 7 + Math.max( 0, e - half + 9 ) * 1.5 ) - y ) * k; }
 		if ( hill ) y = hill.keep( x, z, y );
 		const w = lake( x, z ); if ( w < 1.6 ) y += ( - 4 - y ) * ease( 1.25, 0.95, w );
 		return y;
@@ -90,6 +94,9 @@ export function landOf( T ) {
 	return { heightAt, hill, water, bank, deep: abyss.length > 0, away: ( x, z ) => near( x, z )?.d ?? 72, clear: ( x, z ) => { let c = near( x, z )?.clear ?? 60; for ( const [ X, Z, w ] of ways ) c = Math.min( c, Math.hypot( X - x, Z - z ) - w ); return c; }, lake, box, n, spots };
 
 }
+
+/** where shafts go down into the ground, and come up out of it: { x, z, R } */
+export const mawsOf = ( T ) => T.def.shaft.map( ( q ) => { const o = T.at( q.s + q.len / 2 ); return { x: o.x, z: o.z, R: MAW, q, down: o.f[ 1 ] < 0 }; } );
 
 /** the same, a bit at a time: a generator, that yields wherever it can wait a while (ready.js) */
 export function* growWorld( scene, T, theme ) {
@@ -102,6 +109,8 @@ export function* growWorld( scene, T, theme ) {
 	const X = axis( box.x0, box.x1 ), Z = axis( box.z0, box.z1 ), pos = new Float32Array( X.length * Z.length * 3 ), col = new Float32Array( pos.length ), idx = [];
 	for ( const [ i, x ] of X.entries() ) { if ( i % 4 === 3 ) yield; Z.forEach( ( z, j ) => { const k = ( i * Z.length + j ) * 3; pos[ k ] = x; pos[ k + 1 ] = heightAt( x, z ); pos[ k + 2 ] = z; if ( i && j ) { const a = k / 3; idx.push( a - Z.length - 1, a - Z.length, a - 1, a - 1, a - Z.length, a ); } } ); }
 	yield;
+	// (no ground, nor anything on it, where a shaft goes down)
+	if ( T.def.shaft?.length ) { const maws = mawsOf( T ); let n1 = 0; for ( let t = 0; t < idx.length; t += 3 ) { let cx = 0, cz = 0; for ( let c = 0; c < 3; c ++ ) { cx += pos[ idx[ t + c ] * 3 ] / 3; cz += pos[ idx[ t + c ] * 3 + 2 ] / 3; } if ( maws.some( ( q ) => Math.hypot( q.x - cx, q.z - cz ) < q.R ) ) continue; for ( let c = 0; c < 3; c ++ ) idx[ n1 ++ ] = idx[ t + c ]; } idx.length = n1; }
 	const geo = new THREE.BufferGeometry(); geo.setAttribute( 'position', new THREE.BufferAttribute( pos, 3 ) ); geo.setIndex( idx ); geo.computeVertexNormals(); yield;
 	const nr = geo.attributes.normal, cc = new THREE.Color(), ground = new THREE.Color( theme.ground ), rock = new THREE.Color( theme.rock ), sand = new THREE.Color( theme.shore ?? 0xf2d98a ), sea3 = ( theme.sea ?? [ 0x58dcd2, 0x22b4dc, 0x1787cf ] ).map( ( c ) => color( c ) ), cap = new THREE.Color( theme.cap );
 	for ( let i = 0; i < nr.count; i ++ ) { if ( i % 8000 === 7999 ) yield; const y = pos[ i * 3 + 1 ], x = pos[ i * 3 ], z = pos[ i * 3 + 2 ], steep = ease( 0.84, 0.66, nr.getY( i ) ); cc.copy( ground ).lerp( rock, steep ).lerp( cap, ease( theme.capAt - 10, theme.capAt + 14, y + 14 * n( x * 0.03, 9, z * 0.03 ) ) * ( 1 - steep * 0.7 ) ); if ( water !== undefined ) cc.lerp( sand, ease( water + 3.4, water + 2.2, y + 0.5 * n( x * 0.08, 3, z * 0.08 ) ) ); if ( lake( x, z ) < 1.6 ) cc.lerp( sand, ease( WATER + 1.4, WATER + 0.7, y ) ); cc.toArray( col, i * 3 ); }
@@ -110,6 +119,7 @@ export function* growWorld( scene, T, theme ) {
 	const pieces = ( g, I, mat ) => { const P = g.attributes.position.array, W = Math.ceil( X.length / PIECES ), D = Math.ceil( Z.length / PIECES ), parts = new Map(); for ( let t = 0; t < I.length; t += 3 ) { const k = Math.floor( Math.floor( I[ t ] / Z.length ) / W ) * PIECES + Math.floor( I[ t ] % Z.length / D ); if ( ! parts.has( k ) ) parts.set( k, [] ); parts.get( k ).push( I[ t ], I[ t + 1 ], I[ t + 2 ] ); }
 		for ( const l of parts.values() ) { const q = new THREE.BufferGeometry(), b = new THREE.Box3(), v = new THREE.Vector3(); for ( const [ n, a ] of Object.entries( g.attributes ) ) q.setAttribute( n, a ); q.setIndex( l ); for ( const i of l ) b.expandByPoint( v.fromArray( P, i * 3 ) ); q.boundingBox = b; q.boundingSphere = b.getBoundingSphere( new THREE.Sphere() ); const m = new THREE.Mesh( q, mat ); m.receiveShadow = true; root.add( m ); } };
 	const earthy = toon( { rim: 0.1 } ); earthy.colorNode = mottled( attribute( 'color', 'vec3' ) ); if ( theme.strata ) earthy.colorNode = mix( earthy.colorNode, strata( positionWorld ), smoothstep( 0.9, 0.8, normalGeometry.y ).mul( smoothstep( 4, 7, positionWorld.y ) ) ); if ( theme.lume ) { geo.setAttribute( 'glow', new THREE.BufferAttribute( new Float32Array( nr.count * 3 ), 3 ) ); earthy.emissiveNode = earthy.emissiveNode.add( attribute( 'glow', 'vec3' ).mul( attribute( 'color', 'vec3' ).mul( 1.6 ).add( 0.12 ) ) ); }
+	if ( theme.cracks ) { const p = positionWorld.xz, far = smoothstep( 260, 90, positionWorld.sub( cameraPosition ).length() ), w = mx_noise_float( vec3( p.mul( 0.07 ), 3 ) ).add( mx_noise_float( vec3( p.mul( 0.21 ), 8 ) ).mul( 0.3 ) ).abs(); earthy.emissiveNode = earthy.emissiveNode.add( mix( vec3( 1, 0.16, 0.01 ), vec3( 1, 0.62, 0.12 ), smoothstep( 0.022, 0.006, w ) ).mul( smoothstep( 0.034, 0.018, w ) ).mul( smoothstep( - 0.1, 0.25, mx_noise_float( vec3( p.mul( 0.018 ), 5 ) ) ) ).mul( far ).mul( sin( U.time.mul( 1.3 ).add( p.x.mul( 0.05 ) ) ).mul( 0.15 ).add( 0.85 ) ) ); }
 	yield; pieces( geo, land.hill ? idx.filter( ( _, i ) => { const t = i - i % 3, a = idx[ t ] * 3, b = idx[ t + 1 ] * 3, c = idx[ t + 2 ] * 3; return ! ( Math.max( pos[ a + 1 ], pos[ b + 1 ], pos[ c + 1 ] ) - Math.min( pos[ a + 1 ], pos[ b + 1 ], pos[ c + 1 ] ) > 7 && land.hill.door( ( pos[ a ] + pos[ b ] + pos[ c ] ) / 3, ( pos[ a + 2 ] + pos[ b + 2 ] + pos[ c + 2 ] ) / 3 ) ); } ) : idx, earthy ); yield; // (no cliff across a way into the mountain)
 	// ---- the lake
 	if ( T.def.lake ) { const o = T.at( T.def.lake.s ), wave = mx_noise_float( vec3( positionWorld.xz.mul( 0.12 ), U.time.mul( 0.45 ) ) ).add( mx_noise_float( vec3( positionWorld.xz.mul( 0.4 ), U.time.mul( 0.8 ) ) ).mul( 0.4 ) ), wet = new THREE.Mesh( new THREE.PlaneGeometry( 140, 140 ).rotateX( - Math.PI / 2 ), toon( { rim: 0, colorNode: mix( mix( color( 0x1687c9 ), color( 0x35b6e6 ), smoothstep( - 0.1, - 0.04, wave ) ), color( 0xe2f8ff ), smoothstep( 0.4, 0.44, wave ) ) } ) ); wet.position.set( o.x, WATER, o.z ); root.add( wet ); }
@@ -121,7 +131,7 @@ export function* growWorld( scene, T, theme ) {
 		g.setAttribute( 'position', new THREE.BufferAttribute( p, 3 ) ); g.setAttribute( 'normal', new THREE.BufferAttribute( new Float32Array( p.length ).map( ( _, i ) => + ( i % 3 === 1 ) ), 3 ) ); g.setAttribute( 'deep', new THREE.BufferAttribute( deep, 1 ) ); g.setIndex( I );
 		const d = attribute( 'deep', 'float' ), P = positionWorld.xz, wave = mx_noise_float( vec3( P.mul( 0.09 ), U.time.mul( 0.4 ) ) ).add( mx_noise_float( vec3( P.mul( vec2( 0.34, 0.26 ) ), U.time.mul( 0.7 ) ) ).mul( 0.45 ) ), lap = wave.mul( 0.35 ).add( sin( U.time.mul( 1.1 ).add( mx_noise_float( vec3( P.mul( 0.05 ), 4 ) ).mul( 5 ) ) ).mul( 0.16 ) );
 		const blue = mix( mix( sea3[ 0 ], sea3[ 1 ], smoothstep( 1.1, 1.3, d.add( wave.mul( 0.6 ) ) ) ), sea3[ 2 ], smoothstep( 3.6, 4, d.add( wave ) ) ), lit = mix( blue, blue.mul( 1.18 ).add( 0.03 ), smoothstep( 0.06, 0.1, wave ) );
-		const surface = toon( { rim: 0, colorNode: mix( mix( lit, color( 0xe9fbff ), smoothstep( 0.46, 0.5, wave ) ), color( 0xffffff ), smoothstep( 0.55, 0.45, d.add( lap ) ) ) } ); const pool = funnelOf( T ); if ( pool ) { surface.opacityNode = step( pool.R, P.sub( vec2( pool.x, pool.z ) ).length() ); surface.alphaTest = 0.5; } // (and none where the whirlpool is)
+		const surface = theme.lava ? molten( P, smoothstep( 1, 0.3, d ) ) : toon( { rim: 0, colorNode: mix( mix( lit, color( 0xe9fbff ), smoothstep( 0.46, 0.5, wave ) ), color( 0xffffff ), smoothstep( 0.55, 0.45, d.add( lap ) ) ) } ); const pool = funnelOf( T ); if ( pool ) { surface.opacityNode = step( pool.R, P.sub( vec2( pool.x, pool.z ) ).length() ); surface.alphaTest = 0.5; } // (and none where the whirlpool is)
 		pieces( g, I, surface ); yield;
 
 	}
@@ -170,6 +180,6 @@ export function* growWorld( scene, T, theme ) {
 
 	}
 	void max; let shown = true;
-	return { root, land, standing, /** all that stands on the land, or none of it: from deep under the sea it can't be seen */ show( v ) { if ( v === shown ) return; shown = v; for ( let i = before; i < root.children.length; i ++ ) root.children[ i ].visible = v && ! tufts.includes( root.children[ i ] ); }, update( p ) { if ( ! shown ) return; sights?.update( p ); for ( const m of tufts ) m.visible = m.boundingSphere.center.distanceTo( p ) < 120; } };
+	return { root, land, standing, stood: [ ...squares.values() ], /** all that stands on the land, or none of it: from deep under the sea it can't be seen */ show( v ) { if ( v === shown ) return; shown = v; for ( let i = before; i < root.children.length; i ++ ) root.children[ i ].visible = v && ! tufts.includes( root.children[ i ] ); }, update( p ) { if ( ! shown ) return; sights?.update( p ); for ( const m of tufts ) m.visible = m.boundingSphere.center.distanceTo( p ) < 120; } };
 
 }

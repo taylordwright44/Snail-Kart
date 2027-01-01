@@ -72,7 +72,7 @@ export async function createEngine( { scale = 1 } = {} ) {
 
 			const T = THEMES[ name ];
 			U.sunDir.value.set( ...( sunAt ?? T.sun ) ).normalize(); U.sunCol.value.set( T.sunCol ); U.zenith.value.set( T.zenith ); U.horizon.value.set( T.horizon );
-			U.golden.value = T.golden; U.cover.value = T.cover; U.haze.value = T.haze; U.mottle.value = T.mottle ?? 1; U.cool.value = T.land === 'sky' ? 1 : 0; U.stars.value = T.stars ?? 0; U.aurora.value = T.aurora ?? 0; U.moon.value = T.moon ?? 0; U.lume.value = T.lume ?? 0; U.blocks.value = T.blocks ? 1 : 0;
+			U.golden.value = T.golden; U.cover.value = T.cover; U.haze.value = T.haze; U.mottle.value = T.mottle ?? 1; U.cool.value = T.land === 'sky' ? 1 : 0; U.stars.value = T.stars ?? 0; U.aurora.value = T.aurora ?? 0; U.moon.value = T.moon ?? 0; U.lume.value = T.lume ?? 0; U.gloom.value = T.gloom ?? 0; U.blocks.value = T.blocks ? 1 : 0;
 			for ( const [ k, c ] of Object.entries( { ...TILES, field: T.grass, sideB: T.tiles.side, plankA: T.tiles.moveA, plankB: T.tiles.moveB, ...T.tiles } ) ) U[ k ].value.set( c );
 			lit[ 0 ].set( T.sunCol ).multiplyScalar( T.strength * ( sunAt ? 1.25 : 1 ) ); U.grass.value.set( T.grass );
 			for ( const i of [ 0, 1 ] ) lit[ i + 1 ].set( T.fill[ i ] ).multiplyScalar( T.fill[ 2 ] * ( sunAt ? 0.45 : 1 ) ); // (a level about its shadows: deeper ones)

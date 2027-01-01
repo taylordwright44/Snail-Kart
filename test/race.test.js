@@ -34,6 +34,14 @@ test( 'which track each lap is on: home first and last, elsewhere in between, ne
 	assert.deepEqual( routeOf( { track: 0, laps: 5, portals: true }, 2 ), [ 0, 1, 0, 1, 0 ] ); assert.deepEqual( routeOf( { track: 0, laps: 1, portals: true }, 2 ), [ 0 ] ); assert.deepEqual( routeOf( { track: 0, laps: 3, portals: false }, 2 ), [ 0, 0, 0 ] );
 
 } );
+test( 'a track that changes as the race goes on: last on its last lap, whatever the portals do; what it becomes is nowhere to go by chance, nor to be picked', () => {
+
+	const later = { 3: [ 4, 5 ] }, by = ( laps, portals, track = 3 ) => routeOf( { track, laps, portals }, 6, Math.random, later );
+	assert.deepEqual( by( 1, true ), [ 3 ] ); assert.deepEqual( by( 1, false ), [ 3 ] ); assert.deepEqual( by( 3, false ), [ 3, 4, 5 ] ); assert.deepEqual( by( 5, false ), [ 3, 3, 4, 4, 5 ] );
+	for ( let k = 0; k < 200; k ++ ) { const a = by( 3, true ), b = by( 5, true ), c = by( 5, true, 1 ); assert.ok( a[ 0 ] === 3 && a[ 1 ] < 3 && a[ 2 ] === 5 ); assert.ok( b[ 0 ] === 3 && b[ 1 ] < 3 && b[ 2 ] === 4 && b[ 3 ] < 3 && b[ 4 ] === 5 && b[ 1 ] !== b[ 3 ] ); assert.ok( c.every( ( i ) => i < 4 ) && c[ 4 ] === 1 ); }
+	const M = createRace( { roster: () => [ { id: 'a', active: true } ], tracks: 6, later } ); M.start( null ); M.update( 0.1 ); for ( const track of [ 4, 5 ] ) { M.act( 'a', { type: 'opts', opts: { track } }, { ownerId: 'a' } ); assert.equal( M.state.opts.track, 0 ); } M.act( 'a', { type: 'opts', opts: { track: 3 } }, { ownerId: 'a' } ); assert.equal( M.state.opts.track, 3 ); assert.equal( M.state.next.at( - 1 ), 5 );
+
+} );
 test( 'the count waits till everyone has the tracks, but not for ever, nor for who is tabbed out; the next route is known before it starts', () => {
 
 	const here = [ 'a', 'b' ].map( ( id ) => ( { id, active: true } ) ), M = createRace( { roster: () => here, tracks: 5, wait: 25 } ), run = ( s ) => { for ( let t = 0; t < s; t += 1 / 60 ) M.update( 1 / 60 ); }, act = ( id, a ) => M.act( id, a, { ownerId: 'a' } ), start = () => { act( 'a', { type: 'lobby' } ); act( 'a', { type: 'start' } ); }; M.start( null ); run( 0.1 );

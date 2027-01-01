@@ -2,7 +2,7 @@
 // Streamed, so only the song that plays is fetched. One fades into the next, and into itself where it starts again.
 //
 //   music.start( ctx )   in a tap or a key press: browsers let nothing play before one
-//   music.update( name ) each frame: the song there should be       music.volume = 0 … 1 (0: nothing plays, or is fetched)
+//   music.update( name, rate ) each frame: the song there should be (rate: how fast, and as high with it)       music.volume = 0 … 1 (0: nothing plays, or is fetched)
 export const MUSIC = 0.4; // the slider to begin with: the songs well under the ball and the bananas
 const FADE = 1.6; // s
 
@@ -40,11 +40,11 @@ export function createMusic( { base = import.meta.env.BASE_URL } = {} ) {
 			for ( let i = 0; i < 2; i ++ ) { const el = new Audio(), g = ctx.createGain(); g.gain.value = 0; ctx.createMediaElementSource( el ).connect( g ).connect( bus ); el.play().catch( () => {} ); decks.push( { el, g, off: 0 } ); }
 
 		},
-		update( name ) {
+		update( name, rate = 1 ) {
 
 			if ( ! ctx || ctx.state !== 'running' || document.hidden ) return;
 			for ( const d of decks ) if ( d.off && ctx.currentTime > d.off ) stop( d );
-			const want = volume > 0 ? name : null, el = decks[ k ].el;
+			const want = volume > 0 ? name : null, el = decks[ k ].el; if ( want === on && el.playbackRate !== rate ) { el.preservesPitch = false; el.playbackRate = Math.abs( el.playbackRate - rate ) < 0.01 ? rate : el.playbackRate + ( rate - el.playbackRate ) * 0.03; }
 			if ( want !== on ) { if ( ctx.currentTime > again || ! want ) turn( want ); }
 			else if ( on && el.duration - el.currentTime < FADE ) turn( on );
 

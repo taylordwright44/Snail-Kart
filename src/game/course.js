@@ -38,6 +38,7 @@
 //            [ { kind: 'waltz', s, len, u, by, every, r } ]                 a pair of ghosts dancing round and round, as an 'orb' goes
 //            [ { kind: 'axe', s, u, side, every, phase, r } ]               a suit of armour at that side of the road lets its axe fall across it, its blade coming down at u
 //            [ { kind: 'hand', s, u, r, every, phase } ]                    up out of the ground, as 'spikes'
+//            [ { kind: 'rune', s, u, r, every, phase } ]                    a circle on the floor: it glows for WARN s, then it's a pillar of fire for BURN s
 //            [ { kind: 'jelly', … } ] a jellyfish, as 'ghost'; [ { kind: 'clam', … } ] a great clam that snaps shut, as 'hand'; [ { kind: 'arm', … } ] an octopus's, as 'axe' (deep-view.js)
 //   spins:   [ { s, r, rate } ]     a table that turns, about the road's middle at s: it takes whoever's on it round, rad/s
 //   songs:   [ { s, name } ]        from there on that's what plays, not the place's own
@@ -51,6 +52,7 @@
 const { max, min, abs, cos, sin, atan2, hypot, PI, floor, sign } = Math;
 export const clock = { t: 0 }, ROAD = 0, SEA = 1, FIELD = 2, DECK = 3, STEP_UP = 0.6;
 export const WAYS = [ - 1, - 0.5, 0, 0.5, 1 ], FOAM = 6.5; // where a wall's hole can be; m: how high it is
+export const WARN = 1.3, BURN = 0.75; // s: a rune glows, then burns
 export const FALL = 1.5, BLAST = 0.35, OVER = 0.62; // s, s; how much of its round a blimp is over the road
 export const LONG_WAVE = 9, SIDES = 0.9, HANG = 11, REACH = 1.05; // (HANG: m, what a swing hangs from; REACH: how far it swings, rad)  // m: a wave, from its crest to where it's flat; a kart, from its middle to its side
 const FLOATS = new Set( [ 'ghost', 'bat', 'coffin', 'jelly' ] ), SHAKE = 0.5, FELL = 0.62, BACK = 0.94; // (of its round: a piece of bridge shakes, falls, is back)
@@ -169,6 +171,7 @@ export function createCourse( T, def ) {
 			else if ( q.kind === 'swing' ) { o.a = REACH * sin( a * PI * 2 ); o.u += HANG * sin( o.a ); o.h = HANG * ( 1 - cos( o.a ) ); }
 			else if ( q.kind === 'spikes' || q.kind === 'hand' || q.kind === 'clam' ) o.on = k > 0.6 && k < 0.92;
 			else if ( q.kind === 'bomb' ) { const t = o.t = k * q.every; o.on = t > FALL && t < FALL + BLAST; o.h = t < FALL ? q.up * ( 1 - ( t / FALL ) ** 2 ) : 0; }
+			else if ( q.kind === 'rune' ) { const t = o.t = k * q.every; o.on = t > WARN && t < WARN + BURN; }
 			else if ( q.kind === 'geyser' ) { o.on = k > 0.5; o.h = o.on ? 1 : 0; }
 			return o;
 

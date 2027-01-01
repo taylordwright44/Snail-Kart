@@ -1,7 +1,7 @@
 // Starts the page: the picture, the title, then a race alone, hosted, or joined with a code.
 // URL: ?join=CODE (fills it in); for tests ?solo=1 or ?host=1 (straight in), name=, character=, t=loop (tabs of one browser, no internet), lag= (ms), webgl
 import { createFullscreen } from './ui/fullscreen.js';
-import { song } from './render/themes.js';
+import { THEMES, song } from './render/themes.js';
 import { createEngine } from './render/engine.js';
 import { createGame } from './game/game.js';
 import { COLORS, hex, ownColor } from './game/colors.js';
@@ -119,7 +119,7 @@ try {
 	G.said = ( t ) => ui.say( '', t );
 	addEventListener( 'pagehide', () => online?.leave( true ) );
 	let last = performance.now();
-	engine.renderer.setAnimationLoop( () => { const now = performance.now(), dt = Math.min( 0.1, ( now - last ) / 1000 ); last = now; U.time.value = now / 1000; input.pad.poll( now ); if ( input.pad.using && input.pad.any ) music.start( unlock() ); ui.pads.tick( now ); G.frame( dt, now ); voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : G.track.song ? G.track.song( G.along ) : song( G.track.theme ) ); ui.update( G ); awake.on = input.touch && ! G.title; G.draw(); } );
+	engine.renderer.setAnimationLoop( () => { const now = performance.now(), dt = Math.min( 0.1, ( now - last ) / 1000 ); last = now; U.time.value = now / 1000; input.pad.poll( now ); if ( input.pad.using && input.pad.any ) music.start( unlock() ); ui.pads.tick( now ); G.frame( dt, now ); voice?.update(); music.update( G.title || state().phase === 'lobby' ? 'title' : G.track.song ? G.track.song( G.along ) : song( G.track.theme ), G.title || state().phase === 'lobby' ? 1 : THEMES[ G.track.theme ]?.slow ); ui.update( G ); awake.on = input.touch && ! G.title; G.draw(); } );
 	window.__sk = { G, engine, music, loudness, get session() { return online; } }; load.remove();
 	if ( q.get( 'join' ) ) ui.code = q.get( 'join' ); if ( q.has( 'solo' ) ) G.play( null ); if ( q.has( 'host' ) ) document.querySelector( '[data-a=host]' ).click();
 

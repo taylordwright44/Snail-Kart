@@ -7,13 +7,14 @@
 //                loop: r, over: dx     (instead: once up and over, coming down beside itself)
 //                roll: r, on: m        (instead: on straight ahead for so many m, round the inside of a hall r m from its middle to its floor: up a wall, over its ceiling, as far as tip says. r less than 0: round the outside of a shaft; climb: m it goes up meanwhile)
 //                spiral: [ r, r ], turns: n, y  (instead: round and round (+ right) and down the inside of a funnel, from so far out to so far in, leaning as its side does)
+//                dive: °, r  (instead: nose down by so much, over a hump r m round; less than 0: up, out of a hollow), and then plunge: m, twist: ° (straight on, whichever way that is, rolled over as it goes: down a shaft, up one), till it's been brought level again
 //                sea, field, ice: true (all of it), open: true (no walls: fall out), air: true | { u, w } | { w, land } (T.airs), tube: { r } and bouncy: true (course.js); room: { look, high, … } (indoors: rooms.js); coaster: true (rails: track.js), carpet, pinball: true, look: { look } (only how it's drawn)
 //                coins, boxes, pads, ramps, holes, decks, mounds, springs, rocks, hazards, hoops, waves, sights, shorts, winds, gales, blimps, walls, blasters, spins, songs: [ { s, … } ]  (s: from its start;
 //                quick: as wide as it gets within so many m; sights: only to look at, sights.js) }
 const { sin, cos, PI, max, round } = Math, TURN = PI / 180, STEP = 18;
 export const LISTS = [ 'coins', 'boxes', 'pads', 'ramps', 'holes', 'decks', 'mounds', 'springs', 'rocks', 'hazards', 'hoops', 'waves', 'sights', 'shorts', 'winds', 'gales', 'blimps', 'walls', 'blasters', 'rides', 'spins', 'songs' ];
 /** what a whole stretch is */
-export const SPANS = [ 'sea', 'field', 'ice', 'open', 'air', 'tube', 'bouncy', 'coaster', 'carpet', 'pinball', 'room', 'look' ];
+export const SPANS = [ 'sea', 'field', 'ice', 'open', 'air', 'tube', 'bouncy', 'coaster', 'carpet', 'pinball', 'room', 'look', 'shaft', 'span' ];
 const ease = ( k ) => k * k * ( 3 - 2 * k );
 /** as steadily as can be, but gently begun and ended */
 const even = ( k, e = 0.16 ) => ( k < e ? k * k / 2 / e : k > 1 - e ? 1 - e - ( 1 - k ) ** 2 / 2 / e : k - e / 2 ) / ( 1 - e );
@@ -22,10 +23,17 @@ export function lay( list, { w = 8, y = 3 } = {} ) {
 	const legs = list.map( ( q ) => ( { ...q } ) ), free = legs.filter( ( q ) => q.free );
 	const walk = ( each = () => {} ) => {
 
-		let x = 0, z = 0, a = 0, h = y, wide = w, tip = 0, s = 0;
+		let x = 0, z = 0, a = 0, h = y, wide = w, tip = 0, s = 0, way = null; // (way: while it isn't level, which way it goes, and which is up)
 		for ( const q of legs ) {
 
-			q.from = s;
+			q.from = s; if ( q.free ) q.way = [ - sin( a ), cos( a ) ];
+			if ( q.dive || q.plunge ) {
+
+				const t0 = tip * TURN, { f, up } = way ?? { f: [ - sin( a ), 0, cos( a ) ], up: [ - cos( a ) * sin( t0 ), cos( t0 ), - sin( a ) * sin( t0 ) ] }, by = ( u, v, p, k ) => [ 0, 1, 2 ].map( ( c ) => u[ c ] * p + v[ c ] * k ), from = [ x, h, z ], w0 = wide, w1 = q.w ?? wide, all = q.dive ? q.dive * TURN : ( q.twist ?? 0 ) * TURN, r = q.dive ? q.r * Math.sign( all ) : 0, long = q.plunge ?? Math.abs( all ) * q.r, n = max( 2, round( long / 9 ) ), right = [ f[ 1 ] * up[ 2 ] - f[ 2 ] * up[ 1 ], f[ 2 ] * up[ 0 ] - f[ 0 ] * up[ 2 ], f[ 0 ] * up[ 1 ] - f[ 1 ] * up[ 0 ] ]; let f1 = f, u1 = up, p = from;
+				for ( let i = 1; i <= n; i ++ ) { const k = i / n, t = all * ( q.dive ? k : even( k ) ); if ( q.dive ) { f1 = by( f, up, cos( t ), - sin( t ) ); u1 = by( up, f, cos( t ), sin( t ) ); p = from.map( ( v, c ) => v - up[ c ] * r + u1[ c ] * r ); } else { u1 = by( up, right, cos( t ), sin( t ) ); p = from.map( ( v, c ) => v + f[ c ] * long * k ); } wide = w0 + ( w1 - w0 ) * ease( k ); each( { x: p[ 0 ], y: p[ 1 ], z: p[ 2 ], w: wide, up: u1, s: s + long * k } ); }
+				[ x, h, z ] = p; s += long; q.go = long; way = { f: f1, up: u1 }; if ( Math.abs( f1[ 1 ] ) < 1e-6 ) { const b = Math.atan2( - f1[ 0 ], f1[ 2 ] ); a = b + round( ( a - b ) / 2 / PI ) * 2 * PI; if ( u1[ 1 ] < 0 ) tip += 180; way = null; } continue;
+
+			}
 			if ( q.loop ) {
 
 				const r = q.loop, dx = q.over ?? - 24, f = [ - sin( a ), cos( a ) ], R = [ - cos( a ), - sin( a ) ], long = Math.hypot( 2 * PI * r, dx );
@@ -68,7 +76,7 @@ export function lay( list, { w = 8, y = 3 } = {} ) {
 	// (each free one moves the end the way it points: so much of one and so much of the other, and it's home)
 	if ( free.length === 2 ) {
 
-		for ( const q of free ) q.go = 0; let a = 0; for ( const q of legs ) { if ( q.free ) q.way = [ - sin( a ), cos( a ) ]; a += ( q.spiral ? q.turns * 360 : q.turn ?? 0 ) * TURN; }
+		for ( const q of free ) q.go = 0;
 		const e = walk(), [ p, q ] = free.map( ( f ) => f.way ), det = p[ 0 ] * q[ 1 ] - p[ 1 ] * q[ 0 ];
 		free[ 0 ].go = ( - e.x * q[ 1 ] + e.z * q[ 0 ] ) / det; free[ 1 ].go = ( - p[ 0 ] * e.z + p[ 1 ] * e.x ) / det;
 		for ( const f of free ) if ( ! ( f.go > 30 && f.go < 5000 ) ) throw new Error( `free ones come out ${ free.map( ( g ) => g.go.toFixed( 0 ) ) }` );
@@ -79,6 +87,7 @@ export function lay( list, { w = 8, y = 3 } = {} ) {
 	if ( Math.hypot( end.x, end.z ) > 0.5 || Math.abs( end.h - y ) > 0.01 ) throw new Error( `not closed: ${ end.x.toFixed( 1 ) }, ${ end.z.toFixed( 1 ) }, ${ end.h }` );
 	for ( const n of LISTS ) out[ n ] = legs.flatMap( ( q ) => ( q[ n ] ?? [] ).map( ( v ) => ( { ...v, s: q.from + ( v.s < 0 ? q.go + v.s : v.s ), ...( v.len === undefined && n === 'waves' ? { len: q.go - v.s } : {} ) } ) ) );
 	const pond = legs.find( ( q ) => q.lake ); if ( pond ) out.lake = { ...pond.lake, s: pond.from + pond.lake.s };
+	const rift = legs.find( ( q ) => q.gorge ); if ( rift ) out.gorge = { ...rift.gorge, s: rift.from + rift.gorge.s };
 	// (stretch after stretch of the same is one)
 	for ( const n of SPANS ) { const l = out[ n ] = []; for ( const q of legs ) if ( q[ n ] ) { const p = l.at( - 1 ), v = typeof q[ n ] === 'object' ? q[ n ] : {}; if ( p && p.look === v.look && ! p.river === ! v.river && Math.abs( p.s + p.len - q.from ) < 1e-6 && ! v.w && ! p.land ) p.len += q.go; else l.push( { s: q.from, len: q.go, ...v } ); } }
 	return out;
@@ -89,6 +98,7 @@ export function scaled( def, k ) {
 
 	const o = { ...def }; for ( const n of [ ...LISTS, ...SPANS ] ) if ( def[ n ] ) o[ n ] = def[ n ].map( ( v ) => ( { ...v, s: v.s * k, ...( SPANS.includes( n ) || n === 'shorts' ? { len: v.len * k } : {} ) } ) );
 	if ( def.lake ) o.lake = { ...def.lake, s: def.lake.s * k };
+	if ( def.gorge ) o.gorge = { ...def.gorge, s: def.gorge.s * k };
 	return o;
 
 }

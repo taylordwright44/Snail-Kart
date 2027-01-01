@@ -33,7 +33,7 @@ for ( const [ i, def ] of TRACKS.entries() ) {
 		assert.ok( good.t < Math.max( 115, T.L / 42.5 ) && poor.t < Math.max( 130, T.L / 38 ) ); /* (a long one may take longer) */ assert.ok( good.falls <= 1 && good.walls < Math.max( 6, T.L * 0.0015 ) ); assert.ok( good.drifts > 4 && good.flips >= 1 ); assert.ok( good.t < poor.t );
 
 	} );
-	test( `${ def.name }: at every speed the same race, only sooner`, () => { const at = ( by ) => [ 1, 2, 3 ].reduce( ( t, seed ) => t + drive( T, { seed, by } ).t * by / 3, 0 ), one = at( 1 ); for ( const [ n, by ] of SPEEDS ) assert.ok( Math.abs( at( by ) / one - 1 ) < 0.08, `${ n }: ${ at( by ) } for ${ one }` ); } );
+	test( `${ def.name }: at every speed the same race, only sooner`, () => { const at = ( by ) => [ 1, 2, 3 ].reduce( ( t, seed ) => t + drive( T, { seed, by, most: 320 } ).t * by / 3, 0 ), one = at( 1 ); for ( const [ n, by ] of SPEEDS ) assert.ok( Math.abs( at( by ) / one - 1 ) < 0.08, `${ n }: ${ at( by ) } for ${ one }` ); } );
 	test( `${ def.name }: nobody leaves it, whatever they press and however they're thrown`, () => {
 
 		const r = mulberry32( 5 );
