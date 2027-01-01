@@ -91,6 +91,7 @@ picked at random as the race starts.
   whatever compares two of them has to ask `T.across( s, du )`, which is the short way; `T.frame( s, u )` is which way is up there.
 - **Bouncy caps** (`bouncy`): no road, only mushrooms' caps side by side, some missing; each throws whoever lands on it on to the next.
 - **Big scenery** (`sights` in `game/tracks.js`, `render/sights.js`): a snake round a loop, a hollow log, a temple, a great tree, a greater mushroom. Only to look at; what can hit you is a `hazard`.
+- **Temple Tumble's mountain** (`render/mountain.js`, `render/temple-view.js`): legs with a `room` whose look is `shrine`, `forest`, `lake`, `rapids` or `pass` lie inside a mountain: how wide and how high each is, and the land heaped over them, is in the first; the temple, the caves, the rain forest and the water in the second. `test/palace.test.js` sees that none of it stands in the road.
 - **Nobody's kart lags for them.** Each player's machine moves its own and sends where it is 30 times a second (`net/pack.js`); the others
   are drawn where they'd be by now, along the road and round its bends (`net/link.js`).
 - **The race is shared** (`game/race.js`): one machine runs the clock and the results, and hands it over when that player tabs out (`net/session.js`).

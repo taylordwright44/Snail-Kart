@@ -1,15 +1,15 @@
-// Nothing of the palace's stands in the road: every surface of it, a point each metre or so, against where karts drive and fly.
+// Nothing of the palace's, nor of the temple's and the caves behind it, stands in the road: every surface of them, a point each metre or so, against where karts drive and fly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../node_modules/three/build/three.webgpu.js';
 import { getTrack } from '../src/game/tracks.js';
 
 globalThis.document ??= { createElement: () => ( { getContext: () => new Proxy( {}, { get: () => () => ( { addColorStop() {} } ) } ) } ) };
-const { growPalace } = await import( '../src/render/palace-view.js' ), T = getTrack( 2 ), CELL = 24, GAP = 1.4, EDGE = 2.7;
-test( 'no wall, tower, chain or cloud of the palace\'s is in the road, nor in the way of who flies', () => {
+const { growPalace } = await import( '../src/render/palace-view.js' ), { growTemple } = await import( '../src/render/temple-view.js' ), { THEMES } = await import( '../src/render/themes.js' ), CELL = 24, GAP = 1.4, EDGE = 2.7;
+for ( const [ n, title, make, eye ] of [ [ 2, 'no wall, tower, chain or cloud of the palace\'s is in the road, nor in the way of who flies', growPalace, [ 0, 220, 0 ] ], [ 4, 'no stone, tree or crystal of the temple\'s or the caves\' is in the road, nor on the river', growTemple, null ] ] ) test( title, () => {
 
-	const grow = growPalace( new THREE.Group(), T ); let g; do g = grow.next(); while ( ! g.done );
-	const { root } = g.value; g.value.update( new THREE.Vector3( 0, 220, 0 ), 0 ); root.updateMatrixWorld( true );
+	const T = getTrack( n ), grow = make( new THREE.Group(), T, THEMES[ T.theme ] ); let g; do g = grow.next(); while ( ! g.done );
+	const { root } = g.value; if ( eye ) g.value.update( new THREE.Vector3( ...eye ), 0 ); root.updateMatrixWorld( true );
 	const cells = new Map(), key = ( x, z ) => Math.floor( x / CELL ) * 4096 + Math.floor( z / CELL );
 	for ( let s = 0; s < T.L; s += 1.5 ) { const q = T.at( s ), air = T.air( s ), o = { s, q, wall: q.w, wide: air?.land ? T.span( s ) : q.w, tall: air ? 11 : 6.5 }; for ( let a = - 1; a <= 1; a ++ ) for ( let b = - 1; b <= 1; b ++ ) { const k = key( q.x + a * CELL, q.z + b * CELL ); if ( ! cells.has( k ) ) cells.set( k, [] ); cells.get( k ).push( o ); } }
 	const v = [ 0, 1, 2 ].map( () => new THREE.Vector3() ), p = new THREE.Vector3(), m = new THREE.Matrix4(), each = new THREE.Matrix4(), found = new Map(); let looked = 0;

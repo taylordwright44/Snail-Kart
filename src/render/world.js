@@ -6,6 +6,7 @@ import { attribute, color, float, max, mix, mrt, vec2, vec3, vec4, dot, pow, sin
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createNoise3, fbm, ridged, mulberry32 } from './noise.js';
 import { funnelOf } from '../game/whirl.js';
+import { mountainOf } from './mountain.js';
 import { KINDS } from './props.js';
 import { U, toon, mottled, strata, sway } from './shade.js';
 import { createSights, spotsOf, LOG } from './sights.js';
@@ -28,7 +29,8 @@ export function landOf( T ) {
 	if ( T.theme === 'casino' ) return { heightAt: () => STREET, away: () => 72, clear: () => 60, lake: () => 9, box: boxOf( T ), spots: [] }; // (a city's streets, flat, under it all)
 
 	const n = createNoise3( T.def.seed ?? 21 ), G = 36, cells = new Map(), key = ( i, j ) => i * 4096 + j;
-	T.S.forEach( ( q, i ) => { const k = key( Math.floor( q.p[ 0 ] / G ) + 500, Math.floor( q.p[ 2 ] / G ) + 500 ); if ( ! cells.has( k ) ) cells.set( k, [] ); cells.get( k ).push( i ); } );
+	const hill = mountainOf( T ), within = ( i ) => hill !== null && hill.under( i * T.STEP ); // (a road through a mountain: the land goes over it)
+	T.S.forEach( ( q, i ) => { if ( within( i ) ) return; const k = key( Math.floor( q.p[ 0 ] / G ) + 500, Math.floor( q.p[ 2 ] / G ) + 500 ); if ( ! cells.has( k ) ) cells.set( k, [] ); cells.get( k ).push( i ); } );
 	const box = boxOf( T );
 	// (all that's in the 5 × 5 cells about one, put together once)
 	const roads = new Map(), dips = new Map(), about = ( had, from, a, b ) => { const at = key( a, b ); let l = had.get( at ); if ( ! l ) { l = []; for ( let i = a - 2; i <= a + 2; i ++ ) for ( let j = b - 2; j <= b + 2; j ++ ) l.push( ...( from.get( key( i, j ) ) ?? [] ) ); had.set( at, l ); } return l; };
@@ -43,10 +45,10 @@ export function landOf( T ) {
 	// (where there's nothing to stop anyone falling, or no road for so far: a drop, deeper toward its middle. Under a pit, out of its way)
 	const drop = ( s, len, most, w ) => { for ( let a = 0; a <= len; a ++ ) { const [ x, y, z ] = T.place( s + a, 0, 0 ); low( x, y - Math.min( most, 3 + 0.8 * Math.min( a, len - a ) ), z, w + 2, 1.5 ); } };
 	for ( const q of T.opens ) drop( q.s, q.len, 14, T.wall( q.s + q.len / 2 ) ); for ( const q of T.holes ) if ( q.w > 50 ) drop( q.s, q.len, 9, T.wall( q.s ) ); else for ( let a = 0; a <= q.len; a ++ ) { const [ x, y, z ] = T.place( q.s + a, q.u, 0 ); low( x, y - 3.4, z, q.w + 6, 1.5 ); }
-	for ( const q of T.S ) if ( q.off && ! q.brink && ! ( q.wet && q.wet < 1 ) ) low( ...[ q.p[ 0 ], q.p[ 1 ] - Math.abs( q.r[ 1 ] ) * ( q.wall + 0.5 ) - 0.8 - ( q.ride ? 1.6 * q.ride : q.aloft ? 1.8 : 3.4 ), q.p[ 2 ], q.wet || q.aloft && q.p[ 1 ] < 8 ? q.wall + 3 : 9 ], 0.45 ); // (a flight that comes down on water: as wide)
+	for ( const [ i, q ] of T.S.entries() ) if ( ! within( i ) && q.off && ! q.brink && ! ( q.wet && q.wet < 1 ) ) low( ...[ q.p[ 0 ], q.p[ 1 ] - Math.abs( q.r[ 1 ] ) * ( q.wall + 0.5 ) - 0.8 - ( q.ride ? 1.6 * q.ride : q.aloft ? 1.8 : 3.4 ), q.p[ 2 ], q.wet || q.aloft && q.p[ 1 ] < 8 ? q.wall + 3 : 9 ], 0.45 ); // (a flight that comes down on water: as wide)
 	for ( const q of T.def.room ?? [] ) if ( q.left ) for ( let a = - 2; a <= q.len + 2; a += 3 ) { const s = T.wrap( q.s + a ), [ x, y, z ] = T.place( s, - T.wall( s ) - q.left / 2 - 1, 0 ); low( x, y - 3.4, z, q.left / 2 + 3.5, 1.5 ); } // (a room that's wider than its road)
 	// (under a shortcut: deeper the further it is from the road; and nothing grows in its way)
-	const ways = []; for ( const q of T.shorts ) for ( let s = q.from - 6; s <= q.to + 6; s += 2 ) { const u = q.u( s ), w = q.land ?? q.w, wall = T.wall( s ), beyond = Math.abs( u ) - w - wall, [ x, y, z ] = T.place( s, u, 0 ); ways.push( [ x, z, w + 1.5 ] ); if ( beyond > - 2 ) low( x, y - Math.min( 9, 3.4 + 0.7 * Math.max( 0, beyond ) ), z, w + Math.min( 5, Math.max( 0, beyond * 0.5 ) ), 1.1 ); }
+	const ways = []; for ( const q of T.shorts ) if ( ! hill?.under( q.s ) ) for ( let s = q.from - 6; s <= q.to + 6; s += 2 ) { const u = q.u( s ), w = q.land ?? q.w, wall = T.wall( s ), beyond = Math.abs( u ) - w - wall, [ x, y, z ] = T.place( s, u, 0 ); ways.push( [ x, z, w + 1.5 ] ); if ( beyond > - 2 ) low( x, y - Math.min( 9, 3.4 + 0.7 * Math.max( 0, beyond ) ), z, w + Math.min( 5, Math.max( 0, beyond * 0.5 ) ), 1.1 ); }
 	// (a hollow log lies in a trench; a temple on level ground)
 	const spots = spotsOf( T ), flats = spots.filter( ( q ) => q.level !== undefined );
 	for ( const q of T.def.sights ?? [] ) if ( q.kind === 'log' ) for ( let a = - 8; a <= q.len + 8; a += 3 ) { const [ x, y, z ] = T.place( q.s + a, 0, 0 ); low( x, y - LOG - 1.2, z, LOG + 1, 1.2 ); }
@@ -67,6 +69,7 @@ export function landOf( T ) {
 		if ( abyss.length ) y += ( water - 53 + 4 * n( x * 0.02, 8, z * 0.02 ) + 2 * n( x * 0.06, 3, z * 0.06 ) - y ) * floorAt( x, z );
 		// (a canyon: flat ground by the road, tables of rock standing up out of it a little way off)
 		if ( mesas ) { const m = fbm( n, x * 0.0075, 4, z * 0.0075, { octaves: 3 } ) + ease( 40, 320, out ) * 0.35, k = ease( 12, 44, near( x, z )?.clear ?? 72 ); y = 2.2 + 1.2 * n( x * 0.022, 1, z * 0.022 ) + k * ( 26 * ease( 0.02, 0.09, m ) + 30 * ease( 0.2, 0.27, m ) + 38 * ease( 0.38, 0.45, m ) + 6 * Math.max( 0, m ) ); }
+		if ( hill ) y = hill.over( x, z, y );
 		for ( const q of flats ) y = q.level + ( y - q.level ) * ease( q.r, q.r + 16, Math.hypot( x - q.x, z - q.z ) );
 		const r = near( x, z, true );
 		if ( r ) { // (up, or down, to the road; just under it. Leaning with it as far as the wall)
@@ -79,11 +82,12 @@ export function landOf( T ) {
 
 		}
 		for ( const [ X, Y, Z, W, k ] of below( x, z ) ) y = Math.min( y, Y + Math.max( 0, Math.sqrt( ( X - x ) * ( X - x ) + ( Z - z ) * ( Z - z ) ) - W ) * k ); // (and never up through where it's off it)
+		if ( hill ) y = hill.keep( x, z, y );
 		const w = lake( x, z ); if ( w < 1.6 ) y += ( - 4 - y ) * ease( 1.25, 0.95, w );
 		return y;
 
 	};
-	return { heightAt, water, bank, deep: abyss.length > 0, away: ( x, z ) => near( x, z )?.d ?? 72, clear: ( x, z ) => { let c = near( x, z )?.clear ?? 60; for ( const [ X, Z, w ] of ways ) c = Math.min( c, Math.hypot( X - x, Z - z ) - w ); return c; }, lake, box, n, spots };
+	return { heightAt, hill, water, bank, deep: abyss.length > 0, away: ( x, z ) => near( x, z )?.d ?? 72, clear: ( x, z ) => { let c = near( x, z )?.clear ?? 60; for ( const [ X, Z, w ] of ways ) c = Math.min( c, Math.hypot( X - x, Z - z ) - w ); return c; }, lake, box, n, spots };
 
 }
 
@@ -106,7 +110,7 @@ export function* growWorld( scene, T, theme ) {
 	const pieces = ( g, I, mat ) => { const P = g.attributes.position.array, W = Math.ceil( X.length / PIECES ), D = Math.ceil( Z.length / PIECES ), parts = new Map(); for ( let t = 0; t < I.length; t += 3 ) { const k = Math.floor( Math.floor( I[ t ] / Z.length ) / W ) * PIECES + Math.floor( I[ t ] % Z.length / D ); if ( ! parts.has( k ) ) parts.set( k, [] ); parts.get( k ).push( I[ t ], I[ t + 1 ], I[ t + 2 ] ); }
 		for ( const l of parts.values() ) { const q = new THREE.BufferGeometry(), b = new THREE.Box3(), v = new THREE.Vector3(); for ( const [ n, a ] of Object.entries( g.attributes ) ) q.setAttribute( n, a ); q.setIndex( l ); for ( const i of l ) b.expandByPoint( v.fromArray( P, i * 3 ) ); q.boundingBox = b; q.boundingSphere = b.getBoundingSphere( new THREE.Sphere() ); const m = new THREE.Mesh( q, mat ); m.receiveShadow = true; root.add( m ); } };
 	const earthy = toon( { rim: 0.1 } ); earthy.colorNode = mottled( attribute( 'color', 'vec3' ) ); if ( theme.strata ) earthy.colorNode = mix( earthy.colorNode, strata( positionWorld ), smoothstep( 0.9, 0.8, normalGeometry.y ).mul( smoothstep( 4, 7, positionWorld.y ) ) ); if ( theme.lume ) { geo.setAttribute( 'glow', new THREE.BufferAttribute( new Float32Array( nr.count * 3 ), 3 ) ); earthy.emissiveNode = earthy.emissiveNode.add( attribute( 'glow', 'vec3' ).mul( attribute( 'color', 'vec3' ).mul( 1.6 ).add( 0.12 ) ) ); }
-	yield; pieces( geo, idx, earthy ); yield;
+	yield; pieces( geo, land.hill ? idx.filter( ( _, i ) => { const t = i - i % 3, a = idx[ t ] * 3, b = idx[ t + 1 ] * 3, c = idx[ t + 2 ] * 3; return ! ( Math.max( pos[ a + 1 ], pos[ b + 1 ], pos[ c + 1 ] ) - Math.min( pos[ a + 1 ], pos[ b + 1 ], pos[ c + 1 ] ) > 7 && land.hill.door( ( pos[ a ] + pos[ b ] + pos[ c ] ) / 3, ( pos[ a + 2 ] + pos[ b + 2 ] + pos[ c + 2 ] ) / 3 ) ); } ) : idx, earthy ); yield; // (no cliff across a way into the mountain)
 	// ---- the lake
 	if ( T.def.lake ) { const o = T.at( T.def.lake.s ), wave = mx_noise_float( vec3( positionWorld.xz.mul( 0.12 ), U.time.mul( 0.45 ) ) ).add( mx_noise_float( vec3( positionWorld.xz.mul( 0.4 ), U.time.mul( 0.8 ) ) ).mul( 0.4 ) ), wet = new THREE.Mesh( new THREE.PlaneGeometry( 140, 140 ).rotateX( - Math.PI / 2 ), toon( { rim: 0, colorNode: mix( mix( color( 0x1687c9 ), color( 0x35b6e6 ), smoothstep( - 0.1, - 0.04, wave ) ), color( 0xe2f8ff ), smoothstep( 0.4, 0.44, wave ) ) } ) ); wet.position.set( o.x, WATER, o.z ); root.add( wet ); }
 
