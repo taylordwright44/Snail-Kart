@@ -62,7 +62,9 @@ and home down a pinball machine whose flippers throw you. The rules are in `game
 
 *Midnight Manor* is a graveyard by moonlight, then in at a haunted house's front door: up its stairs, past suits of armour that let their axes fall, round the inside of a hall until you're on its ceiling (a stretch with `roll`: the road goes round, the room stays as it is), through the library or the wall
 behind its books, over floorboards that give way, through a ball the dead are at, out over the roofs, through the face of a clock and down round the bell tower. Then along the chapel's floor, or down into the crypt under it; by boat through a vampire's court on a river of blood; and home by the catacombs and a wood with eyes in it.
-Wherever a track says it's indoors (`room` in `game/lay.js`), `render/rooms.js` sweeps walls, ceilings and roofs along the road; `render/haunted-view.js` draws what's in the rooms and what haunts them. The rules are in `game/course.js` (`ghost`, `waltz`, `axe`, `hand`, `bat`, `coffin`).
+Seashell Bay goes under the sea: `game/whirl.js` knows where its whirlpool's water is, `render/deep-view.js` draws all that's down there, and `engine.dive` changes the light.
+
+Wherever the manor says it's indoors (`room` in `game/lay.js`), `render/rooms.js` sweeps walls, ceilings and roofs along the road; `render/haunted-view.js` draws what's in the rooms and what haunts them. The rules are in `game/course.js` (`ghost`, `waltz`, `axe`, `hand`, `bat`, `coffin`).
 
 Laps can be on other tracks (the lobby's *Portals*): the first and last are at home, every other one in between is somewhere else,
 picked at random as the race starts.

@@ -24,7 +24,7 @@ export function unlock() {
 
 	if ( ctx ) { if ( ctx.state !== 'running' ) ctx.resume(); return ctx; }
 	try { ctx = new AudioContext(); } catch { return null; }
-	out = ctx.createGain(); hush(); out.connect( ctx.destination );
+	out = ctx.createGain(); hush(); sea = ctx.createBiquadFilter(); sea.type = 'lowpass'; sea.frequency.value = 20000; out.connect( sea ).connect( ctx.destination );
 	const n = ctx.sampleRate * 2, b = ctx.createBuffer( 1, n, ctx.sampleRate ), d = b.getChannelData( 0 );
 	let last = 0;
 	for ( let i = 0; i < n; i ++ ) { last = ( last + 0.03 * ( Math.random() * 2 - 1 ) ) / 1.03; d[ i ] = last * 3.2; }
@@ -40,6 +40,8 @@ export function unlock() {
 	return ctx;
 
 }
+/** under the sea, k of the way in: all of it dull */
+let sea = null, sunk = 0; function under( k ) { if ( ! sea || Math.abs( k - sunk ) < 0.02 ) return; sunk = k < 0.02 ? 0 : k; sea.frequency.setTargetAtTime( 20000 * ( 900 / 20000 ) ** sunk, ctx.currentTime, 0.08 ); }
 export function setVolume( v ) { volume = v; hush(); }
 // (nothing's heard while they're somewhere else: another tab, or, not on a phone, another window)
 let away = false; const hush = () => { if ( out ) out.gain.value = away ? 0 : volume; };
@@ -62,6 +64,7 @@ function tone( f0, f1, t, { type = 'triangle', gain = 0.25, at = 0 } = {} ) {
 
 }
 export const sound = {
+	under,
 	/** the motor: how fast, 0 … 1 and over; k: how loud */
 	engine( v, k = 1, mode = 0 ) { if ( ! motor ) return; const by = [ 1, 0.72, 1.45 ][ mode ], t = ctx.currentTime, gear = v < 0.3 ? v / 0.3 : v < 0.62 ? 0.45 + ( v - 0.3 ) / 0.32 * 0.6 : 0.65 + ( v - 0.62 ) * 1.1, hz = ( 52 + 88 * gear ) * by; motor.a.frequency.setTargetAtTime( hz, t, 0.05 ); motor.b.frequency.setTargetAtTime( hz * 1.5, t, 0.05 ); motor.f.frequency.setTargetAtTime( 260 + 700 * v, t, 0.08 ); motor.g.gain.setTargetAtTime( 0.075 * k, t, 0.08 ); },
 	/** tyres sliding: k how much, 0 … 1; tight: how hard it's steered in, − 1 … 1; level: the spark's, a bit higher each; soft: on grass or water, only a hiss */

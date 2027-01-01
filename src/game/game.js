@@ -10,6 +10,7 @@ import { growFairView } from '../render/fair-view.js';
 import { growCanyon } from '../render/canyon-view.js';
 import { growCasino } from '../render/casino-view.js';
 import { growHaunted } from '../render/haunted-view.js';
+import { growDeep } from '../render/deep-view.js';
 import { createWindView } from '../render/wind-view.js';
 import { createSpaceView, growTunnels } from '../render/space-view.js';
 import { createKartView } from '../render/kart-view.js';
@@ -55,8 +56,8 @@ export function createGame( { engine, models, input, me } ) {
 	function* grow( i ) {
 
 		const T = getTrack( i ), home = new THREE.Group(), theme = THEMES[ T.theme ], o = T.at( 0 ); home.visible = false; scene.add( home ); yield;
-		yield* growTrackView( home, T ); createWayView( home, T ); yield; const caves = T.theme === 'space' ? yield* growTunnels( home, T ) : createCaves( home, T ); yield; const caps = createCaps( home, T ); if ( theme.lume ) { createSpores( home ); createFireflies( home, T ); } yield; const course = createCourseView( home, T, theme ), drops = createItemView( home ); yield;
-		const w = { i, T, home, course, caves, caps, drops, wind: createWindView( home, T, theme ), fx: createFx( home, 420 ), tint: T.def.tint ?? 0xffffff, sun: new THREE.Vector3( o.x, o.y, o.z ) }; yield; w.land = yield* growWorld( home, T, theme ); yield; w.fair = yield* growFairView( home, T, w.land.land ); yield; w.space = T.theme === 'space' ? createSpaceView( home, T ) : null; w.canyon = T.theme === 'canyon' ? yield* growCanyon( home, T, w.land.land ) : null; w.casino = T.theme === 'casino' ? yield* growCasino( home, T ) : null; w.haunted = T.theme === 'haunted' ? yield* growHaunted( home, T, w.land.land ) : null; return w;
+		yield* growTrackView( home, T ); createWayView( home, T ); yield; const caves = T.theme === 'space' ? yield* growTunnels( home, T ) : T.theme === 'bay' ? null : createCaves( home, T ); yield; const caps = createCaps( home, T ); if ( theme.lume ) { createSpores( home ); createFireflies( home, T ); } yield; const course = createCourseView( home, T, theme ), drops = createItemView( home ); yield;
+		const w = { i, T, home, course, caves, caps, drops, wind: createWindView( home, T, theme ), fx: createFx( home, 420 ), tint: T.def.tint ?? 0xffffff, sun: new THREE.Vector3( o.x, o.y, o.z ) }; yield; w.land = yield* growWorld( home, T, theme ); yield; w.fair = yield* growFairView( home, T, w.land.land ); yield; w.space = T.theme === 'space' ? createSpaceView( home, T ) : null; w.canyon = T.theme === 'canyon' ? yield* growCanyon( home, T, w.land.land ) : null; w.casino = T.theme === 'casino' ? yield* growCasino( home, T ) : null; w.haunted = T.theme === 'haunted' ? yield* growHaunted( home, T, w.land.land ) : null; w.deep = T.theme === 'bay' ? yield* growDeep( home, T, w.land.land ) : null; return w;
 
 	}
 	// (what's wanted: in the lobby the track that's picked, then those its portals would lead to; in a race, its own)
@@ -70,7 +71,7 @@ export function createGame( { engine, models, input, me } ) {
 	const lay = ( route ) => { const s = route.join(); if ( laid === s ) return true; if ( route.some( ( i ) => ! worlds.has( i ) ) ) return false; laid = s; R = createRoute( route.map( getTrack ) ); R.route = route; key = ''; return true; };
 	// ---- what's picked up and thrown (items.js), and what's said about it
 	const say = ( text ) => { note = { text, t: performance.now() }; }, nameOf = ( id ) => ( id === myId() ? 'you' : bots.find( ( b ) => b.id === id )?.name ?? net?.others.get( id )?.name ?? 'someone' ), teach = ( key ) => { if ( done !== null || late || auto || told[ key ] || tip.t > 0 ) return; told[ key ] = 1; save( 'told', told ); tip.key = key; tip.t = 5; }; // (each thing once, ever)
-	const BY = { banana: 'Slipped!', mine: 'Boom!', shell: 'Shelled!', seeker: 'Shelled!', star: 'Flattened!', slime: 'Slimed!', cross: 'Ouch!', salt: 'Salted!', roll: 'Bowled over!', stomp: 'Squashed!', bomb: 'Bombed!', wall: 'Smack!', swan: 'Honk!', train: 'Choo choo!', crossing: 'Choo choo!', wheel: 'Clonk!', car: 'Beep beep!', die: 'Bad roll!', orb: 'Clack!', slot: 'No luck!', comet: 'Comet!', laser: 'Blasted!', beam: 'Zapped!', blast: 'Boom!', wave: 'Shocked!', ghost: 'Boo!', waltz: 'Boo!', axe: 'Chopped!', hand: 'Grabbed!', bat: 'Batted!', coffin: 'Dead end!', swing: 'Clang!' }, TINT = { shell: [ 0x37b24d, 0xb2f2bb ], seeker: [ 0xe8362f, 0xffffff ], banana: [ 0xffd21f, 0xfff3b0 ], mine: [ 0xffe27a, 0xff8a1f, 0x3a4152 ], slime: [ 0x8ce04a, 0xd3ff9e ], star: [ 0xffd23f, 0xffffff ], decoy: [ 0xff9a2e, 0xfff4e0 ], salt: [ 0xffffff, 0xdfe9f5 ], laser: [ 0x4dff7a, 0xeafff0 ] };
+	const BY = { banana: 'Slipped!', mine: 'Boom!', shell: 'Shelled!', seeker: 'Shelled!', star: 'Flattened!', slime: 'Slimed!', cross: 'Ouch!', salt: 'Salted!', roll: 'Bowled over!', stomp: 'Squashed!', bomb: 'Bombed!', wall: 'Smack!', swan: 'Honk!', train: 'Choo choo!', crossing: 'Choo choo!', wheel: 'Clonk!', car: 'Beep beep!', die: 'Bad roll!', orb: 'Clack!', slot: 'No luck!', comet: 'Comet!', laser: 'Blasted!', beam: 'Zapped!', blast: 'Boom!', wave: 'Shocked!', ghost: 'Boo!', waltz: 'Boo!', axe: 'Chopped!', hand: 'Grabbed!', bat: 'Batted!', coffin: 'Dead end!', swing: 'Clang!', clam: 'Snapped up!', jelly: 'Stung!', arm: 'Slammed!' }, TINT = { shell: [ 0x37b24d, 0xb2f2bb ], seeker: [ 0xe8362f, 0xffffff ], banana: [ 0xffd21f, 0xfff3b0 ], mine: [ 0xffe27a, 0xff8a1f, 0x3a4152 ], slime: [ 0x8ce04a, 0xd3ff9e ], star: [ 0xffd23f, 0xffffff ], decoy: [ 0xff9a2e, 0xfff4e0 ], salt: [ 0xffffff, 0xdfe9f5 ], laser: [ 0x4dff7a, 0xeafff0 ] };
 	const hurt = ( by ) => { sound.ouch(); jolt = 1; mine.hit(); say( BY[ by ] ?? 'Ouch!' ); }, who = { get id() { return myId(); }, get k() { return k; }, place: 1, of: 1, hold: 1 };
 	// (the mech in space's great tube: mech.js)
 	const F = createMech( { tell: ( m ) => net?.tell( { ...m, n: M.state.n & 65535, t: M.clock() } ), said( what, q, x ) {
@@ -101,6 +102,7 @@ export function createGame( { engine, models, input, me } ) {
 	const everyone = () => { const l = late ? [] : [ { id: who.id, d: k.d, u: k.u, h: k.h, star: k.star, k } ]; for ( const b of bots ) l.push( { id: b.id, d: b.k.d, u: b.k.u, h: b.k.h, star: b.k.star, k: b.k } ); if ( net ) for ( const q of net.others.values() ) if ( q.shown && q.st.n === ( M.state.n & 65535 ) ) l.push( { id: q.id, d: q.shown.d, u: q.shown.u, h: q.shown.h, vd: q.shown.vd, star: q.st.e & 8, k: { out: q.st.o } } ); return l.filter( ( q ) => ! q.k.out ); };
 	/** what's worth being at, or clear of, to a driver of its own */
 	const wish = ( q ) => { const a = W.wants( q ); return ( d, u ) => a( d, u ) + F.wants( d, u, q.k.items.some( ( o ) => o.id === 'blaster' ) ); };
+	let wet0 = false; // (my eye's under the sea)
 	let main = null, beyond = null; // (the world my eye is in; and [ this, that ] where there's a portal between them ahead)
 	/** sparks at a place on the road, in the world it's in: up is the road's */
 	const GORE = { 0x9fe4ff: 0xe0283c, 0xc9f3ff: 0xe0283c, 0x58dcd2: 0x8f0a1b }, gory = ( d ) => { const l = R.leg( d ), T = l.T; return T.theme === 'haunted' && !! T.inside( T.seas, T.wrap( d - l.from ) ); }, spray = ( d, u, h, how ) => at( d ).fx.burst( ...R.place( d, u, h ), { ...how, ...( how.colors?.some( ( c ) => GORE[ c ] ) && gory( d ) ? { colors: how.colors.map( ( c ) => GORE[ c ] ?? 0xff7a78 ) } : {} ), over: R.frame( d, u, spot ).n } ), spot = {}; // (there it's a river of blood)
@@ -176,7 +178,7 @@ export function createGame( { engine, models, input, me } ) {
 		if ( k.burst ) { sound.boom( 0.2 ); spray( k.d, k.u, 2.4, { n: 60, speed: 11, up: 5, size: 0.24, life: 1, colors: [ 0xff5fa2, 0x2fa8e8, 0xffb52e, 0xffffff ] } ); }
 		if ( k.holed ) { sound.holed(); sound.boost(); say( 'Clean through!' ); }
 		if ( k.paid ) { sound.holed(); sound.boost(); say( 'JACKPOT!' ); spray( k.d + 2, k.u, 2, { n: 50, speed: 9, up: 7, size: 0.2, life: 1, g: 9, colors: [ 0xffd23f, 0xffb52e, 0xfff3b0 ] } ); }
-		if ( k.ramped ) { sound.spring( 8 ); sound.boost(); say( 'Truck ramp!' ); }
+		if ( k.ramped ) { sound.spring( 8 ); sound.boost(); say( R.leg( k.d ).T.theme === 'canyon' ? 'Train hop!' : 'Truck ramp!' ); }
 		if ( k.flung ) { sound.spring( 9 ); jolt = 1; say( 'Flipped!' ); }
 		if ( k.dinged ) { sound.ding(); spray( k.d, k.u, k.h + 1, { n: 14, speed: 7, up: 3, size: 0.14, life: 0.4, colors: [ 0xff5fc8, 0x35d6ff, 0xffe14a ] } ); }
 		if ( k.wheeled ) { sound.holed(); sound.boost(); say( 'Through the wheel!' ); }
@@ -347,7 +349,7 @@ export function createGame( { engine, models, input, me } ) {
 
 			cam.orbit += dt * 0.35; const a = title ? 2.5 + Math.sin( now / 6000 ) * 0.4 : cam.orbit, r = title ? 5 : 6.5, h = title ? 1.6 : 2.6; if ( cam.snap ) cam.up.fromArray( o.n ); lean( dt ); side.crossVectors( cam.up, go ); eye.copy( pos ).addScaledVector( go, Math.cos( title ? a - 2 : a ) * r ).addScaledVector( side, Math.sin( title ? a - 2 : a ) * r ).addScaledVector( cam.up, h );
 			// (between the walls, and off the ground)
-			if ( o.ride < 0.5 ) eye.y = Math.max( eye.y, Math.max( view.at.land.land.heightAt( eye.x, eye.z ), view.at.land.land.water ?? - 99 ) + 1.2 ); camera.position.lerp( eye, cam.snap ? 1 : 1 - Math.exp( - 4 * dt ) ); camera.up.copy( cam.up ); camera.lookAt( v3.copy( pos ).addScaledVector( camera.up, 0.9 ) ); cam.on.copy( go );
+			if ( o.ride < 0.5 ) eye.y = Math.max( eye.y, Math.max( view.at.land.land.heightAt( eye.x, eye.z ), o.y < - 2 ? - 99 : view.at.land.land.water ?? - 99 ) + 1.2 ); camera.position.lerp( eye, cam.snap ? 1 : 1 - Math.exp( - 4 * dt ) ); camera.up.copy( cam.up ); camera.lookAt( v3.copy( pos ).addScaledVector( camera.up, 0.9 ) ); cam.on.copy( go );
 
 		} else {
 
@@ -379,10 +381,10 @@ export function createGame( { engine, models, input, me } ) {
 		/** the picture: what's through the portal, if there's one to be seen, then all the rest */
 		draw() {
 
-			const dress = ( w, p ) => { w.caves?.update( p ); w.caps?.update( p ); w.wind?.update( p ); w.fair?.update( p ); w.canyon?.update( p ); w.casino?.update( p ); w.haunted?.update( p ); w.space?.update( p, ! title && F.view?.T === w.T ? F.view : null, k.items[ 0 ]?.id === 'blaster' && W.lined( who, [] ) === 'mech' ); w.course.update( p, title || M.state.phase === 'lobby' ? null : W.gone( w.T ) ); w.drops.update( w.T, W.things.flatMap( ( t ) => { const l = R.leg( t.d ); return l.T === w.T ? { ...t, d: t.d - l.from } : []; } ) ); };
+			const dress = ( w, p ) => { if ( w.deep ) { const k = w.deep.update( p ); engine.dive( k ); w.land.show( k < 1 || p.y > - 4 ); } w.caves?.update( p ); w.caps?.update( p ); w.wind?.update( p ); w.fair?.update( p ); w.canyon?.update( p ); w.casino?.update( p ); w.haunted?.update( p ); w.space?.update( p, ! title && F.view?.T === w.T ? F.view : null, k.items[ 0 ]?.id === 'blaster' && W.lined( who, [] ) === 'mech' ); w.course.update( p, title || M.state.phase === 'lobby' ? null : W.gone( w.T ) ); w.drops.update( w.T, W.things.flatMap( ( t ) => { const l = R.leg( t.d ); return l.T === w.T ? { ...t, d: t.d - l.from } : []; } ) ); };
 			const e = beyond && gate.aim( camera, beyond[ 0 ].T, beyond[ 1 ].T, beyond[ 2 ] );
 			if ( e ) { show( beyond[ 1 ] ); beyond[ 1 ].land.update( e.position ); dress( beyond[ 1 ], e.position ); gate.root.visible = false; engine.through( e, gate.rect ); gate.root.visible = true; }
-			show( main ); main.land.update( camera.position ); dress( main, camera.position ); engine.render();
+			show( main ); main.land.update( camera.position ); dress( main, camera.position ); { const in1 = main.deep?.in ?? 0, now = in1 > 0.5; if ( now !== wet0 && ! title && main.deep && Math.abs( R.at( seenAt ).y ) < 45 ) { sound.splash(); spray( k.d + 2, k.u, k.h + 1, { n: 70, speed: 9, up: 8, size: 0.2, life: 0.9, g: 14, colors: [ 0xffffff, 0x9fe4ff, 0x58dcd2 ] } ); } wet0 = now; sound.under( title ? 0 : in1 ); } engine.render();
 
 		},
 		gate, worlds, ready, mech: F, hear: ( m, late = 0 ) => { F.hear( m ); W.hear( m, late ); }, get things() { return W.things; }, get net() { return net; }, get title() { return title; }, get myId() { return myId(); }, set auto( d ) { auto = d; },

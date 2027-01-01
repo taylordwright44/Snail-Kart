@@ -39,13 +39,16 @@ export function createWindView( scene, T ) {
 	// ---- streams in the air: a great ring with a fan in it where each begins, a smaller one now and then
 	for ( const q of T.winds ) {
 
-		const o = {}, n = Math.max( 2, Math.round( q.len / 60 ) );
-		for ( let i = 0; i < n; i ++ ) { const s = q.s + q.len * i / n, w = T.wind( s + 0.01, o ), g = new THREE.Group(); stand( T, g, s, w.u, w.h + 0.8 ); g.scale.setScalar( q.r * ( i ? 1.05 : 1.35 ) ); root.add( g ); seen.push( g ); add( ring, mat, true, g ); if ( ! i ) for ( const d of [ - 1, 1 ] ) { const s = add( spin, mat, true, g ); s.scale.setScalar( 0.42 ); s.position.set( d * 1.45, 0, 0 ); spins.push( { b: s, v: 16 * d } ); const h = add( ring, mat, true, g ); h.scale.setScalar( 0.42 ); h.position.x = d * 1.45; } }
+		const o = {};
+		for ( const w of T.rings ) { if ( w.s < q.s || w.s >= q.s + q.len ) continue; const i = w.first ? 0 : 1, g = new THREE.Group(); stand( T, g, w.s, w.u, w.h + 0.8 ); g.scale.setScalar( w.r ); root.add( g ); seen.push( g ); add( ring, mat, true, g ); if ( ! i ) for ( const d of [ - 1, 1 ] ) { const s = add( spin, mat, true, g ); s.scale.setScalar( 0.42 ); s.position.set( d * 1.45, 0, 0 ); spins.push( { b: s, v: 16 * d } ); const h = add( ring, mat, true, g ); h.scale.setScalar( 0.42 ); h.position.x = d * 1.45; } }
 		const a = new THREE.Vector3(); stream( Math.min( 150, Math.round( q.len * 0.85 ) ), { mid: new THREE.Vector3( ...T.place( q.s + q.len / 2, q.u, q.h ) ), reach: q.len / 2, long: 6, put: ( k, a1, a2, v, d ) => { const s = q.s + q.len * k, w = q.r * ( 0.55 + 0.45 * Math.sqrt( a2 ) ), c = Math.cos( a1 + k * q.len * 0.03 ), z = Math.sin( a1 + k * q.len * 0.03 ), m = T.wind( Math.min( s, q.s + q.len - 0.7 ), o ), u = m.u, h = m.h, e = T.wind( Math.min( s + 0.6, q.s + q.len - 0.05 ), o ) ?? m; v.set( ...T.place( s, u + c * w, Math.max( 0.3, h + 0.8 + z * w ) ) ); a.set( ...T.place( s + 0.6, e.u + c * w, Math.max( 0.3, e.h + 0.8 + z * w ) ) ); d.copy( a ).sub( v ).normalize(); }, pace: 58 / q.len } );
 
 	}
 	// ---- fans beside the road
 	for ( const q of T.gales ) {
+
+		// (a cracked pane: a jet of water across)
+		if ( q.look === 'leak' ) { stream( 70, { mid: new THREE.Vector3( ...T.place( q.s + q.len / 2, 0, 3 ) ), long: 3, put: ( k, a1, a2, v, d ) => { const s = q.s + q.len * ( 0.5 + 0.46 * Math.cos( a1 ) * Math.sqrt( a2 ) ), u = q.side * ( 30 * k - 15 ), h = 0.5 + 2.6 * ( 0.5 + 0.5 * Math.sin( a1 ) ) * ( 1 - 0.3 * k ); v.set( ...T.place( s, u, h ) ); d.set( ...T.place( s, u + q.side, h ) ).sub( v ).normalize(); }, pace: 1.9, see: () => blows( q ) } ); continue; }
 
 		const s = q.s + q.len / 2, w = T.at( s ).w + 5, g = new THREE.Group(); stand( T, g, s, - q.side * w, 5.4 ); g.rotateY( - q.side * PI / 2 ); root.add( g ); seen.push( g ); const R = q.len * 0.24; g.scale.setScalar( R );
 		add( grille, mat, true, g ); const b = add( spin, mat, true, g ); b.position.z = - 0.1; spins.push( { b, v: 18, q } ); add( mergeGeometries( [ cyl( 0.5, 0.36, 0.7, 0, 0, 0, 0x3f6fc4 ).rotateX( PI / 2 ).translate( 0, 0, - 0.5 ), cyl( 0.13, 0.2, 2.6, 0, - 1.6, - 0.5, 0x3f6fc4 ), box( 0.24, 0.24, 1.6, 0, - 1.6, 0.4, 0x3f6fc4 ) ] ), mat, true, g );

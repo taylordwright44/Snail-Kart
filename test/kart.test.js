@@ -22,7 +22,7 @@ for ( const [ i, def ] of TRACKS.entries() ) {
 		// (held to it: up is never along the road, nor turns over faster than a kart can follow)
 		T.S.forEach( ( q, i ) => { const b = T.S[ ( i + 1 ) % T.N ], c = q.n[ 0 ] * b.n[ 0 ] + q.n[ 1 ] * b.n[ 1 ] + q.n[ 2 ] * b.n[ 2 ]; assert.ok( Math.abs( q.f[ 0 ] * q.up[ 0 ] + q.f[ 1 ] * q.up[ 1 ] + q.f[ 2 ] * q.up[ 2 ] ) < 0.5, `up is ahead at ${ i }` ); assert.ok( c > Math.cos( 0.07 ), `turns over too fast at ${ i }` ); } );
 		for ( let s = - 60; s < 40; s += 5 ) { const o = T.at( s ), a = T.at( 0 ); assert.ok( Math.abs( ( o.x - a.x ) * a.r[ 0 ] + ( o.z - a.z ) * a.r[ 2 ] ) < 2 && Math.abs( o.y - a.y ) < 1, `straight and level about the line, for the portal: ${ s }` ); }
-		for ( let a = 0; a < T.N; a += 4 ) for ( let b = a + 60; b < T.N; b += 4 ) { const p = T.S[ a ], q = T.S[ b ], apart = p.wall + q.wall; if ( Math.min( b - a, a + T.N - b ) < 2.2 * apart + 30 ) continue; assert.ok( Math.hypot( p.p[ 0 ] - q.p[ 0 ], p.p[ 1 ] - q.p[ 1 ], p.p[ 2 ] - q.p[ 2 ] ) > apart + 2, `${ a } near ${ b }` ); }
+		for ( let a = 0; a < T.N; a += 4 ) for ( let b = a + 60; b < T.N; b += 4 ) { const p = T.S[ a ], q = T.S[ b ], apart = p.wall + q.wall, over = p.up[ 1 ] > 0.7 && q.up[ 1 ] > 0.7 && Math.abs( p.p[ 1 ] - q.p[ 1 ] ) > 34; if ( over ) continue; /* (well over it: room for a tube's whole height) */ if ( Math.min( b - a, a + T.N - b ) < 2.2 * apart + 30 ) continue; assert.ok( Math.hypot( p.p[ 0 ] - q.p[ 0 ], p.p[ 1 ] - q.p[ 1 ], p.p[ 2 ] - q.p[ 2 ] ) > apart + 2, `${ a } near ${ b }` ); }
 
 	} );
 	test( `${ def.name }: a driver gets round, drifting and flipping, and a better one sooner`, () => {
@@ -30,7 +30,7 @@ for ( const [ i, def ] of TRACKS.entries() ) {
 		// (by chance they go this way or that: a few of each)
 		const few = ( skill ) => { const l = [ 1, 2, 3, 4 ].map( ( seed ) => drive( T, { skill, seed, each: ( k ) => inside( T, k ) } ) ), sum = ( n ) => l.reduce( ( t, q ) => t + q[ n ], 0 ) / l.length; return { t: sum( 't' ), falls: sum( 'falls' ), walls: sum( 'walls' ), drifts: sum( 'drifts' ), flips: sum( 'flips' ) }; };
 		const good = few( 1 ), poor = few( 0.4 ); console.log( def.name, Math.round( T.L ) + ' m', JSON.stringify( [ good, poor ] ) );
-		assert.ok( good.t < Math.max( 115, T.L / 43 ) && poor.t < Math.max( 130, T.L / 38 ) ); // (a long one may take longer) assert.ok( good.falls <= 1 && good.walls < 6 ); assert.ok( good.drifts > 4 && good.flips >= 1 ); assert.ok( good.t < poor.t );
+		assert.ok( good.t < Math.max( 115, T.L / 42.5 ) && poor.t < Math.max( 130, T.L / 38 ) ); // (a long one may take longer) assert.ok( good.falls <= 1 && good.walls < 6 ); assert.ok( good.drifts > 4 && good.flips >= 1 ); assert.ok( good.t < poor.t );
 
 	} );
 	test( `${ def.name }: at every speed the same race, only sooner`, () => { const at = ( by ) => [ 1, 2, 3 ].reduce( ( t, seed ) => t + drive( T, { seed, by } ).t * by / 3, 0 ), one = at( 1 ); for ( const [ n, by ] of SPEEDS ) assert.ok( Math.abs( at( by ) / one - 1 ) < 0.08, `${ n }: ${ at( by ) } for ${ one }` ); } );

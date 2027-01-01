@@ -7,7 +7,7 @@
 //   ramps:   [ { s, len, rise, gap?, u?, w? } ]                     no u: right across; gap: then no road for so far
 //   holes:   [ { s, len, u, w } ]    open: [ { s, len } ] (no walls: over the edge)          both: down, and out for a moment
 //              ( every, phase: a piece of a bridge that falls and is put back: there's a hole only while C.fallen( q ) )
-//   rides:   [ { s, len, u, h, w, speed, long, gap } ]   trains going the way you go, one after another on a rail at u, each long m and gap m behind the last: their roofs, h up, are a floor. With rise: trucks with a ramp for a back, so much higher at the front: off it they fly
+//   rides:   [ { s, len, u, h, w, speed, long, gap } ]   trains going the way you go, one after another on a rail at u, each long m and gap m behind the last: their roofs, h up, are a floor. With rise: trucks with a ramp for a back, so much higher at the front: off it they fly. With tip: [ m, up ]: a ramp on the front of the roof, and kick: m of boost before it, to leap the gap by
 //   mounds:  [ { s, u, r, h } ]      hills to jump off            springs: [ { s, u, r, up } ]    thrown up at up m/s
 //   shorts:  [ { s, len, us, w, look?, gap?, rise?, caps?, coins? } ]        a way off the road, over the inside of a bend, and a drop on both sides: us: how far across,
 //              at even steps along it (drawn smooth: near them, not through them). A deck ( gap: [ k, k ]: none there, and up by rise before it, and land: how wide where they come down ), or caps: up, and it's small bouncy ones. The wall's open only
@@ -38,6 +38,7 @@
 //            [ { kind: 'waltz', s, len, u, by, every, r } ]                 a pair of ghosts dancing round and round, as an 'orb' goes
 //            [ { kind: 'axe', s, u, side, every, phase, r } ]               a suit of armour at that side of the road lets its axe fall across it, its blade coming down at u
 //            [ { kind: 'hand', s, u, r, every, phase } ]                    up out of the ground, as 'spikes'
+//            [ { kind: 'jelly', … } ] a jellyfish, as 'ghost'; [ { kind: 'clam', … } ] a great clam that snaps shut, as 'hand'; [ { kind: 'arm', … } ] an octopus's, as 'axe' (deep-view.js)
 //   spins:   [ { s, r, rate } ]     a table that turns, about the road's middle at s: it takes whoever's on it round, rad/s
 //   songs:   [ { s, name } ]        from there on that's what plays, not the place's own
 //   walls:   [ { s, len, n, every, u?, by, gate } ]                       n of them, one after another down the road at you, right across it, each with a hole gate m to
@@ -52,7 +53,7 @@ export const clock = { t: 0 }, ROAD = 0, SEA = 1, FIELD = 2, DECK = 3, STEP_UP =
 export const WAYS = [ - 1, - 0.5, 0, 0.5, 1 ], FOAM = 6.5; // where a wall's hole can be; m: how high it is
 export const FALL = 1.5, BLAST = 0.35, OVER = 0.62; // s, s; how much of its round a blimp is over the road
 export const LONG_WAVE = 9, SIDES = 0.9, HANG = 11, REACH = 1.05; // (HANG: m, what a swing hangs from; REACH: how far it swings, rad)  // m: a wave, from its crest to where it's flat; a kart, from its middle to its side
-const FLOATS = new Set( [ 'ghost', 'bat', 'coffin' ] ), SHAKE = 0.5, FELL = 0.62, BACK = 0.94; // (of its round: a piece of bridge shakes, falls, is back)
+const FLOATS = new Set( [ 'ghost', 'bat', 'coffin', 'jelly' ] ), SHAKE = 0.5, FELL = 0.62, BACK = 0.94; // (of its round: a piece of bridge shakes, falls, is back)
 const CUT = 32, ease = ( k ) => k * k * ( 3 - 2 * k ), mod = ( v, n ) => ( v % n + n ) % n;
 
 /** where a blimp is at t: { s, u, h } (its corners rounded off) */
@@ -82,13 +83,15 @@ export function createCourse( T, def ) {
 	const L = T.L, wrap = ( s ) => mod( s, L );
 	const ramps = ( def.ramps ?? [] ).map( ( r ) => ( { ...r, s: wrap( r.s ) } ) ), holes = ( def.holes ?? [] ).map( ( r ) => ( { ...r, s: wrap( r.s ) } ) );
 	for ( const r of ramps ) if ( r.gap ) holes.push( { s: r.s + r.len, len: r.gap, u: r.u ?? 0, w: r.w ?? 99, over: true } );
+	/** off a lip to trains, v m/s: how hard up, so as to come down on a roof wherever they've got to, not in a gap (g: how fast they fall) */
+	const aim = ( s, h, v, g ) => { for ( const r of def.rides ?? [] ) { const each = r.long + r.gap; for ( const slim of [ 0, 1 ] ) for ( const up of [ 8, 9.5, 6.5, 11, 5, 12.5, 3.5, 14, 2, 0.5 ] ) { const t = ( up + Math.sqrt( up * up + 2 * g * max( 0, h - r.h ) ) ) / g, p = mod( s + v * t - r.s - ( clock.t + t ) * r.speed, each ); if ( slim ? p > 1 && p < r.long - 1 : p > 4 && p < r.long - 9 ) return up; } } return 9; };
 	// (bridges, and ramps: the same thing, a floor over the floor)
 	const tops = [
-		...( def.decks ?? [] ).map( ( d ) => { const o = {}; const at = ( s ) => { const k = max( 0, min( 1, ( s - d.s ) / d.len ) ); let i = 0; while ( i < d.at.length - 2 && k > d.at[ i + 1 ][ 0 ] ) i ++; const a = d.at[ i ], b = d.at[ i + 1 ], e = ease( ( k - a[ 0 ] ) / ( b[ 0 ] - a[ 0 ] ) ); o.u = a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * e; o.h = a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * e; o.w = a[ 3 ] + ( b[ 3 ] - a[ 3 ] ) * e; return o; }; return { ...d, s: wrap( d.s ), at, pts: d.at, kind: DECK }; } ),
+		...( def.decks ?? [] ).map( ( d ) => { const o = {}; const at = ( s ) => { const k = max( 0, min( 1, ( s - d.s ) / d.len ) ); let i = 0; while ( i < d.at.length - 2 && k > d.at[ i + 1 ][ 0 ] ) i ++; const a = d.at[ i ], b = d.at[ i + 1 ], e = ease( ( k - a[ 0 ] ) / ( b[ 0 ] - a[ 0 ] ) ); o.u = a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * e; o.h = a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * e; o.w = a[ 3 ] + ( b[ 3 ] - a[ 3 ] ) * e; return o; }; return { ...d, s: wrap( d.s ), at, pts: d.at, kind: DECK, ...( d.kick ? { kick: ( s ) => s > wrap( d.s ) + d.len - d.kick, aim } : {} ) }; } ), // (kick: the last so many m of it a boost)
 		...ramps.map( ( r ) => { const o = { u: r.u ?? 0, w: r.w ?? 99, h: 0 }; return { ...r, ramp: true, solid: true, kind: ROAD, at: ( s ) => { o.h = r.rise * ( s - r.s ) / r.len; if ( r.w === undefined ) o.w = T.eave( s ) ? T.at( s ).w + 0.7 : 99; /* (none on a roof's slopes) */ return o; } }; } )
 	];
 	// (trains to ride: their roofs, wherever they've got to. While the track's being made there are none, so that where its coins hang doesn't hang on when that was)
-	let made = false; for ( const r of def.rides ?? [] ) { const o = { u: r.u, h: r.h, w: r.w }, each = r.long + r.gap; tops.push( { ...r, s: wrap( r.s ), kind: DECK, solid: true, train: true, pts: [ [ 0, r.u, r.h, r.w ] ], at: r.rise ? function ( s ) { o.h = r.h + r.rise * min( 1, mod( s - this.s - clock.t * r.speed, each ) / r.long ); return o; } : () => o, here( s ) { return made && mod( s - this.s - clock.t * r.speed, each ) < r.long; } } ); }
+	let made = false; for ( const r of def.rides ?? [] ) { const o = { u: r.u, h: r.h, w: r.w }, each = r.long + r.gap; tops.push( { ...r, s: wrap( r.s ), kind: DECK, solid: true, train: true, pts: [ [ 0, r.u, r.h, r.w ] ], to( s ) { return r.long - mod( s - this.s - clock.t * r.speed, each ); } /* (how far to its front) */, kick( s ) { return !! r.kick && this.to( s ) < r.kick + r.tip[ 0 ]; }, at: r.tip ? function ( s ) { o.h = r.h + r.tip[ 1 ] * max( 0, 1 - max( 0, this.to( s ) ) / r.tip[ 0 ] ); return o; } : r.rise ? function ( s ) { o.h = r.h + r.rise * min( 1, mod( s - this.s - clock.t * r.speed, each ) / r.long ); return o; } : () => o, here( s ) { return made && mod( s - this.s - clock.t * r.speed, each ) < r.long; } } ); }
 	// (shortcuts: u runs smoothly through its us; what's to drive on is only there from where it's off the road)
 	const base = ( s ) => T.S[ floor( wrap( s ) / T.STEP ) % T.N ], shorts = ( def.shorts ?? [] ).map( ( d ) => {
 
@@ -161,17 +164,17 @@ export function createCourse( T, def ) {
 			else if ( q.kind === 'car' ) { o.s = q.s + q.len * ( q.way > 0 ? k : 1 - k ); o.on = k > 0.02 && k < 0.98; }
 			else if ( q.kind === 'swan' || q.kind === 'orb' || q.kind === 'waltz' ) { o.s = q.s + q.len * ( 0.5 + 0.5 * sin( a * PI * 2 ) ); o.u += q.by * cos( a * PI * 2 ); }
 			else if ( q.kind === 'mine' && q.by ) o.u += q.by * sin( a * PI * 2 );
-			else if ( q.kind === 'stomp' || q.kind === 'axe' ) { const up = 7; o.h = k < 0.55 ? up : k < 0.62 ? up * ( 1 - ( ( k - 0.55 ) / 0.07 ) ** 2 ) : k < 0.78 ? 0 : up * ease( ( k - 0.78 ) / 0.22 ); }
+			else if ( q.kind === 'stomp' || q.kind === 'axe' || q.kind === 'arm' ) { const up = 7; o.h = k < 0.55 ? up : k < 0.62 ? up * ( 1 - ( ( k - 0.55 ) / 0.07 ) ** 2 ) : k < 0.78 ? 0 : up * ease( ( k - 0.78 ) / 0.22 ); }
 			else if ( q.kind === 'chase' ) { o.s = q.s + q.len * k; o.u += q.by * sin( k * PI * 2 + floor( a ) * 2.4 ); }
 			else if ( q.kind === 'swing' ) { o.a = REACH * sin( a * PI * 2 ); o.u += HANG * sin( o.a ); o.h = HANG * ( 1 - cos( o.a ) ); }
-			else if ( q.kind === 'spikes' || q.kind === 'hand' ) o.on = k > 0.6 && k < 0.92;
+			else if ( q.kind === 'spikes' || q.kind === 'hand' || q.kind === 'clam' ) o.on = k > 0.6 && k < 0.92;
 			else if ( q.kind === 'bomb' ) { const t = o.t = k * q.every; o.on = t > FALL && t < FALL + BLAST; o.h = t < FALL ? q.up * ( 1 - ( t / FALL ) ** 2 ) : 0; }
 			else if ( q.kind === 'geyser' ) { o.on = k > 0.5; o.h = o.on ? 1 : 0; }
 			return o;
 
 		},
 		/** the hazard they're in, or null */
-		danger( s, u, h ) { s = wrap( s ); for ( const q of near( s ).hazards ) { if ( q.kind === 'wall' || q.kind === 'wheel' || q.kind === 'slot' || q.kind === 'flipper' ) continue; const o = C.where( q, clock.t, spot ); if ( o.on && hypot( gap( o.s, s ), du( s, o.u, u ) ) < q.r + SIDES * 0.7 && ( q.kind === 'geyser' || q.kind === 'spikes' || q.kind === 'hand' ? h < 1.2 : h < o.h + q.r * 1.7 && h > o.h - 1.6 ) ) return q; } return null; },
+		danger( s, u, h ) { s = wrap( s ); for ( const q of near( s ).hazards ) { if ( q.kind === 'wall' || q.kind === 'wheel' || q.kind === 'slot' || q.kind === 'flipper' ) continue; const o = C.where( q, clock.t, spot ); if ( o.on && hypot( gap( o.s, s ), du( s, o.u, u ) ) < q.r + SIDES * 0.7 && ( q.kind === 'geyser' || q.kind === 'spikes' || q.kind === 'hand' || q.kind === 'clam' ? h < 1.2 : h < o.h + q.r * 1.7 && h > o.h - 1.6 ) ) return q; } return null; },
 		/** a wall they're at: { q, through: at its hole? }, or null */
 		foam( s, u, h ) { s = wrap( s ); for ( const q of near( s ).hazards ) if ( q.kind === 'wall' ) { const o = C.where( q, clock.t, spot ); if ( o.on && abs( gap( o.s, s ) ) < 1 && h < FOAM ) return { q, through: abs( u - o.u ) < q.gate - 0.5 }; } return null; },
 		/** is a wheel's spoke there at t? */

@@ -52,7 +52,14 @@ test( 'the train to ride on: up the ramp and along its roofs, whenever they come
 
 	const q = T.tops.find( ( t ) => t.train ), up = T.tops.find( ( t ) => t.look === 'mouth' ); let rode = 0;
 	for ( let a = 0; a < 12; a ++ ) { clock.t = a * 1.3; const k = newKart( up.s + 2, q.u ); k.v = 36; let on = 0; for ( let j = 0; j < 1200 && k.d < q.s + q.len; j ++ ) { stepKart( T, k, ahead ); clock.t += DT; if ( k.ground && k.h > 2.5 ) on += DT; } assert.ok( ! k.out ); if ( on > 2 ) rode ++; }
-	assert.ok( rode >= 6, `${ rode } of 12` );
+	assert.ok( rode >= 11, `${ rode } of 12` );
+
+} );
+test( 'from end to end of the trains, over every gap, off the ramp on the front of each: whenever they come and however fast anyone is', () => {
+
+	const q = T.tops.find( ( t ) => t.train ), up = T.tops.find( ( t ) => t.look === 'mouth' ), out = T.tops.find( ( t ) => t.exit ), each = ( q.long + q.gap ) / q.speed; let down = [], leapt = 0;
+	for ( const v of [ 28, 33, 38, 44 ] ) for ( let a = 0; a < 24; a ++ ) { clock.t = a * each / 24; const k = newKart( up.s + 2, q.u ); k.v = v; let low = 0; for ( let j = 0; j < 2400 && k.d < out.s + 6; j ++ ) { stepKart( T, k, { ...ahead, steer: Math.max( - 1, Math.min( 1, ( ( q.u - k.u ) * 0.12 - k.a ) * 2 + ( T.at( k.d ).kr ?? 0 ) * k.v ) ) } ); clock.t += DT; if ( k.ramped ) leapt ++; if ( k.d > up.s + 20 && k.h < 2.9 ) low ||= k.d; } if ( low ) down.push( `${ v } ${ a }: ${ ( low - up.s ).toFixed( 0 ) }` ); }
+	assert.ok( leapt > 96 ); assert.deepEqual( down, [] );
 
 } );
 
@@ -64,9 +71,9 @@ test( 'the river only ever runs down, and carries karts along faster', () => {
 
 } );
 
-test( 'the mine has mines in it, one side and the other, and a way past each', () => {
+test( 'the mine has mines in it, all along one wall, and a wide way past each', () => {
 
-	const q = T.shorts.find( ( h ) => h.look === 'mine' ), l = T.hazards.filter( ( h ) => h.kind === 'mine' && h.s > q.from && h.s < q.to && Math.abs( h.u - q.u( h.s ) ) < q.w ); assert.ok( l.length >= 3 );
-	for ( const h of l ) { const x = h.u - q.u( h.s ); assert.ok( q.w + Math.abs( x ) - h.r > HALF * 2, `${ q.w + Math.abs( x ) - h.r } m` ); }
+	const q = T.shorts.find( ( h ) => h.look === 'mine' ), l = T.hazards.filter( ( h ) => h.kind === 'mine' && h.s > q.from && h.s < q.to && Math.abs( h.u - q.u( h.s ) ) < q.w ); assert.equal( l.length, 2 );
+	for ( const h of l ) { assert.ok( Math.abs( h.u - q.u( h.s ) ) - h.r - HALF > 1.2, 'the middle, where the coins are, is clear of it' ); const x = h.u - q.u( h.s ); assert.ok( q.w + Math.abs( x ) - h.r > HALF * 2, `${ q.w + Math.abs( x ) - h.r } m` ); }
 
 } );

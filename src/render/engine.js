@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, mrt, output, vec2, vec3, vec4, float, uniform, texture, screenUV, normalView, normalWorld, normalize, mix, renderGroup, select } from 'three/tsl';
 import { U, sky, outlineEdge, ink, grade, hazeFog } from './shade.js';
+const DEEP = [ new THREE.Color( 0x8fe4ff ).multiplyScalar( 1.9 ), new THREE.Color( 0x3f8fa8 ).multiplyScalar( 1.7 ) ]; // (the light down there, from above and from below)
 import { createSpeedFx } from './speedfx.js';
 import { THEMES, TILES } from './themes.js';
 
@@ -75,9 +76,11 @@ export async function createEngine( { scale = 1 } = {} ) {
 			for ( const [ k, c ] of Object.entries( { ...TILES, field: T.grass, sideB: T.tiles.side, plankA: T.tiles.moveA, plankB: T.tiles.moveB, ...T.tiles } ) ) U[ k ].value.set( c );
 			lit[ 0 ].set( T.sunCol ).multiplyScalar( T.strength * ( sunAt ? 1.25 : 1 ) ); U.grass.value.set( T.grass );
 			for ( const i of [ 0, 1 ] ) lit[ i + 1 ].set( T.fill[ i ] ).multiplyScalar( T.fill[ 2 ] * ( sunAt ? 0.45 : 1 ) ); // (a level about its shadows: deeper ones)
-			return T;
+			U.dive.value = 0; return T;
 
 		},
+		/** under the sea, k of the way in, 0 … 1 (after theme): less of the sun gets there, and it's blue all about */
+		dive( k ) { U.dive.value = k; if ( k > 0 ) { lit[ 0 ].multiplyScalar( 1 - 0.5 * k ); lit[ 1 ].lerp( DEEP[ 0 ], k ); lit[ 2 ].lerp( DEEP[ 1 ], k ); } },
 		/** the shadows: about here */
 		light( x, y, z ) { const s = 2 * 68 / 2048; x = Math.round( x / s ) * s; z = Math.round( z / s ) * s; sun.target.position.set( x, y - 6, z ); sun.position.copy( U.sunDir.value ).multiplyScalar( 95 ).add( sun.target.position ); },
 		/** the camera as it will be drawn, its view widened by speed (before anything's worked out from it) */

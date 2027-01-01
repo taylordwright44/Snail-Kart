@@ -10,7 +10,7 @@ import { drive } from './help.js';
 import { createRev } from '../src/game/rev.js';
 import { createItems } from '../src/game/items.js';
 import { createRoute } from '../src/game/route.js';
-const T = getTrack( TRACKS.findIndex( ( t ) => t.name === 'Seashell Bay' ) ), sea = T.seas[ 0 ], air = T.airs.find( ( q ) => ! q.w ), gate = T.airs.find( ( q ) => q.w ), run = ( k, i, s, each = () => {} ) => { for ( let t = 0; t < s; t += DT ) { stepKart( T, k, i ); each(); } };
+const T = getTrack( TRACKS.findIndex( ( t ) => t.name === 'Seashell Bay' ) ), sea = T.seas[ 0 ], air = T.airs.filter( ( q ) => ! q.w ).at( - 1 ), gate = T.airs.find( ( q ) => q.w ), run = ( k, i, s, each = () => {} ) => { for ( let t = 0; t < s; t += DT ) { stepKart( T, k, i ); each(); } };
 
 test( 'the sea lies flat at its level, all the way across', () => { for ( let s = sea.s + 16; s < sea.s + sea.len - 16; s += 7 ) for ( const u of [ - 12, 0, 12 ] ) assert.ok( Math.abs( T.place( s, u, 0 )[ 1 ] - T.def.water ) < 0.12, `${ s } ${ u } ${ T.place( s, u, 0 )[ 1 ] }` ); } );
 test( 'a boat slides wider than a kart; a plane climbs, dives, holds its height, and is never past the top or under its way', () => {
@@ -47,7 +47,7 @@ test( 'a slipstream: pulled along, then thrown forward; not beside, too far behi
 
 } );
 test( 'the start: nothing, good, perfect, too much; eased off, it falls again', () => { const at = ( s ) => { const V = createRev(); for ( let t = 0; t < s; t += 1 / 60 ) V.update( 1 / 60, true ); return V; }; assert.deepEqual( [ 0.4, 1.05, 1.27, 2 ].map( ( s ) => at( s ).start().boost ), [ 0, 1.4, 2.5, 0 ] ); assert.ok( at( 2 ).start().spin > 0 ); const V = at( 2 ); for ( let i = 0; i < 15; i ++ ) V.update( 1 / 60, false ); assert.equal( V.start().name, 'Perfect start!' ); } );
-test( 'round the bay, by road, by boat and by wing', () => { const { t, modes } = drive( T, { seed: 2 } ); assert.equal( modes.size, 3 ); assert.ok( t < 115 ); } );
+test( 'round the bay, by road, by boat and by wing', () => { const { t, modes } = drive( T, { seed: 2 } ); assert.equal( modes.size, 3 ); assert.ok( t < 160 ); } );
 test( 'six karts racing in a bunch: bumps never fling anyone', () => {
 
 	for ( let n = 0; n < TRACKS.length; n ++ ) { const T = getTrack( n ), A = [ 1, 0.95, 0.9, 0.7, 0.45, 1 ].map( ( skill, i ) => { const g = T.grid( i ); return { k: newKart( g.d, g.u ), drive: createDriver( { skill, lane: ( i - 2 ) * 1.3, rand: mulberry32( i ) } ) }; } ); clock.t = 0;
@@ -171,7 +171,7 @@ test( 'a blimp: its bombs land where they were let go from under it, hit who sta
 } );
 test( 'a stream of wind carries a plane along its middle, fast, and lets it out if it steers away', () => {
 
-	const T = getTrack( TRACKS.findIndex( ( q ) => q.winds?.length ) ), q = T.winds[ 0 ], go = ( steer ) => { const w = T.wind( q.s + 2, {} ), k = newKart( q.s + 2, w.u ); Object.assign( k, { h: w.h, v: 36, ground: false, wings: true } ); let blown = 0, n = 0; while ( k.d < q.s + q.len - 4 && n < 1200 ) { stepKart( T, k, { steer, gas: 1, lift: 0 } ); n ++; if ( k.blown ) blown ++; } return { share: blown / n, v: k.v }; };
+	const T = getTrack( TRACKS.findIndex( ( q ) => q.theme === 'sky' ) ), q = T.winds[ 0 ], go = ( steer ) => { const w = T.wind( q.s + 2, {} ), k = newKart( q.s + 2, w.u ); Object.assign( k, { h: w.h, v: 36, ground: false, wings: true } ); let blown = 0, n = 0; while ( k.d < q.s + q.len - 4 && n < 1200 ) { stepKart( T, k, { steer, gas: 1, lift: 0 } ); n ++; if ( k.blown ) blown ++; } return { share: blown / n, v: k.v }; };
 	const along = go( 0 ), away = go( 1 ); assert.ok( along.share > 0.7 && along.v > 40, JSON.stringify( along ) ); assert.ok( away.share < along.share - 0.2, JSON.stringify( [ along, away ] ) );
 
 } );

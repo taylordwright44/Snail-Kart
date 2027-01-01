@@ -119,7 +119,7 @@ export function stepKart( T, k, i, dt = DT ) {
 	if ( k.ground || fly || k.light ) { const was = k.w; k.w *= exp( - ( k.slide ? SLIDE : GRIP * ( sea ? WET : fly ? FLY : 1 ) ) * ( k.knock ? 0.35 : 1 ) * ( 1 - ( 1 - ICE * k.tune.hold ) * ( sf.top ? 0 : T.ice( k.d ) ) ) * ( k.slime ? 0.25 : 1 ) * dt ); if ( k.v > 0 ) k.v = sqrt( k.v * k.v + ( was * was - k.w * k.w ) * 0.92 ); }
 
 	// ---- going
-	k.boost = max( 0, k.boost - dt ); k.padded = ( k.ground || ( ! fly && ! k.sunk && k.h - ( sf.h ?? 9 ) < 0.9 ) ) && ! sf.top && T.pad( k.d, k.u, HALF ) && ! k.dizzy; /* (a wheel on it will do, and so will a drift's hop over it) */ if ( k.padded ) give( k, 1.6 );
+	k.boost = max( 0, k.boost - dt ); k.padded = ( k.ground || ( ! fly && ! k.sunk && k.h - ( sf.h ?? 9 ) < 0.9 ) ) && ( sf.top ? k.ground && !! sf.top.kick?.( T.wrap( k.d ) ) : T.pad( k.d, k.u, HALF ) ) && ! k.dizzy; /* (a wheel on it will do, and so will a drift's hop over it) */ if ( k.padded ) give( k, 1.6 );
 	const top = TOP * k.pace * k.tune.speed * ( k.star ? 1.3 : k.boost ? FAST * k.tune.fast : verge ? k.tune.rough : 1 + TOW.more * k.tow ) * ( 1 + RICH( k.coins ) ) * ( k.slime ? 0.6 : 1 ) * ( k.blown ? 1.1 : 1 ) * ( sea && at.flow ? 1 + RUSH * at.flow : 1 ) * ( at.rush && on && ! fly ? 1 + at.rush * ( at.still ? 0.3 : at.coast ? max( 0, - at.f[ 1 ] ) : 0 ) : 1 ), gas = fly ? 1 : i.gas;
 	if ( k.dizzy ) { if ( k.ground && k.v > k.crawl ) k.v = max( k.crawl, k.v - 15 * dt ); else if ( k.v < 0 ) k.v = min( 0, k.v + 16 * dt ); } else if ( on ) {
 
@@ -180,7 +180,7 @@ export function stepKart( T, k, i, dt = DT ) {
 	// ---- up and down: off whatever drops away from under it faster than it falls; never higher than the ceiling
 	// (over a hole, and not hopping it: it's in, and there's no driving out the far side)
 	if ( ! fly && ! k.sunk && k.h < ( k.hopped ? - 0.3 : 0.02 ) && k.vh <= 0 && T.pit( k.d, k.u ) ) { k.sunk = true; k.ground = false; k.v *= 0.35; k.w *= 0.35; k.vh = - 5; }
-	const truck = k.ground && sf.top?.rise ? sf.top : null, next = k.sunk ? null : T.surf( k.d, k.u, k.h, sf ).h, lift = - G * at.pull - ( at.ride > 0 ? 0 : at.kv * along * along ); // (held to a wall or a ceiling, however it bends)
+	const truck = k.ground && sf.top?.rise ? sf.top : null, tip = k.ground && sf.top?.leap && k.h > sf.top.leap ? sf.top : null, next = k.sunk ? null : T.surf( k.d, k.u, k.h, sf ).h, lift = - G * at.pull - ( at.ride > 0 ? 0 : at.kv * along * along ); // (held to a wall or a ceiling, however it bends)
 	if ( fly ) { // (up and down as it's asked, level if not)
 
 		const most = T.top( k.d ), low = max( 0, next ?? 0 ), ask = max( - 1, min( 1, i.lift ?? 0 ) ); k.vh += ( ask * CLIMB - k.vh ) * min( 1, dt * 4 ); k.h += k.vh * dt;
@@ -190,7 +190,7 @@ export function stepKart( T, k, i, dt = DT ) {
 
 		const on2 = k.h + ( k.vh + min( lift, 0 ) * dt ) * dt; if ( lift > 0 && next !== null ) { k.ground = false; k.vh = 0; k.h = next; }
 		else if ( next > 0.2 && ! sea && ! sf.top && ! k.soft && ! k.dizzy && k.vh <= CREST + 1 && k.vh > 0 && k.vh + lift * dt > ( next - k.h ) / dt + STICK * dt * 120 ) { k.ground = false; k.vh += lift * dt; k.h += k.vh * dt; k.big = true; } // (over a hill's top faster than it can be held to it)
-		else if ( next === null || on2 > next + ( k.soft && next > 0.2 ? 0.2 : 0.015 ) ) { k.ground = false; if ( next === null ) k.vh = max( 0, k.vh ); if ( truck && k.h > truck.rise * 0.7 && along > truck.speed + 4 ) { k.vh = max( k.vh, 8.5 ); k.ramped = true; } k.big = k.vh > 3.9; } // (off a truck's ramp: up, however it was caught)
+		else if ( next === null || on2 > next + ( k.soft && next > 0.2 ? 0.2 : 0.015 ) ) { k.ground = false; if ( next === null ) k.vh = max( 0, k.vh ); if ( truck && k.h > truck.rise * 0.7 && along > truck.speed + 4 ) { k.vh = max( k.vh, 8.5 ); k.ramped = true; } if ( tip && ! k.dizzy ) { k.vh = tip.aim ? tip.aim( T.wrap( k.d ), k.h, along, - lift ) : max( k.vh, 9 ); k.ramped = true; } k.big = k.vh > 3.9; } // (off a truck's ramp: up, however it was caught)
 		else { const v = next - k.h > 0.3 ? 0 : ( next - k.h ) / dt; k.vh = v > k.vh ? min( v, k.vh + 110 * dt, 14 ) : max( v, - 20 ); k.h = next; k.air = 0; }
 
 	}
