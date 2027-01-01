@@ -1,5 +1,5 @@
 // Full screen on a phone or a tablet, and a phone's picture held wide: the browser's bars and the phone's own away. It takes a tap, so the
-// first one anywhere does it, and the buttons that start things; whoever leaves it (a swipe) isn't pulled back in by just playing on. An iPhone's
+// first one anywhere does it, and the buttons that start things; whoever leaves it (a swipe) isn't pulled back in by just playing on: a button in the corner does it. An iPhone's
 // Safari has none for a page: there it opens without bars from the Home Screen (index.html, manifest.webmanifest), and sideways.js alone makes it wide.
 //   full.can     could it go full screen here?   full.home   an iPhone that isn't running it from there: worth a word
 //   full.install   'ask' (the browser would put it on the phone: full.add(), from a tap), 'menu' (only its own menu can), or null (it's there, or no phone)
@@ -35,7 +35,7 @@ export function createFullscreen( { isTouch, saved, save } ) {
 	};
 	const changed = () => { if ( ! on() ) left = true; };
 	for ( const e of [ 'fullscreenchange', 'webkitfullscreenchange' ] ) { doc.addEventListener( e, changed ); addEventListener( 'pagehide', () => doc.removeEventListener( e, changed ) ); }
-	addEventListener( 'click', ( e ) => { if ( wanted && isTouch() && ( e.target.closest?.( GO ) || ! left && ! e.target.closest?.( 'input, select, label, #full' ) ) ) go(); }, true );
+	addEventListener( 'click', ( e ) => { if ( wanted && isTouch() && ( e.target.closest?.( GO ) || ! left && ! e.target.closest?.( 'input, select, label, #full, #full-btn' ) ) ) go(); }, true );
 	addEventListener( 'pointerup', ( e ) => { if ( wanted && ! left && e.pointerType === 'touch' && e.target.tagName === 'CANVAS' ) go(); } );
 	return full;
 

@@ -138,7 +138,6 @@ h1, h2, h3 { margin: 0; font-weight: 900; }
 .touch #reset-btn { right: calc(64px + var(--safe-right, env(safe-area-inset-right))); top: calc(12px + var(--safe-top, env(safe-area-inset-top))); }
 .touch #chat-btn { right: calc(12px + var(--safe-right, env(safe-area-inset-right))); top: calc(114px + var(--safe-top, env(safe-area-inset-top))); }
 .touch #lobby:not([hidden]) ~ #chat-btn { right: calc(64px + var(--safe-right, env(safe-area-inset-right))); top: calc(12px + var(--safe-top, env(safe-area-inset-top))); }
-@media (orientation: landscape) { .touch #chat-btn { right: calc(116px + var(--safe-right, env(safe-area-inset-right))); top: calc(12px + var(--safe-top, env(safe-area-inset-top))); } }
 .touch #talk { right: calc(12px + var(--safe-right, env(safe-area-inset-right))); bottom: auto; top: calc(66px + var(--safe-top, env(safe-area-inset-top))); min-height: 40px; }
 .touch #powers { right: 0; bottom: 0; display: block; }
 .touch #powers button { position: absolute; width: 74px; height: 74px; padding: 0; border-radius: 50%; align-content: center; font-size: 15px; line-height: 1; } .touch #powers small { display: none; }
@@ -209,7 +208,7 @@ svg.with { width: 19px; height: 19px; flex: none; vertical-align: -4px; --cut: v
 #hud .speed i { display: block; width: 170px; height: 13px; border: 3px solid var(--ink); border-radius: 99px; margin-top: 4px; background: linear-gradient(to right, var(--l, #fff) var(--f, 0%), rgba(255, 255, 255, .35) 0); } #hud .l1 { --l: #4fc3ff; } #hud .l2 { --l: #ff9a2e; } #hud .l3 { --l: #ff5fd0; }
 #thumbs { position: absolute; right: calc(22px + var(--safe-right, env(safe-area-inset-right))); bottom: calc(22px + var(--safe-bottom, env(safe-area-inset-bottom))); display: flex; align-items: end; gap: 14px; } #thumbs button { width: 84px; height: 84px; border-radius: 50%; padding: 0; background: var(--paper); touch-action: none; } #thumbs [data-h=drift] { width: 122px; height: 122px; background: var(--sun); font-size: 21px; font-weight: 900; }
 .touch #hud .map { width: 110px; height: 110px; bottom: auto; top: 64px; right: 14px; } .touch #hud .place { bottom: auto; top: 12px; left: 16px; } .touch #hud .place b { font-size: 60px; } .touch #hud .place sup { font-size: 24px; } .touch #hud .laps { right: 126px; font-size: 20px; } .touch #hud .times { right: 126px; top: 42px; font-size: 16px; } .touch .board { display: none; }
-.touch #chat-btn { top: 190px; } .touch #reset-btn { right: 66px; } .touch #talk { top: 190px; right: 66px; }
+.touch #reset-btn { right: 66px; } .touch #talk { top: 190px; right: 66px; }
 @media (max-height: 640px) { body:not(.touch) #hud .map { width: 130px; height: 130px; } body:not(.touch) #hud .place b { font-size: 72px; } body:not(.touch) #hud .place sup { font-size: 28px; } }
 
 /* ---- who drives; the slipstream's bar */
@@ -313,3 +312,8 @@ body.pad :is(button, select, input):focus { outline: 5px solid var(--sky); outli
 #hud .shield[data-n="3"] i:nth-of-type(2) { transition-delay: .15s; } #hud .shield[data-n="3"] i:nth-of-type(3) { transition-delay: .3s; } #hud .shield[data-n="2"] i:nth-of-type(n+3), #hud .shield[data-n="1"] i:nth-of-type(n+2), #hud .shield[data-n="0"] i { background: rgba(20, 33, 61, .75); }
 #hud .shield.pop { animation: pop .2s cubic-bezier(.2, 1.7, .4, 1); } @media (max-height: 640px) { body:not(.touch) #hud .shield { bottom: 146px; } }
 .touch #hud .shield { bottom: auto; top: 120px; left: 18px; } .touch #hud .shield svg { width: 24px; height: 24px; } .touch #hud .shield i { width: 22px; height: 13px; border-width: 3px; } @media (prefers-reduced-motion: reduce) { #hud .shield.pop { animation: none; } }
+/* back to full screen, on a phone that's left it: by the menu button, or on the left in a race, away from the thumbs (the chat there too) */
+#full-btn { position: absolute; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: var(--paper); box-shadow: none; left: calc(12px + var(--safe-left, env(safe-area-inset-left))); top: 152px; } .touch #chat-btn { right: auto; left: calc(12px + var(--safe-left, env(safe-area-inset-left))); top: 152px; } #full-btn:has(~ #chat-btn:not([hidden])) { left: calc(64px + var(--safe-left, env(safe-area-inset-left))); }
+.touch #lobby:not([hidden]) ~ #chat-btn { left: auto; }
+.touch #title:not([hidden]) ~ #full-btn, .touch #lobby:not([hidden]) ~ #full-btn { left: auto; right: calc(64px + var(--safe-right, env(safe-area-inset-right))); top: calc(12px + var(--safe-top, env(safe-area-inset-top))); z-index: 2; }
+.touch #lobby:not([hidden]) ~ #full-btn:not([hidden]) ~ #chat-btn { right: calc(116px + var(--safe-right, env(safe-area-inset-right))); } .touch #lobby:has(~ #full-btn:not([hidden])) :is(.code, h2) { padding-right: 156px; }
