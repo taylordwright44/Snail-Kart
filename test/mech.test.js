@@ -63,7 +63,7 @@ test( 'its health is the same for all: hits from everywhere add up, said twice o
 } );
 test( 'a bolt goes straight on, the way the kart points: it hurts whoever is in front of it, once, and nobody beside it; a bubble or a guard shell takes it', () => {
 
-	const go = ( u, a = 0, more = {} ) => { clock.t = 0; const m = machine( [ 'a', 'b' ], { d: tube.s + 530 } ), [ p, q ] = m.mine; Object.assign( p.k, { v: 0, a, items: [ gun() ] } ); Object.assign( q.k, { d: p.k.d + 40, u, v: 0 }, more ); m.W.use( p, m.all() ); const bolt = m.W.things.find( ( t ) => t.kind === 'laser' ), l = [ bolt.u ]; for ( let i = 0; i < 40; i ++ ) { m.W.step( DT * 2, m.mine, m.all() ); if ( m.W.things.includes( bolt ) ) l.push( bolt.u ); } return { m, q, l }; };
+	const go = ( u, a = 0, more = {} ) => { clock.t = 0; const m = machine( [ 'a', 'b' ], { d: tube.s + 530 } ), [ p, q ] = m.mine; Object.assign( p.k, { v: 0, a, items: [ gun() ] } ); Object.assign( q.k, { d: p.k.d + 40, u, v: 0, shield: 1 }, more ); m.W.use( p, m.all() ); const bolt = m.W.things.find( ( t ) => t.kind === 'laser' ), l = [ bolt.u ]; for ( let i = 0; i < 40; i ++ ) { m.W.step( DT * 2, m.mine, m.all() ); if ( m.W.things.includes( bolt ) ) l.push( bolt.u ); } return { m, q, l }; };
 	let r = go( 0 ); assert.ok( r.q.k.dizzy > 0 && r.q.k.hurt === 'laser' && r.l.every( ( u ) => Math.abs( u ) < 1e-9 ) ); assert.equal( count( r.m.log, 'hit' ), 1 );
 	r = go( 4 ); assert.ok( ! r.q.k.dizzy && r.l.every( ( u ) => Math.abs( u ) < 1e-9 ) ); r = go( 4, 0.1 ); assert.ok( r.q.k.dizzy > 0 );
 	r = go( 0, 0, { bubble: 5 } ); assert.ok( ! r.q.k.dizzy && ! r.q.k.bubble );
@@ -84,5 +84,15 @@ test( 'six of them race with it there: they pick blasters up, hit it, are hit no
 	let n = 0, inside = 0, done = 0; for ( ; clock.t < 230 && done < 6; ) { clock.t += DT; if ( n ++ % 2 === 0 ) { m.mine.slice().sort( ( a, b ) => b.k.d - a.k.d ).forEach( ( q, i ) => { q.place = i + 1; } ); m.step( DT * 2 ); for ( const q of m.mine ) W.think( q, m.all(), DT * 2, q.skill ); if ( F.on ) inside += DT * 2; } done = 0; for ( const q of m.mine ) { const o = q.k.out; if ( q.k.d < T.L ) stepKart( R, q.k, q.drive( R, q.k, q.want ) ); else { done ++; q.end ??= clock.t; } if ( q.k.out && ! o ) q.falls ++; } }
 	console.log( 'race', JSON.stringify( { ends: m.mine.map( ( q ) => Math.round( q.end ) ), falls: m.mine.map( ( q ) => q.falls ), inside: Math.round( inside ), shots: m.log.filter( ( q ) => q[ 0 ] === 'used' && q[ 2 ] === 'blaster' ).length, dents: count( m.log, 'dent' ), down: count( m.log, 'down' ), struck: m.log.filter( ( q ) => q[ 0 ] === 'struck' ).reduce( ( o, q ) => ( o[ q[ 2 ] ] = ( o[ q[ 2 ] ] ?? 0 ) + 1, o ), {} ), karts: m.log.filter( ( q ) => q[ 0 ] === 'hit' && q[ 2 ].kind === 'laser' ).length } ) );
 	assert.equal( done, 6 ); assert.ok( inside > 20 && count( m.log, 'dent' ) > 5 && count( m.log, 'struck' ) >= 3 && count( m.log, 'struck' ) < 60 ); void TOP;
+
+} );
+test( 'a shield takes two bolts, the third spins them out; then it is whole again. Nothing else wears it, and everyone is told', () => {
+
+	clock.t = 0; const m = machine( [ 'a', 'b' ], { d: tube.s + 530 } ), [ p, q ] = m.mine, fire = () => { Object.assign( p.k, { v: 0, items: [ gun() ] } ); q.k.d = p.k.d + 40; q.k.u = 0; m.W.use( p, m.all() ); for ( let i = 0; i < 40; i ++ ) m.W.step( DT * 2, m.mine, m.all() ); return q.k.shield; }; q.k.v = 0;
+	assert.equal( q.k.shield, 3 ); assert.equal( fire(), 2 ); assert.equal( fire(), 1 ); assert.ok( ! q.k.dizzy && ! count( m.log, 'hit' ) && count( m.log, 'shield' ) === 2 ); assert.equal( fire(), 0 ); assert.ok( q.k.dizzy > 0 && q.k.hurt === 'laser' && count( m.log, 'hit' ) === 1 );
+	m.W.step( DT, m.mine, m.all() ); assert.equal( q.k.shield, 0, 'not while it spins' ); q.k.dizzy = 0; m.W.step( DT, m.mine, m.all() ); assert.equal( q.k.shield, 3 ); q.k.star = 5; assert.equal( fire(), 3 ); q.k.star = 0;
+	// (another machine, which only hears of it; and nonsense)
+	const heard = [], W = createItems( { said: ( ...a ) => heard.push( a ) } ), bolt = ( id ) => W.hear( { k: 'use', q: { id, kind: 'laser', by: 'a', d: 50, u: 0, h: 1, vd: 100 } } ); W.start( createRoute( [ T ] ) ); bolt( 'x1' ); W.hear( { k: 'gone', id: 'x1', by: 'b', left: 2 } ); assert.ok( heard.some( ( l ) => l[ 0 ] === 'shield' && l[ 1 ].id === 'b' && l[ 3 ] === 2 ) );
+	heard.length = 0; for ( const left of [ 'x', 9, - 1, 1.5, null ] ) { bolt( `y${ left }` ); W.hear( { k: 'gone', id: `y${ left }`, by: 'b', left } ); } assert.ok( ! heard.some( ( l ) => l[ 0 ] === 'shield' ) );
 
 } );

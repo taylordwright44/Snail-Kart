@@ -84,6 +84,8 @@ export const sound = {
 	/** something's coming; near: 0 … 1 */
 	warn( near ) { const f = 740 + 520 * near; tone( f, f, 0.07, { type: 'square', gain: 0.07 } ); tone( f * 1.26, f * 1.26, 0.07, { type: 'square', gain: 0.05, at: 0.075 } ); }, swap() { tone( 660, 880, 0.06, { type: 'square', gain: 0.05 } ); },
 	launch( near = 1 ) { tone( 110, 760, 0.7, { type: 'sawtooth', gain: 0.12 * near } ); sound.boom( 0.15 * near ); }, slam( h ) { sound.knock( h + 3 ); tone( 150, 48, 0.24, { type: 'sine', gain: Math.min( 0.6, 0.08 * h ) } ); tone( 1900, 700, 0.06, { type: 'square', gain: 0.05 } ); },
+	/** a blaster's bolt on a shield: lower the less is left */
+	ward( left, k = 1 ) { const f = left > 1 ? 900 : 560; tone( f * 1.6, f, 0.16, { type: 'triangle', gain: 0.3 * k } ); tone( f * 2.4, f * 1.9, 0.1, { type: 'sine', gain: 0.16 * k } ); },
 	shield() { tone( 300, 900, 0.3, { type: 'sine', gain: 0.2 } ); tone( 450, 1350, 0.34, { type: 'sine', gain: 0.12, at: 0.05 } ); }, pop() { tone( 1500, 300, 0.09, { type: 'sine', gain: 0.35 } ); },
 	gold() { [ 523, 659, 784, 1047, 784, 1047, 1319 ].forEach( ( f, i ) => tone( f, f, 0.12, { type: 'square', gain: 0.07, at: i * 0.07 } ) ); },
 	ouch() { tone( 620, 90, 0.5, { type: 'sawtooth', gain: 0.14 } ); tone( 240, 60, 0.28, { type: 'sine', gain: 0.45 } ); },

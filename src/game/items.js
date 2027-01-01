@@ -11,7 +11,7 @@
 //     W.swap( who )             the other of the two things they have comes first      W.threat( who ) → what's coming at them: { kind, m, u, ahead }, or null
 //     (what they have: k.items, up to SLOTS of them: { id, wait (s till it's known), uses }; the first is the one used)
 //     W.things: what's lying or flying about: { id, kind, by, d, u, h, … }        W.gone( T ) → { coins, boxes }: s till each is back
-import { strike, give, speedAlong, COINS, TOP } from './kart.js';
+import { strike, give, speedAlong, COINS, SHIELD, TOP } from './kart.js';
 const { abs, min, max, sign, hypot } = Math;
 export const ITEMS = {
 	dash: { name: 'Turbo Fizz' }, dash3: { name: 'Triple Fizz', uses: 3 }, shell: { name: 'Snail Shell' }, seeker: { name: 'Homing Shell' }, banana: { name: 'Banana Peel' }, mine: { name: 'Mine' }, slime: { name: 'Slime' }, bubble: { name: 'Bubble' }, star: { name: 'Golden Shell' }, decoy: { name: 'Guard Shell' }, salt: { name: 'Salt Missile' },
@@ -137,10 +137,13 @@ export function createItems( { rand = Math.random, tell = () => {}, said = () =>
 			for ( const q of mine ) {
 
 				const { k } = q; for ( const it of k.items ) if ( it.wait ) { it.wait = max( 0, it.wait - dt ); if ( ! it.wait ) said( 'got', q, it.id ); }
+				if ( ! k.shield && ! k.dizzy && ! k.out ) { k.shield = SHIELD; said( 'charged', q, null ); }
 				if ( k.out || k.ghost || k.dizzy ) continue;
 				for ( const t of [ ...things ] ) {
 
 					if ( ! REACH[ t.kind ] || ( t.by === q.id && ( t.t < 0.9 || t.kind === 'laser' ) ) || abs( R.gap( k.d, t.d ) ) > REACH[ t.kind ] || abs( R.across( k.d, k.u - t.u ) ) > REACH[ t.kind ] || abs( k.h - t.h ) > 1.5 ) continue;
+					// (a blaster's bolt: the shield takes it, all but the last)
+					if ( t.kind === 'laser' && ! k.star && ! k.bubble ) { const left = -- k.shield; if ( left > 0 ) { drop( t.id, q.id ); tell( { k: 'gone', id: t.id, by: q.id, left } ); said( 'shield', q, t, left ); continue; } k.shield = 0; }
 					const told = t.kind === 'slime' ? ( k.star || k.bubble ? false : ( k.slime = 1.8, true ) ) : strike( k, t.kind ); if ( t.kind === 'slime' && ! told && ! k.bubble ) continue; if ( t.kind === 'slime' && k.bubble ) { k.bubble = 0; k.popped = true; }
 					drop( t.id, q.id ); tell( { k: 'gone', id: t.id, by: q.id } ); if ( told ) said( 'hit', q, t );
 
@@ -199,7 +202,7 @@ export function createItems( { rand = Math.random, tell = () => {}, said = () =>
 		hear( m, late = 0 ) {
 
 			if ( ! R || ! m ) return;
-			if ( m.k === 'gone' && typeof m.id === 'string' ) drop( m.id, m.by );
+			if ( m.k === 'gone' && typeof m.id === 'string' ) { const t = things.find( ( q ) => q.id === m.id ); drop( m.id, m.by ); if ( t && Number.isInteger( m.left ) && m.left > 0 && m.left < SHIELD ) said( 'shield', { id: m.by, k: t }, t, m.left ); }
 			else if ( m.k === 'salts' && most() !== Infinity && Array.isArray( m.l ) ) claimed( m.l.slice( 0, most() ).filter( ( q ) => Array.isArray( q ) && typeof q[ 0 ] === 'string' && q[ 0 ].length < 24 && Number.isFinite( q[ 1 ] ) ) );
 			else if ( m.k === 'use' && Object.hasOwn( LIVES, m.q?.kind ?? '' ) && [ [ m.q.d, 1e6 ], [ m.q.u, 60 ], [ m.q.h, 60 ] ].every( ( [ v, most ] ) => Number.isFinite( v ) && abs( v ) < most ) && typeof m.q.id === 'string' && ! things.some( ( t ) => t.id === m.q.id ) ) { const { id, kind, by, d, u, h, vd, vu, vh, at, up } = m.q, num = ( v, most ) => ( Number.isFinite( v ) ? max( - most, min( most, v ) ) : 0 ); add( { id, kind, by, d, u, h, vd: num( vd, 220 ), vu: num( vu, 120 ), vh: num( vh, 60 ), at, up: !! up }, min( 0.5, max( 0, late ) ) ); }
 

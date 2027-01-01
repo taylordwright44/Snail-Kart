@@ -37,14 +37,16 @@ const PLAIN = tuned();
 /** tune: from tune.js */
 export const newKart = ( d = 0, u = 0, tune = PLAIN ) => ( { tune,
 	d, s: d, u, h: 0, a: 0, v: 0, w: 0, vh: 0, ground: true, air: 0, slide: 0, charge: 0, level: 0, boost: 0, held: false, was: false, out: 0, steer: 0, pace: 1, spin: 0, last: null, swing: 0, ghost: 0, mode: 0, wings: false, tow: 0, draft: 0, rest: 0,
-	big: false, trick: 0, flip: 0, tricks: 0, turns: 0, dip: 0, soft: 0, coins: 0, items: [], knock: 0, bashed: 0, hopped: false, sunk: false, blown: false, thru: 0, gift: 0, holed: false, fired: false, wheeled: false, reel: 0, crawl: 0, shoved: 0, won: false, dizzy: 0, star: 0, bubble: 0, slime: 0,
+	big: false, trick: 0, flip: 0, tricks: 0, turns: 0, dip: 0, soft: 0, coins: 0, items: [], knock: 0, bashed: 0, hopped: false, sunk: false, blown: false, thru: 0, gift: 0, holed: false, fired: false, wheeled: false, reel: 0, crawl: 0, shoved: 0, won: false, dizzy: 0, star: 0, bubble: 0, slime: 0, shield: SHIELD,
 	hit: 0, landed: 0, gave: 0, linked: false, turned: false, hooped: false, slung: false, padded: false, sprung: 0, leapt: false, did: 0, botched: false, hurt: null, popped: false
 } );
 export const lapOf = ( T, k ) => T.lap( k.d );
 /** put on the road at the first firm place from d on, stood still or going */
-export function putBack( T, k, d = k.d, v = 14 ) { const p = T.firm( d ), { pace, coins, items } = k; Object.assign( k, newKart( p.s, p.u, k.tune ), { pace, coins, items, v, ghost: 1.8 } ); k.s = T.wrap( k.d ); return k; }
+export function putBack( T, k, d = k.d, v = 14 ) { const p = T.firm( d ), { pace, coins, items, shield } = k; Object.assign( k, newKart( p.s, p.u, k.tune ), { pace, coins, items, shield, v, ghost: 1.8 } ); k.s = T.wrap( k.d ); return k; }
 /** a boost, s: longer for a kart tuned for it */
 export const give = ( k, s ) => { k.boost = max( k.boost, s * k.tune.boost ); };
+/** what a kart has against blasters: it's the last of so many bolts that spins it; then they're all back (items.js) */
+export const SHIELD = 3;
 /** hit by something. → did it tell? */
 export function strike( k, by = 'item' ) {
 

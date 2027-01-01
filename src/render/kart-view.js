@@ -61,11 +61,16 @@ function parts() {
 	film.colorNode = vec3( hue.sin(), hue.add( 2.1 ).sin(), hue.add( 4.2 ).sin() ).mul( 0.25 ).add( vec3( 0.7, 0.92, 1 ) ); film.opacityNode = edge.pow( 1.6 ).mul( 0.85 ).add( 0.1 ); film.mrtNode = mrt( { normal: vec4( normalView, 0 ) } );
 	// (a mine's cart, about the whole kart: boards in an iron frame, on wheels of its own)
 	const slab = ( w, h, d, x, y, z, c, tip = 0 ) => paint( new THREE.BoxGeometry( w, h, d ).rotateZ( tip ).translate( x, y, z ), c ), tub = mergeGeometries( [ slab( 2.3, 0.12, 3.1, 0, 0.3, 0, 0x5a3520 ), ...[ - 1, 1 ].flatMap( ( d ) => [ slab( 0.12, 0.62, 3.3, d * 1.28, 0.6, 0, 0x9a6236, - d * 0.16 ), slab( 0.2, 0.12, 3.5, d * 1.35, 0.93, 0, 0x5d6675 ), slab( 2.6, 0.62, 0.12, 0, 0.6, d * 1.65, 0x9a6236 ), slab( 2.8, 0.12, 0.2, 0, 0.93, d * 1.7, 0x5d6675 ), ...[ - 1.1, 0, 1.1 ].map( ( z ) => slab( 0.16, 0.66, 0.16, d * 1.33, 0.6, z, 0x5d6675, - d * 0.16 ) ), ...[ - 0.75, 0.75 ].map( ( x ) => slab( 0.16, 0.66, 0.16, x, 0.6, d * 1.68, 0x5d6675 ) ), ...[ - 1, 1 ].map( ( z ) => paint( rod( 0.26, 0.26, 0.14 ).rotateZ( Math.PI / 2 ).translate( d * 0.88, 0.26, z ), 0x2a3350 ) ) ] ) ] );
-	return made = { tub, ball: new THREE.SphereGeometry( 1.75, 26, 18 ), film, body, helm, wheel, floats, wings, prop, mat };
+	// (a shield against blasters, seen only as it's hit, in the colour of what's left of it: userData.tone, its strength in w)
+	const tone = uniform( new THREE.Vector4() ).onObjectUpdate( ( { object }, self ) => { self.value.copy( object.userData.tone ?? self.value ); } ), guard = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false } ), cell = smoothstep( 0.78, 0.95, positionGeometry.y.mul( 7 ).add( time.mul( 9 ) ).sin().abs().max( positionGeometry.x.atan( positionGeometry.z ).mul( 9 ).sin().abs() ) );
+	guard.colorNode = vec4( mix( tone.xyz, vec3( 1.5 ), edge.pow( 5 ).mul( 0.6 ) ), edge.pow( 1.6 ).mul( 0.8 ).add( cell.mul( 0.4 ) ).add( 0.14 ).mul( tone.w ).min( 1 ) ); guard.mrtNode = mrt( { normal: vec4( normalView, 0 ) } );
+	return made = { guard, tub, ball: new THREE.SphereGeometry( 1.75, 26, 18 ), film, body, helm, wheel, floats, wings, prop, mat };
 
 }
 
 const M = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), Q = new THREE.Quaternion(), at = {};
+/** by how much of it's left */
+const SHIELDS = [ 0xff3b30, 0xff3b30, 0xffc928, 0x3ddc5a ];
 export function createKartView( scene, character ) {
 
 	const P = parts(), fires = [ - 0.36, 0.36 ].map( ( x ) => { const m = flame( Math.random() * 40 + x ); m.position.set( x, 0.63, - 1.66 ); m.rotation.set( - 0.72, 0, x > 0 ? - 0.22 : 0.22 ); /* (up and out, to be seen from behind) */ m.visible = false; return m; } ), root = new THREE.Group(), tilt = new THREE.Group(), turn = new THREE.Group(), paint = { tint: new THREE.Color(), stripe: new THREE.Vector4( 0, 0, 0, 0 ) }; root.add( turn ); turn.add( tilt ); scene.add( root ); tilt.add( ...fires ); const guns = createLauncher( tilt );
@@ -74,6 +79,7 @@ export function createKartView( scene, character ) {
 	const more = ( g, x, y, z ) => { const m = new THREE.Mesh( g, P.mat ); m.userData.paint = paint; m.castShadow = true; m.position.set( x, y, z ); m.visible = false; tilt.add( m ); return m; }, floats = more( P.floats, 0, 0, 0 ), wings = more( P.wings, 0, 0, 0 ), prop = more( P.prop, 0, 0.62, - 1.62 ), tub = more( P.tub, 0, 0, 0 );
 	const helm = more( P.helm, 0, 0, 0 ); helm.visible = true;
 	const film = new THREE.Mesh( P.ball, P.film ); film.position.y = 0.75; film.visible = false; film.renderOrder = 3; root.add( film );
+	const guard = new THREE.Mesh( P.ball, P.guard ), tone = guard.userData.tone = new THREE.Vector4( 0, 0, 0, 0 ); guard.position.y = 0.75; guard.visible = false; guard.renderOrder = 4; root.add( guard );
 	const fur = new THREE.Vector4( 0, 0, 0, 0 ), fur2 = fur.clone(), fur3 = fur.clone(), dip = ( v, c ) => { if ( c ) { hue.set( c ); v.set( hue.r, hue.g, hue.b, 1 ); } else v.w = 0; }; let id = null, who = null;
 	const be = ( as ) => { as = known( as ); if ( as === id ) return; who?.dispose(); id = as; who = createDriver( id ); who.fur = fur; who.fur2 = fur2; who.fur3 = fur3; helm.position.set( ...CHARACTERS[ id ].helm ); tilt.add( who.root ); };
 	be( character );
@@ -82,7 +88,7 @@ export function createKartView( scene, character ) {
 		root, up, pos: root.position, at: null, // (at: the world it's in; game.js puts it there)
 		get character() { return id; }, set character( v ) { be( v ); },
 		set color( c ) { own.set( c ); if ( ! gilt ) paint.tint.copy( own ); }, set fur( c ) { dip( fur, c ); }, set fur2( c ) { dip( fur2, c ); }, set fur3( c ) { dip( fur3, c ); }, set stripe( c ) { dip( paint.stripe, c ); }, get visible() { return root.visible; }, set visible( v ) { root.visible = v; },
-		hit() { who.hit(); }, set armed( v ) { guns.armed = v; }, kick() { guns.kick(); }, // (launcher.js)
+		hit() { who.hit(); }, /** its shield's hit: how much is left */ guard( left ) { hue.set( SHIELDS[ left ] ?? SHIELDS[ 0 ] ); tone.set( hue.r, hue.g, hue.b, 1 ); }, set armed( v ) { guns.armed = v; }, kick() { guns.kick(); }, // (launcher.js)
 		update( T, k, dt, cheer = false ) {
 
 			T.frame( k.d, k.u, at ); const c = Math.cos( k.a ), s = Math.sin( k.a );
@@ -109,6 +115,7 @@ export function createKartView( scene, character ) {
 			if ( k.e & 8 ) { gilt = true; paint.tint.setHSL( age * 1.6 % 1, 1, 0.6 ); } else if ( gilt ) { gilt = false; paint.tint.copy( own ); }
 			// (flames out of the exhausts for as long as it's boosted, a burst of them as it begins)
 			blaze = k.b || k.e & 8 ? blaze > 0.9 ? damp( blaze, 1, 5, dt ) : 1.55 : damp( blaze, 0, 11, dt ); fires.forEach( ( m, i ) => { m.visible = blaze > 0.04; const f = 1 + 0.2 * Math.sin( age * 47 + i * 2 ) + 0.13 * Math.sin( age * 83 + i ); m.scale.set( blaze * ( 1.12 - 0.12 * f ), blaze * f, blaze * ( 1.12 - 0.12 * f ) ); } );
+			guard.visible = tone.w > 0.03; if ( guard.visible ) { guard.scale.setScalar( 1.06 + 0.14 * tone.w ); tone.w = damp( tone.w, 0, 4.5, dt ); }
 			guns.update( dt, root, k.vd );
 			joy = damp( joy, cheer ? 1 : 0, 6, dt ); who.update( { st, s: k.s ?? 0, quick, g: !! k.g || mode > 0, boost: blaze > 0.3, joy, helm: helm.rotation.z }, dt );
 		},
