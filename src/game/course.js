@@ -9,10 +9,10 @@
 //              ( every, phase: a piece of a bridge that falls and is put back: there's a hole only while C.fallen( q ) )
 //   rides:   [ { s, len, u, h, w, speed, long, gap } ]   trains going the way you go, one after another on a rail at u, each long m and gap m behind the last: their roofs, h up, are a floor. With rise: trucks with a ramp for a back, so much higher at the front: off it they fly. With tip: [ m, up ]: a ramp on the front of the roof, and kick: m of boost before it, to leap the gap by
 //   mounds:  [ { s, u, r, h } ]      hills to jump off            springs: [ { s, u, r, up } ]    thrown up at up m/s
-//   shorts:  [ { s, len, us, w, look?, gap?, rise?, caps?, coins? } ]        a way off the road, over the inside of a bend, and a drop on both sides: us: how far across,
+//   shorts:  [ { s, len, us, w, look?, gap?, rise?, caps?, coins?, kick?: [ [ k, k ] ] (boosts on it) } ]        a way off the road, over the inside of a bend, and a drop on both sides: us: how far across,
 //              at even steps along it (drawn smooth: near them, not through them). A deck ( gap: [ k, k ]: none there, and up by rise before it, and land: how wide where they come down ), or caps: up, and it's small bouncy ones. The wall's open only
 //              where it leaves and comes back ( q.open( s ) ); between, a rail on each side holds them ( q.wide( s ): how far from its middle )
-//   rocks:   [ { s, u, r, look?, h? } ]  to go round (look: which of props.js's, if not the place's own; h: its middle's that high, in the way of who flies)
+//   rocks:   [ { s, u, r, look?, h? } ]  to go round (look: which of props.js's, if not the place's own; h: its middle's that high, in the way of who flies; tall: a tower, however high they are)
 //   bouncy:  [ { s, len, up? } ]     no road, only caps ( C.caps: [ { s, u, r, up } ] ), side by side, some missing: up you go, wherever you land
 //   waves:   [ { s, len, every, high, speed } ]                              coming at you
 //   hazards: [ { kind: 'cross', s, u, by, every, r } ]                      to and fro across      (every: s)
@@ -108,7 +108,7 @@ export function createCourse( T, def ) {
 	} ), short = ( s ) => { for ( const q of shorts ) if ( s >= q.s && s < q.s + q.len ) return q; return null; };
 	for ( const q of shorts ) if ( ! q.caps ) {
 
-		const part = ( s, e, up ) => { const o = {}; tops.push( { s, len: e - s, short: q, look: q.look, kind: DECK, pts: [ [ 0, q.u( s ), 0, q.w ] ], at( x ) { o.u = q.u( x ); o.w = q.wide( x ); o.h = 0.04 + ( up ? q.rise * max( 0, 1 - ( e - x ) / 12 ) : 0 ); return o; } } ); };
+		const part = ( s, e, up ) => { const o = {}; tops.push( { s, len: e - s, short: q, look: q.look, ...( q.kick ? { kick: ( x ) => q.kick.some( ( [ a, b ] ) => x > q.s + q.len * a && x < q.s + q.len * b ) } : {} ), kind: DECK, pts: [ [ 0, q.u( s ), 0, q.w ] ], at( x ) { o.u = q.u( x ); o.w = q.wide( x ); o.h = 0.04 + ( up ? q.rise * max( 0, 1 - ( e - x ) / 12 ) : 0 ); return o; } } ); };
 		if ( q.gap ) { part( q.from, q.s + q.len * q.gap[ 0 ], true ); part( q.s + q.len * q.gap[ 1 ], q.to ); } else part( q.from, q.to );
 
 	}
@@ -150,7 +150,7 @@ export function createCourse( T, def ) {
 		/** what's in the way, beside: { u: where it stops, side } or null (the side of a ramp, or of a bridge that's too low to go under) */
 		block( s, u, h, o ) { s = wrap( s ); const way = shorts.length ? short( s ) : null, x = way ? u * way.side : 0; if ( way && h > - 0.5 && x > way.edge( s ) + 1.2 && ! way.open( s ) && ! way.over( s ) ) { const least = abs( way.u( s ) ) - way.wide( s ) + SIDES; if ( x < least ) { o.deep = false; o.side = way.side; o.u = way.side * least; return o; } } for ( const q of near( s ).tops ) if ( s >= q.s + 1 && s < q.s + q.len && ( ! q.train || q.here( s ) ) ) { const a = q.at( s ); if ( a.h > h + STEP_UP && ( q.solid || a.h < h + 2.3 ) && abs( u - a.u ) < a.w + SIDES ) { o.deep = !! q.train; o.side = u < a.u ? - 1 : 1; o.u = a.u + o.side * ( a.w + SIDES ); return o; } } return null; },
 		/** a rock they're in, or null */
-		rock( s, u, h ) { s = wrap( s ); for ( const q of near( s ).rocks ) if ( q.h !== undefined ? hypot( q.s - s, q.u - u, q.h - h - 0.7 ) < q.r + 0.7 :  h < q.r * 1.6 && hypot( q.s - s, du( s, q.u, u ) ) < q.r + SIDES ) return q; return null; },
+		rock( s, u, h ) { s = wrap( s ); for ( const q of near( s ).rocks ) if ( q.h !== undefined ? hypot( q.s - s, q.u - u, q.h - h - 0.7 ) < q.r + 0.7 : ( q.tall || h < q.r * 1.6 ) && hypot( q.s - s, du( s, q.u, u ) ) < q.r + SIDES ) return q; return null; },
 		spring( s, u, h ) { s = wrap( s ); if ( h < 0.7 ) { for ( const q of near( s ).springs ) if ( hypot( q.s - s, du( s, q.u, u ) ) < q.r ) return q; for ( const q of near( s ).caps ) if ( ! ( q.short && u * q.short.side < q.short.edge( s ) ) /* (not from the road) */ && hypot( q.s - s, q.u - u ) < q.r ) return q; } return null; },
 		/** where a hazard is at t: { s, u, h, on } */
 		where( q, t = clock.t, o = {} ) {
@@ -194,7 +194,7 @@ export function createCourse( T, def ) {
 		/** how fast a gale takes them across there now, m/s, + right */
 		gale( s ) { s = wrap( s ); let v = 0; for ( const q of gales ) if ( s >= q.s && s < q.s + q.len ) v += q.side * ( q.push ?? 7 ) * blows( q ); return v; },
 		/** the ways that part from it within far m ahead: { q (a bridge, or a stretch of air), ahead, u, w } */
-		lanes( s, far = 60 ) { s = wrap( s ); const l = []; for ( const q of tops ) if ( ! q.ramp && ! q.short && ! q.train && ! q.exit && q.s >= s && q.s < s + far ) l.push( { q, ahead: q.s - s, u: q.pts[ 0 ][ 1 ], w: q.pts[ 0 ][ 3 ] } ); for ( const q of airs ) if ( q.w && q.s >= s && q.s < s + far ) l.push( { q, ahead: q.s - s, u: q.u ?? 0, w: q.w } ); return l; },
+		lanes( s, far = 60 ) { s = wrap( s ); const l = []; for ( const q of tops ) if ( ! q.ramp && ! q.short && ! q.train && ! q.exit && q.s >= s && q.s < s + far ) l.push( { q, ahead: q.s - s, u: q.pts[ 0 ][ 1 ], w: q.pts[ 0 ][ 3 ] } ); for ( const q of airs ) if ( q.w && ! q.land && q.s >= s && q.s < s + far ) l.push( { q, ahead: q.s - s, u: q.u ?? 0, w: q.w } ); return l; },
 		/** on, from s, to where it's safe to be put: { s, u } */
 		/** is there a hole within r of there? */
 		pits: ( s, u, r = 0 ) => ( def.holes ?? [] ).some( ( q ) => s > q.s - r && s < q.s + q.len + r && abs( du( s, u, q.u ) ) < q.w + r ),

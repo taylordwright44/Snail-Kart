@@ -131,33 +131,65 @@ export const TRACKS = [
 			{ go: 130, w: 9, y: 3 }
 		], { w: 9, y: 3 } )
 	},
-	{ // (snow, by night: up a road wound like a shell, along the edge of nothing, off on wings, a corkscrew, and home over a frozen lake)
-		name: 'Shell Summit', theme: 'peaks', seed: 47, tint: 0x59e0ff, high: 13, about: 'A cliff road, a glide, a frozen lake',
+	{ // (snow. A road up through a storm; a chain as thick as houses, and the road wound about it, up through the clouds; a kingdom afloat in the sun: gardens on
+		//  islands, a palace of stone and ice, its tower climbed inside, a flight about it; and down a slide of ice, back through the clouds to a frozen lake)
+		name: 'Shell Summit', theme: 'peaks', seed: 47, tint: 0x59e0ff, high: 13, clouds: 130, about: 'Over a cliff in a storm, and on by air or up a great chain to a palace of ice above the clouds',
 		...lay( [
-			{ go: 130, w: 8.5, boxes: [ { s: 60 } ], pads: [ { s: 90, len: 7 } ] },
+			// (the storm: round and round, and off a cliff)
+			{ go: 130, w: 8.5, songs: [ { s: 0, name: 'peaks' } ], boxes: [ { s: 60 } ], pads: [ { s: 90, len: 7 } ] },
 			{ go: 80, turn: 50, tip: 46, w: 7, y: 6 },
 			{ go: 420, turn: 380, tip: 54, y: 40, w: 7, coins: [ { s: 40, n: 18, u: 0, sway: 4, gap: 4 }, { s: 260, n: 18, u: 0, sway: - 4, gap: 4 } ], pads: [ { s: 180, len: 6, u: 3, w: 1.8 } ] },
 			{ go: 90, turn: 40, tip: 0, y: 43, w: 9, boxes: [ { s: 74 } ],
-				shorts: [ { s: 46, len: 325, us: [ - 6, - 10.4, - 25.6, - 40, - 48.6, - 52.9, - 54, - 51.9, - 46.4, - 42.4, - 35.3, - 14.4, - 6 ], w: 5.5, gap: [ 0.29, 0.37 ], land: 9, rise: 2.6, coins: 20 } ] },
+				shorts: [ { s: 46, len: 325, us: [ - 6, - 10.4, - 25.6, - 40, - 48.6, - 52.9, - 54, - 51.9, - 46.4, - 42.4, - 35.3, - 14.4, - 6 ], w: 5.5, gap: [ 0.29, 0.36 ], land: 10, rise: 2.7, coins: 20 } ] },
 			{ go: 250, turn: - 100, y: 46, w: 8.5, open: true, hazards: [ { kind: 'roll', s: 20, len: 220, u: 3.4, by: 1.4, every: 6, r: 1.6 }, { kind: 'roll', s: 20, len: 220, u: - 3.4, by: 1.4, every: 7.2, r: 1.6, phase: 0.5 } ], coins: [ { s: 40, n: 8, u: 6.4 }, { s: 120, n: 8, u: - 6.4 }, { s: 190, n: 8, u: 6.4 } ], holes: [ { s: 100, len: 9, u: 1, w: 2.6 }, { s: 165, len: 9, u: - 2, w: 2.6 } ] },
-			{ go: 60, turn: 60, w: 9, y: 47, coins: [ { s: 12, n: 10, u: 5 } ] },
+			{ go: 60, turn: 60, w: 9, y: 47, pads: [ { s: 20, len: 7, u: 3, w: 2.2 } ], coins: [ { s: 12, n: 10, u: 5 } ] },
 			{ go: 80, w: 9, y: 47, pads: [ { s: - 34, len: 7 } ], ramps: [ { s: - 12, len: 12, rise: 3 } ] },
-			{ go: 480, turn: - 160, y: 18, w: 13, air: true, hoops: [ { s: 40, u: 0, h: 6 }, { s: 90, u: - 7, h: 8 }, { s: 140, u: 5, h: 4 }, { s: 195, u: 9, h: 8 }, { s: 250, u: - 2, h: 3 }, { s: 305, u: - 9, h: 7 }, { s: 360, u: 3, h: 5 }, { s: 420, u: 0, h: 5 } ], coins: [ { s: 100, n: 9, u: - 6, u2: 4, h: 5, gap: 4 }, { s: 205, n: 9, u: 8, u2: - 1, h: 5, gap: 4 }, { s: 315, n: 9, u: - 8, u2: 2, h: 5, gap: 4 } ], boxes: [ { s: 165, us: [ 0, 5, 10 ], h: 4 }, { s: 330, us: [ - 9, - 4, 1 ], h: 4 } ] },
-			{ free: true, w: 8, y: 16 },
-			{ go: 70, turn: - 70, w: 8.5, coins: [ { s: 14, n: 10, u: - 5 } ] },
-			{ go: 135, turn: 140, w: 8.5, coins: [ { s: 30, n: 20, u: 5 } ] },
-			{ go: 130, turn: - 160, w: 8, boxes: [ { s: 118, us: [ - 4, 0, 4 ] } ] },
+			{ go: 360, turn: 200, y: 62, w: 15, quick: 60, air: true, hoops: [ { s: 40, u: 0, h: 6 }, { s: 90, u: - 7, h: 8 }, { s: 140, u: 5, h: 4 }, { s: 195, u: 9, h: 8 }, { s: 250, u: - 2, h: 3 }, { s: 305, u: - 9, h: 7 }, { s: 355, u: 0, h: 6 } ], coins: [ { s: 100, n: 9, u: - 6, u2: 4, h: 5, gap: 4 }, { s: 205, n: 9, u: 8, u2: - 1, h: 5, gap: 4 }, { s: 312, n: 9, u: - 8, u2: - 1, h: 6, gap: 4 } ], boxes: [ { s: 165, us: [ 0, 5, 10 ], h: 4 }, { s: 330, us: [ - 9, - 4, 1 ], h: 4 } ] },
+			// (the chain: down onto it, and up it on wheels, or on over it)
+			{ go: 60, w: 10, y: 66, air: { w: 17, land: true, sky: 17, len: 490 }, look: { look: 'quay' }, hoops: [ { s: 30, u: 8, h: 9 } ] },
+			{ go: 430, w: 6.6, y: 202, look: { look: 'chain' }, songs: [ { s: - 40, name: 'palace' } ], pads: [ 30, 110, 190, 270, 350 ].map( ( s, i ) => ( { s, len: 8, u: i % 2 ? 2.4 : - 2.4, w: 2.4 } ) ), coins: [ { s: 60, n: 12, u: - 3 }, { s: 140, n: 12, u: 3 }, { s: 220, n: 12, u: - 3 }, { s: 300, n: 12, u: 3 }, { s: 66, n: 9, u: 9, u2: 11, h: 9, gap: 4.4 }, { s: 236, n: 9, u: - 10, u2: - 8, h: 11, gap: 4.4 } ],
+				hoops: [ { s: 50, u: 10, h: 9 }, { s: 118, u: 11, h: 12 }, { s: 186, u: 0, h: 14 }, { s: 254, u: - 11, h: 11 }, { s: 322, u: - 4, h: 9 }, { s: 384, u: 0, h: 6 } ], boxes: [ { s: 246, us: [ - 3.4, 0, 3.4 ] }, { s: 160, us: [ 4, 10 ], h: 12 } ] },
+			// (the islands)
+			{ go: 90, w: 11, y: 202, boxes: [ { s: 24 } ],
+				shorts: [ { s: 46, len: 290, us: [ - 6, - 9, - 23, - 35, - 42, - 45.5, - 46.5, - 45.5, - 42, - 35, - 23, - 9, - 6 ], w: 4.4, look: 'links', kick: [ [ 0.2, 0.225 ], [ 0.42, 0.445 ], [ 0.64, 0.665 ] ], coins: 22 } ] },
+			{ go: 200, turn: - 110, w: 10, y: 204, look: { look: 'garden' }, coins: [ { s: 40, n: 24, u: 6 } ], hazards: [ { kind: 'cross', s: 120, u: 0, by: 7.5, every: 4.6, r: 1.5 } ] },
+			{ go: 50, w: 9, pads: [ { s: 24, len: 7 } ] },
+			{ go: 120, y: 208, turn: 20, w: 8, look: { look: 'bridge' }, gales: [ { s: 30, len: 26, side: 1, every: 4.4, look: 'gust', push: 6 }, { s: 78, len: 26, side: - 1, every: 4.4, phase: 0.5, look: 'gust', push: 6 } ], coins: [ { s: 24, n: 14, u: 0, sway: 3, gap: 5 } ] },
+			{ go: 130, turn: 130, w: 10, y: 210, boxes: [ { s: 18 } ], coins: [ { s: 40, n: 18, u: 6 } ] },
+			{ go: 170, turn: 30, w: 8.5, look: { look: 'bridge' }, pads: [ { s: 14, len: 7 } ], ramps: [ { s: 34, len: 11, rise: 2.8, gap: 24 } ], coins: [ { s: 46, n: 8, arc: 2.6, h: 1.7, gap: 3.4 }, { s: 104, n: 10, u: 0, sway: - 3, gap: 5 } ] },
+			{ go: 90, w: 13, y: 211, boxes: [ { s: 40, us: [ - 8, - 3, 3, 8 ] } ], pads: [ { s: 70, len: 7 } ] },
+			// (the palace: over the floor, or along the frozen canal on its right, and round its cracks)
+			{ go: 340, w: 17, y: 211, room: { look: 'hall' }, ice: { look: 'canal', from: 7.4, to: 16.6 }, pads: [ { s: 26, len: 7, u: 12, w: 2.6 }, { s: 118, len: 7, u: 10, w: 2.2 }, { s: 214, len: 7, u: 14, w: 2.2 }, { s: 306, len: 7, u: 12, w: 2.6 } ],
+				holes: [ { s: 78, len: 9, u: 10, w: 2.2 }, { s: 168, len: 9, u: 14, w: 2.2 }, { s: 262, len: 9, u: 10.2, w: 2.2 } ], coins: [ { s: 44, n: 7, u: 12 }, { s: 78, n: 5, u: 14.4 }, { s: 130, n: 8, u: 10 }, { s: 168, n: 5, u: 9.4 }, { s: 224, n: 8, u: 14 }, { s: 262, n: 5, u: 14.4 }, { s: 60, n: 8, u: - 3 }, { s: 190, n: 8, u: - 3 } ], boxes: [ { s: 150, us: [ - 12, - 7, - 2, 3 ] } ],
+				hazards: [ ...[ 48, 104, 200, 256, 312 ].map( ( s, i ) => ( { kind: 'axe', s, side: - 1, u: - 11.5, every: 3.8, phase: i * 0.29, r: 2.6, look: 'guardian' } ) ), ...[ 76, 176, 232, 286 ].map( ( s, i ) => ( { kind: 'cross', s, u: - 4, by: 8, every: 6.4, phase: i * 0.37, r: 1.5, look: 'pillar' } ) ) ] },
+			{ go: 50, w: 8.5, y: 211 },
+			{ go: 288, turn: 450, y: 256, w: 8.5, room: { look: 'tower' }, pads: [ { s: 60, len: 7, u: 3, w: 2 }, { s: 170, len: 7, u: 3, w: 2 } ], coins: [ { s: 40, n: 30, u: 0, sway: 4, gap: 5 } ], boxes: [ { s: 250, us: [ - 4, 0, 4 ] } ] },
+			{ go: 70, w: 10, y: 256, pads: [ { s: 30, len: 7 } ], ramps: [ { s: - 12, len: 12, rise: 3 } ] },
+			// (the flight)
+			{ go: 260, turn: 70, y: 250, w: 22, quick: 70, air: true, hoops: [ { s: 40, u: 0, h: 6 }, { s: 92, u: - 7, h: 7 }, { s: 145, u: 2, h: 5 }, { s: 200, u: - 6, h: 7 } ], rocks: [ [ 92, 6 ], [ 120, 15 ], [ 145, - 10 ], [ 176, 12 ], [ 205, 4 ] ].map( ( [ s, u ] ) => ( { s, u, r: 3.4, tall: true, look: 'spire' } ) ),
+				coins: [ { s: 80, n: 9, u: 12, h: 5, gap: 3 }, { s: 142, n: 9, u: 6, u2: 5, h: 5, gap: 4 } ], boxes: [ { s: 212, us: [ 11, 15 ], h: 5 } ] },
+			{ go: 150, y: 244, w: 11, air: true, sights: [ { kind: 'rose', s: 78 } ], hoops: [ { s: 78, u: 0, h: 5, r: 3.4, coins: 3 } ], coins: [ { s: 40, n: 8, u: 0, h: 5, gap: 4 } ] },
+			{ go: 420, turn: - 170, y: 222, w: 22, quick: 70, air: true, sights: [ { kind: 'crystal', s: 210, r: 134 } ], hoops: [ { s: 30, u: 0, h: 6 }, { s: 85, u: - 9, h: 8 }, { s: 140, u: - 13, h: 4 }, { s: 200, u: - 4, h: 7 }, { s: 260, u: - 12, h: 8 }, { s: 320, u: - 3, h: 4 }, { s: 375, u: 0, h: 5 } ],
+				rocks: [ [ 110, 8, 6 ], [ 170, 4, 9 ], [ 232, 9, 4 ], [ 290, 5, 7 ] ].map( ( [ s, u, h ] ) => ( { s, u, h, r: 2.4, look: 'shard' } ) ), coins: [ { s: 92, n: 9, u: - 9, u2: - 13, h: 6, gap: 4.4 }, { s: 205, n: 9, u: - 5, u2: - 11, h: 7, gap: 4.4 }, { s: 110, n: 30, u: 16, h: 6, gap: 4 } ], boxes: [ { s: 180, us: [ - 16, - 10, 14, 19 ], h: 5 } ] },
+			{ go: 90, w: 10, y: 218, boxes: [ { s: 40 } ] },
+			// (the slide)
+			{ go: 60, turn: 20, w: 8, tip: 22, y: 216 },
+			{ go: 640, turn: 490, y: 150, w: 7.5, tip: 22, look: { look: 'slide' }, coins: [ { s: 60, n: 24, u: 4, gap: 5 }, { s: 300, n: 24, u: 4, gap: 5 } ], pads: [ 40, 190, 340, 490 ].map( ( s ) => ( { s, len: 7, u: 2, w: 2.4 } ) ) },
+			{ go: 60, w: 9, tip: 0, y: 146 },
+			{ go: 420, turn: 10, y: 16, w: 13, songs: [ { s: 90, name: 'peaks' } ], air: true, hoops: [ { s: 50, u: 0, h: 5 }, { s: 110, u: - 5, h: 7 }, { s: 170, u: 5, h: 4 }, { s: 235, u: - 4, h: 6 }, { s: 300, u: 4, h: 5 }, { s: 360, u: 0, h: 4 } ], coins: [ { s: 116, n: 11, u: - 4, u2: 4, h: 5, gap: 4.4 }, { s: 242, n: 11, u: - 3, u2: 3, h: 5, gap: 4.4 } ] },
+			// (the valley, a barrel roll, the lake)
+			{ free: true, w: 8.5, y: 16, pads: [ { s: 50, len: 7 } ] },
+			{ go: 70, turn: 70, w: 8.5, coins: [ { s: 14, n: 10, u: 5 } ] },
+			{ go: 100, turn: - 100, w: 8.5, coins: [ { s: 20, n: 16, u: - 5 } ] },
+			{ go: 110.5, turn: 130, w: 8, boxes: [ { s: 100, us: [ - 4, 0, 4 ] } ] },
 			{ go: 260, tip: 360, y: 8, w: 6.6, coins: [ { s: 40, n: 30, u: 0, sway: 3, gap: 6 } ] },
-			{ go: 65, turn: -60, w: 9, coins: [ { s: 16, n: 9, u: -5 } ] },
-			{ go: 123, turn: 120, w: 9, coins: [ { s: 26, n: 20, u: 5 } ] },
-			{ go: 65, turn: -60, w: 9 },
-			{ go: 140, y: 3, w: 9, boxes: [ { s: 60 } ], hazards: [ { kind: 'stomp', s: 100, u: - 4, r: 2.4, every: 3.2 }, { kind: 'stomp', s: 100, u: 4, r: 2.4, every: 3.2, phase: 0.5 } ] },
+			{ go: 140, y: 3, w: 9, boxes: [ { s: 60 } ], pads: [ { s: 24, len: 7 } ], hazards: [ { kind: 'stomp', s: 100, u: - 4, r: 2.4, every: 3.2 }, { kind: 'stomp', s: 100, u: 4, r: 2.4, every: 3.2, phase: 0.5 } ] },
 			{ go: 60, w: 30, field: true, ice: true },
-			{ go: 260, turn: 20, w: 30, field: true, ice: true, rocks: [ [ 20, - 8 ], [ 36, 12 ], [ 70, 0 ], [ 84, - 20 ], [ 88, 22 ], [ 126, 9 ], [ 134, - 9 ], [ 170, 24 ], [ 178, - 2 ], [ 214, 12 ], [ 220, - 21 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.7 } ) ), hazards: [ { kind: 'stomp', s: 52, u: 5, r: 2.4, every: 3.4 }, { kind: 'stomp', s: 104, u: - 5, r: 2.4, every: 3.4, phase: 0.4 }, { kind: 'stomp', s: 152, u: 6, r: 2.4, every: 3.1, phase: 0.2 }, { kind: 'stomp', s: 196, u: 1, r: 2.4, every: 3.4, phase: 0.7 } ], mounds: [ { s: 110, u: 21, r: 15, h: 3.6 }, { s: 196, u: - 14, r: 13, h: 3.2 } ], coins: [ { s: 54, n: 7, u: - 14 }, { s: 98, n: 9, u: 21 }, { s: 186, n: 8, u: - 14 } ], boxes: [ { s: 142, us: [ - 18, - 6, 2, 16 ] } ] },
+			{ go: 240, turn: 20, w: 30, field: true, ice: true, rocks: [ [ 20, - 8 ], [ 36, 12 ], [ 70, 0 ], [ 84, - 20 ], [ 88, 22 ], [ 126, 9 ], [ 134, - 9 ], [ 170, 24 ], [ 178, - 2 ], [ 206, 12 ], [ 210, - 21 ] ].map( ( [ s, u ] ) => ( { s, u, r: 1.7 } ) ), hazards: [ { kind: 'cross', s: 54, u: 0, by: 16, every: 7, r: 1.6 }, { kind: 'cross', s: 106, u: 0, by: 18, every: 8, r: 1.6, phase: 0.4 }, { kind: 'cross', s: 156, u: 0, by: 16, every: 7, r: 1.6, phase: 0.7 } ], mounds: [ { s: 110, u: 21, r: 15, h: 3.6 }, { s: 190, u: - 14, r: 13, h: 3.2 } ], coins: [ { s: 54, n: 7, u: - 14 }, { s: 98, n: 9, u: 21 }, { s: 180, n: 8, u: - 14 } ], boxes: [ { s: 142, us: [ - 18, - 6, 2, 16 ] } ] },
 			{ go: 60, w: 9, field: true, ice: true, holes: [ { s: 6, len: 8, u: - 14, w: 5 }, { s: 6, len: 8, u: 14, w: 5 } ] },
-			{ go: 110, turn: - 110, w: 9, coins: [ { s: 20, n: 20, u: - 5.5 } ] },
-			{ go: 60, w: 9, boxes: [ { s: 30 } ] },
-			{ go: 90, turn: - 90, w: 9, coins: [ { s: 20, n: 16, u: - 5.5 } ] },
+			{ go: 60, turn: 60, w: 9, coins: [ { s: 12, n: 10, u: 5.5 } ] },
+			{ go: 60, w: 9, boxes: [ { s: 24 } ], pads: [ { s: 42, len: 7 } ] },
+			{ go: 50, turn: 50, w: 9, coins: [ { s: 10, n: 8, u: 5.5 } ] },
 			{ go: 130, w: 9, ramps: [ { s: 70, len: 11, rise: 2.8, gap: 20 } ], coins: [ { s: 80, n: 8, arc: 2.4, h: 1.7 } ] },
 			{ free: true, w: 9, y: 3 }
 		], { w: 9, y: 3 } )

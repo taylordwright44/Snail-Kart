@@ -20,7 +20,7 @@ const hoop = ( c, c2 ) => mergeGeometries( [ ...Array.from( { length: 12 }, ( _,
 
 export function createWindView( scene, T ) {
 
-	const fans = T.theme === 'sky' ? T.springs : [], floating = T.theme === 'space' ? [] : T.rocks.filter( ( q ) => q.h !== undefined ), twisters = T.hazards.filter( ( q ) => q.kind === 'twister' ), bombs = T.hazards.filter( ( q ) => q.kind === 'bomb' );
+	const fans = T.theme === 'sky' ? T.springs : [], floating = T.theme === 'space' || T.theme === 'peaks' ? [] : T.rocks.filter( ( q ) => q.h !== undefined ), twisters = T.hazards.filter( ( q ) => q.kind === 'twister' ), bombs = T.hazards.filter( ( q ) => q.kind === 'bomb' );
 	if ( ! fans.length && ! T.winds.length && ! T.gales.length && ! floating.length && ! twisters.length && ! bombs.length ) return null;
 	const root = new THREE.Group(), mat = toon( { rim: 0.35, side: THREE.DoubleSide, colorNode: attribute( 'color', 'vec3' ) } ), spins = [], seen = []; scene.add( root );
 	const add = ( g, m = mat, cast = true, to = root ) => { const o = new THREE.Mesh( g, m ); o.castShadow = cast; o.receiveShadow = true; to.add( o ); return o; }, spin = blades(), ring = hoop( 0xf4583e, 0xfff6e6 ), grille = mergeGeometries( [ hoop( 0xf4583e, 0xfff6e6 ), ...[ 0.35, 0.7 ].map( ( r ) => solid( new THREE.TorusGeometry( r, 0.025, 5, 26 ), 0xffffff ) ), ...[ 0, 1, 2, 3 ].map( ( i ) => box( 2, 0.04, 0.04, 0, 0, 0, 0xffffff ).rotateZ( i * PI / 4 ) ) ] );
@@ -47,8 +47,8 @@ export function createWindView( scene, T ) {
 	// ---- fans beside the road
 	for ( const q of T.gales ) {
 
-		// (a cracked pane: a jet of water across)
-		if ( q.look === 'leak' ) { stream( 70, { mid: new THREE.Vector3( ...T.place( q.s + q.len / 2, 0, 3 ) ), long: 3, put: ( k, a1, a2, v, d ) => { const s = q.s + q.len * ( 0.5 + 0.46 * Math.cos( a1 ) * Math.sqrt( a2 ) ), u = q.side * ( 30 * k - 15 ), h = 0.5 + 2.6 * ( 0.5 + 0.5 * Math.sin( a1 ) ) * ( 1 - 0.3 * k ); v.set( ...T.place( s, u, h ) ); d.set( ...T.place( s, u + q.side, h ) ).sub( v ).normalize(); }, pace: 1.9, see: () => blows( q ) } ); continue; }
+		// (a cracked pane: a jet of water across; a gust: wind, and no fan)
+		if ( q.look === 'leak' || q.look === 'gust' ) { stream( 70, { mid: new THREE.Vector3( ...T.place( q.s + q.len / 2, 0, 3 ) ), long: 3, put: ( k, a1, a2, v, d ) => { const s = q.s + q.len * ( 0.5 + 0.46 * Math.cos( a1 ) * Math.sqrt( a2 ) ), u = q.side * ( 30 * k - 15 ), h = 0.5 + 2.6 * ( 0.5 + 0.5 * Math.sin( a1 ) ) * ( 1 - 0.3 * k ); v.set( ...T.place( s, u, h ) ); d.set( ...T.place( s, u + q.side, h ) ).sub( v ).normalize(); }, pace: 1.9, see: () => blows( q ) } ); continue; }
 
 		const s = q.s + q.len / 2, w = T.at( s ).w + 5, g = new THREE.Group(); stand( T, g, s, - q.side * w, 5.4 ); g.rotateY( - q.side * PI / 2 ); root.add( g ); seen.push( g ); const R = q.len * 0.24; g.scale.setScalar( R );
 		add( grille, mat, true, g ); const b = add( spin, mat, true, g ); b.position.z = - 0.1; spins.push( { b, v: 18, q } ); add( mergeGeometries( [ cyl( 0.5, 0.36, 0.7, 0, 0, 0, 0x3f6fc4 ).rotateX( PI / 2 ).translate( 0, 0, - 0.5 ), cyl( 0.13, 0.2, 2.6, 0, - 1.6, - 0.5, 0x3f6fc4 ), box( 0.24, 0.24, 1.6, 0, - 1.6, 0.4, 0x3f6fc4 ) ] ), mat, true, g );

@@ -131,7 +131,7 @@ export function* growWorld( scene, T, theme ) {
 	const many = Math.round( theme.many * Math.min( 2.6, T.L / 1300 ) ), pick = ( a ) => a[ Math.floor( r() * a.length ) ], tintOf = ( k ) => pick( theme.tints[ k ] ?? theme.leaves );
 	for ( let i = 0, c = 0; i < ( water === undefined ? 24000 : 34000 ) && c < many; i ++ ) { // (near the road, mostly)
 		if ( i % 120 === 119 ) yield;
-		const near = r() < 0.7; let x, z; if ( near ) { const p = T.S[ Math.floor( r() * T.N ) ], u = ( r() < 0.5 ? - 1 : 1 ) * ( p.wall + 1.8 + 34 * r() ** 1.6 ); x = p.p[ 0 ] + p.r[ 0 ] * u; z = p.p[ 2 ] + p.r[ 2 ] * u; } else { x = box.x0 - 110 + r() * ( box.x1 - box.x0 + 220 ); z = box.z0 - 110 + r() * ( box.z1 - box.z0 + 220 ); }
+		const near = r() < 0.7; let x, z; if ( near ) { const p = T.S[ Math.floor( r() * T.N ) ]; if ( T.def.clouds && p.p[ 1 ] > 90 ) continue; /* (that's over the clouds: palace-view.js) */ const u = ( r() < 0.5 ? - 1 : 1 ) * ( p.wall + 1.8 + 34 * r() ** 1.6 ); x = p.p[ 0 ] + p.r[ 0 ] * u; z = p.p[ 2 ] + p.r[ 2 ] * u; } else { x = box.x0 - 110 + r() * ( box.x1 - box.x0 + 220 ); z = box.z0 - 110 + r() * ( box.z1 - box.z0 + 220 ); }
 		const kind = pick( theme.trees ), [ wide, a, b ] = theme.sizes[ kind ]; if ( put( kind, x, z, a + ( b - a ) * r() ** 2, tintOf( kind ), wide ) ) c ++;
 
 	}
@@ -159,7 +159,7 @@ export function* growWorld( scene, T, theme ) {
 	for ( let a = 0; a < T.N; a += LONG ) {
 
 		if ( a % ( LONG * 4 ) === 0 ) yield;
-		const spots = []; for ( let i = a; i < Math.min( T.N, a + LONG ); i += 3 ) if ( ! T.S[ i ].off && ! T.S[ i ].flow ) for ( const d of [ - 1, 1 ] ) for ( let k = 0; k < 4; k ++ ) { const p = T.S[ i ], u = d * ( p.wall + 2.4 + k * 2.8 + r() ), x = p.p[ 0 ] + p.r[ 0 ] * u, z = p.p[ 2 ] + p.r[ 2 ] * u; if ( clear( x, z ) > 2 && lake( x, z ) > 1.35 && ( water === undefined || heightAt( x, z ) > water + 2.4 ) ) spots.push( [ x, z ] ); }
+		const spots = []; for ( let i = a; i < Math.min( T.N, a + LONG ); i += 3 ) if ( ! T.S[ i ].off && ! T.S[ i ].flow && ! ( T.def.clouds && T.S[ i ].p[ 1 ] > 90 ) ) for ( const d of [ - 1, 1 ] ) for ( let k = 0; k < 4; k ++ ) { const p = T.S[ i ], u = d * ( p.wall + 2.4 + k * 2.8 + r() ), x = p.p[ 0 ] + p.r[ 0 ] * u, z = p.p[ 2 ] + p.r[ 2 ] * u; if ( clear( x, z ) > 2 && lake( x, z ) > 1.35 && ( water === undefined || heightAt( x, z ) > water + 2.4 ) ) spots.push( [ x, z ] ); }
 		if ( ! spots.length ) continue;
 		const m = new THREE.InstancedMesh( blades, gm, spots.length ); spots.forEach( ( [ x, z ], i ) => { const y = heightAt( x, z ), h = 0.9; v.set( ( heightAt( x - h, z ) - heightAt( x + h, z ) ) / ( 2 * h ), 1, ( heightAt( x, z - h ) - heightAt( x, z + h ) ) / ( 2 * h ) ).normalize(); m.setMatrixAt( i, m4.compose( new THREE.Vector3( x, y - 0.06, z ), q.setFromUnitVectors( THREE.Object3D.DEFAULT_UP, v ), s3.set( 1, 0.55 + 0.45 * r(), 1 ) ) ); } );
 		m.computeBoundingSphere(); m.receiveShadow = true; m.visible = false; root.add( m ); tufts.push( m );

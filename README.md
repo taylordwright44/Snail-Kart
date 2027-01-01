@@ -52,7 +52,7 @@ you forward.
 and rings show where). Only a space blaster harms it, out of the green boxes that track alone has: ten shots, fired while the button's held, carried on top of the other two items. Its health is one bar for everyone; when it's down, all who are in the tube
 get a boost and an item, and half a minute later it's back. It shoots straight ahead, and hurts karts as well: line them up. (Green corners round the mech: it's in your sights.)
 
-Some bends have a shortcut over the inside, under a sign: a log in *Snail Trail*, a leap in *Shell Summit* (keep your speed up), bouncy caps in *Glowcap Hollow*, a mine (with mines in it) and a log in *Runaway Canyon*. Rails hold you on them.
+Some bends have a shortcut over the inside, under a sign: a log in *Snail Trail*, a leap off the cliff road and a chain between the gardens in *Shell Summit* (boosts on the chain), bouncy caps in *Glowcap Hollow*, a mine (with mines in it) and a log in *Runaway Canyon*. Rails hold you on them.
 
 *Runaway Canyon* is laid with rails. Trains come down them at you, whistling, and over the crossings, whose lamps blink and bells ring while one's near; a hit throws you off the line. One train goes your way: drive up the ramp of rock onto its roofs. The bridge's
 yellow-edged pieces shake, then fall, and come back a little later (`crumble` in `game/course.js`); then it's down a river's rapids, over the dunes, and through a field of cactuses, or over it along a trestle. `render/canyon-view.js` draws it.
@@ -106,4 +106,4 @@ picked at random as the race starts.
 ## Whose it is
 
 Snailcat was made with AI by a friend, for this game's owner. The monkey is Monkey Roll's; who made it, and on what terms, isn't recorded there. The songs, by their file names: the title's is "Nyan Cat E-House Remix" by MuckProductions, the garden's
-"Aurec House" (by whom isn't given); Candy Coil's is the one Monkey Roll has for its candy land; Shell Summit's is "The Maximum Value" by yoshiyuki_tatsuya; Seashell Bay's its "Dangerous Love (Eurobeat)" by ztmusic; Temple Tumble's its "Drum and Bass Jungle" by echoes_of_lumen; Glowcap Hollow's is "Enchanted Waveform" by psychronic; Midnight Manor's is "Halloween Rock Instrumental: A Pumpkin's Farewell" by Back_Drop; their terms aren't recorded here yet.
+"Aurec House" (by whom isn't given); Candy Coil's is the one Monkey Roll has for its candy land; Shell Summit has two, "The Maximum Value" by yoshiyuki_tatsuya and, over the clouds, "Castle in the Mist (Magical Orchestral)" by geoffharvey; Seashell Bay's its "Dangerous Love (Eurobeat)" by ztmusic; Temple Tumble's its "Drum and Bass Jungle" by echoes_of_lumen; Glowcap Hollow's is "Enchanted Waveform" by psychronic; Midnight Manor's is "Halloween Rock Instrumental: A Pumpkin's Farewell" by Back_Drop; their terms aren't recorded here yet.

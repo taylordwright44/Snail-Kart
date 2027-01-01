@@ -67,10 +67,10 @@ test( 'from one wheel to the other: flown or by the cards, and both get there', 
 	const [ a, fly ] = go( air.u ), [ b, cards ] = go( 6 ); clock.t = 0; assert.deepEqual( [ a, b ], [ true, false ] ); assert.ok( cards < fly + 0.5, `by the cards ${ cards }, flown ${ fly }` ); // (neither's the slow way)
 
 } );
-test( 'its two songs: one in the city, the other from the casino till the bottom of the pinball table; the rest have none of their own', () => {
+test( 'its two songs: one in the city, the other from the casino till the bottom of the pinball table; the rest but Shell Summit have none of their own', () => {
 
 	const D = drumOf( T ), R = createRoute( [ T, T ] ); void R; assert.equal( T.song( 5 ), 'sky' ); assert.equal( T.song( D.a - 60 ), 'sky' ); assert.equal( T.song( D.a + 5 ), 'casino' ); assert.equal( T.song( T.def.pinball[ 0 ].s + 200 ), 'casino' ); assert.equal( T.song( T.L - 100 ), 'sky' ); assert.equal( T.song( - 20 ), 'sky' );
-	for ( const i of TRACKS.keys() ) if ( getTrack( i ) !== T ) assert.equal( getTrack( i ).song, null );
+	for ( const i of TRACKS.keys() ) if ( getTrack( i ) !== T && getTrack( i ).theme !== 'peaks' ) assert.equal( getTrack( i ).song, null ); // (summit.test.js)
 
 } );
 test( 'nothing but the way up goes through the casino', () => { const D = drumOf( T ); for ( let s = 0; s < T.L; s += 3 ) if ( s < D.a - 90 || s > D.b + 90 ) { const o = T.at( s ); assert.ok( Math.hypot( o.x - D.x, o.z - D.z ) - o.wall > D.R + 3, `${ s }` ); } } );

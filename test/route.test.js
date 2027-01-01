@@ -32,7 +32,7 @@ test( 'held upside down: stood still it stays, a hop comes back to the road; no 
 	for ( let i = 0; i < 240; i ++ ) stepKart( B, k, { steer: 0, gas: 0 } ); assert.ok( k.ground && k.h === 0 );
 	k.v = 25; stepKart( B, k, { steer: 0, gas: 1, drift: true } ); for ( let i = 0; i < 120; i ++ ) { stepKart( B, k, { steer: 0, gas: 1, drift: true } ); top = Math.max( top, k.h ); } assert.ok( top > 0.1 && top < 1 && k.ground );
 	// (on ice it goes on the way it went; on the road it soon goes where it points)
-	const ice = getTrack( 2 ), slid = ( d ) => { const q = newKart( d ); q.v = 20; q.w = 8; for ( let i = 0; i < 24; i ++ ) stepKart( ice, q, { steer: 0, gas: 1 } ); return q.w; }; assert.ok( slid( ice.def.ice[ 0 ].s + 40 ) > slid( 20 ) * 2.5 );
+	const ice = getTrack( 2 ), slid = ( d ) => { const q = newKart( d ); q.v = 20; q.w = 8; for ( let i = 0; i < 24; i ++ ) stepKart( ice, q, { steer: 0, gas: 1 } ); return q.w; }; assert.ok( slid( ice.def.ice.find( ( q ) => q.from === undefined ).s + 40 ) > slid( 20 ) * 2.5 );
 	// from a standstill halfway up the loop, round it
 	const up = newKart( 150 ); for ( let i = 0; i < 1200; i ++ ) { stepKart( B, up, { steer: 0, gas: 1 } ); assert.ok( Math.abs( up.u ) <= B.wall( up.d ) - HALF + 0.01 ); } assert.ok( up.d > 300, `${ up.d }` );
 

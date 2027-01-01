@@ -76,7 +76,14 @@ export async function createEngine( { scale = 1 } = {} ) {
 			for ( const [ k, c ] of Object.entries( { ...TILES, field: T.grass, sideB: T.tiles.side, plankA: T.tiles.moveA, plankB: T.tiles.moveB, ...T.tiles } ) ) U[ k ].value.set( c );
 			lit[ 0 ].set( T.sunCol ).multiplyScalar( T.strength * ( sunAt ? 1.25 : 1 ) ); U.grass.value.set( T.grass );
 			for ( const i of [ 0, 1 ] ) lit[ i + 1 ].set( T.fill[ i ] ).multiplyScalar( T.fill[ 2 ] * ( sunAt ? 0.45 : 1 ) ); // (a level about its shadows: deeper ones)
-			U.dive.value = 0; return T;
+			U.dive.value = U.late.value = 0; U.near.value = 50; U.most.value = 0.92; return T;
+
+		},
+		/** the light and the sky as a place has them just there (after theme): palace-view.js */
+		mood( q ) {
+
+			U.sunDir.value.set( ...q.sun ).normalize(); U.sunCol.value.copy( q.sunCol ); U.zenith.value.copy( q.zenith ); U.horizon.value.copy( q.horizon ); for ( const n of [ 'golden', 'cover', 'haze', 'near', 'most', 'stars', 'aurora', 'moon', 'late' ] ) U[ n ].value = q[ n ];
+			lit[ 0 ].copy( q.sunCol ).multiplyScalar( q.strength ); lit[ 1 ].copy( q.over ).multiplyScalar( q.fill ); lit[ 2 ].copy( q.under ).multiplyScalar( q.fill );
 
 		},
 		/** under the sea, k of the way in, 0 … 1 (after theme): less of the sun gets there, and it's blue all about */

@@ -10,7 +10,7 @@ import { mulberry32 } from '../src/render/noise.js';
 import { drive } from './help.js';
 import { tuned } from '../src/game/tune.js';
 
-const inside = ( T, k ) => { assert.ok( [ k.d, k.u, k.h, k.v, k.w, k.a ].every( Number.isFinite ), 'a number' ); assert.ok( Math.abs( k.u ) <= ( T.round( k.d ) ? Math.PI * T.round( k.d ) : T.wall( k.d, k.u ) - ( T.round( k.d - 2 ) ? 0 : HALF ) ) + 0.08, `across ${ k.u } at ${ k.s }` ); assert.ok( k.h <= CEIL + 1e-6 && k.h >= - 9.01, `height ${ k.h }` ); };
+const inside = ( T, k ) => { assert.ok( [ k.d, k.u, k.h, k.v, k.w, k.a ].every( Number.isFinite ), 'a number' ); assert.ok( Math.abs( k.u ) <= ( T.round( k.d ) ? Math.PI * T.round( k.d ) : ( T.air( k.d )?.land && k.mode === 2 ? T.span( k.d ) : T.wall( k.d, k.u ) ) - ( T.round( k.d - 2 ) ? 0 : HALF ) ) + 0.08, `across ${ k.u } at ${ k.s }` ); assert.ok( k.h <= CEIL + 1e-6 && k.h >= - 9.01, `height ${ k.h }` ); };
 
 for ( const [ i, def ] of TRACKS.entries() ) {
 
@@ -18,7 +18,7 @@ for ( const [ i, def ] of TRACKS.entries() ) {
 	test( `${ def.name }: big, with bends a kart can take, no part of it over or in another`, () => {
 
 		assert.ok( T.L > 3000, `${ T.L }` );
-		for ( const q of T.S ) { assert.ok( Math.abs( q.kr ) * ( q.wall + 3 ) < 1, `too tight: ${ 1 / q.kr } m` ); assert.ok( q.ride || Math.abs( q.f[ 1 ] ) < 0.25, 'too steep' ); }
+		for ( const q of T.S ) { assert.ok( Math.abs( q.kr ) * ( q.wall + 3 ) < 1, `too tight: ${ 1 / q.kr } m` ); assert.ok( q.ride || Math.abs( q.f[ 1 ] ) < ( q.aloft ? 0.5 : 0.25 ), 'too steep' ); }
 		// (held to it: up is never along the road, nor turns over faster than a kart can follow)
 		T.S.forEach( ( q, i ) => { const b = T.S[ ( i + 1 ) % T.N ], c = q.n[ 0 ] * b.n[ 0 ] + q.n[ 1 ] * b.n[ 1 ] + q.n[ 2 ] * b.n[ 2 ]; assert.ok( Math.abs( q.f[ 0 ] * q.up[ 0 ] + q.f[ 1 ] * q.up[ 1 ] + q.f[ 2 ] * q.up[ 2 ] ) < 0.5, `up is ahead at ${ i }` ); assert.ok( c > Math.cos( 0.07 ), `turns over too fast at ${ i }` ); } );
 		for ( let s = - 60; s < 40; s += 5 ) { const o = T.at( s ), a = T.at( 0 ); assert.ok( Math.abs( ( o.x - a.x ) * a.r[ 0 ] + ( o.z - a.z ) * a.r[ 2 ] ) < 2 && Math.abs( o.y - a.y ) < 1, `straight and level about the line, for the portal: ${ s }` ); }
@@ -41,7 +41,7 @@ for ( const [ i, def ] of TRACKS.entries() ) {
 
 	} );
 	test( `${ def.name }: wherever anyone falls, they're put on firm ground, off the hazards' way in a moment`, () => { for ( let s = 0; s < T.L; s += 7 ) { const p = T.firm( s ); assert.ok( T.air( p.s ) || T.floor( p.s, p.u, 0.1 ) !== null, `${ s }` ); assert.ok( p.s - s < 150, `${ s } → ${ p.s }` ); } } );
-	test( `${ def.name }: every coin and box can be come by: over something, within the walls, in no rock`, () => { assert.ok( T.coins.length > 150 && T.boxes.length > 15 ); for ( const c of [ ...T.coins, ...T.boxes ] ) { assert.ok( T.round( c.s ) || Math.abs( c.u ) < T.wall( c.s, c.u ) - 0.8, `${ c.s } ${ c.u }` ); assert.ok( ! T.rock( c.s, c.u, c.h - 1 ), `in a rock: ${ c.s } ${ c.u }` ); } } );
+	test( `${ def.name }: every coin and box can be come by: over something, within the walls, in no rock`, () => { assert.ok( T.coins.length > 150 && T.boxes.length > 15 ); for ( const c of [ ...T.coins, ...T.boxes ] ) { assert.ok( T.round( c.s ) || Math.abs( c.u ) < ( c.h > 3 && T.air( c.s )?.land ? T.span( c.s ) : T.wall( c.s, c.u ) ) - 0.8, `${ c.s } ${ c.u }` ); assert.ok( ! T.rock( c.s, c.u, c.h - 1 ), `in a rock: ${ c.s } ${ c.u }` ); } } );
 
 }
 const T = getTrack( 0 ), run = ( k, i, s, each = () => {} ) => { for ( let t = 0; t < s; t += DT ) { stepKart( T, k, i ); each( k ); } };

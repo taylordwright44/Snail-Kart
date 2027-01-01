@@ -5,16 +5,18 @@
 //     stretch: { go: m, turn: ° (+ right), y: how high at its end, w: half as wide as the road is at its end, tip: ° it's leaned over by
 //                at its end (+ to the right; 90: a wall, 180: a ceiling), free,
 //                loop: r, over: dx     (instead: once up and over, coming down beside itself)
-//                roll: r, on: m        (instead: on straight ahead for so many m, round the inside of a hall r m from its middle to its floor: up a wall, over its ceiling, as far as tip says)
+//                roll: r, on: m        (instead: on straight ahead for so many m, round the inside of a hall r m from its middle to its floor: up a wall, over its ceiling, as far as tip says. r less than 0: round the outside of a shaft; climb: m it goes up meanwhile)
 //                spiral: [ r, r ], turns: n, y  (instead: round and round (+ right) and down the inside of a funnel, from so far out to so far in, leaning as its side does)
-//                sea, field, ice: true (all of it), open: true (no walls: fall out), air: true | { u, w } (T.airs), tube: { r } and bouncy: true (course.js); room: { look, high, … } (indoors: rooms.js); coaster: true (rails: track.js), carpet, pinball: true (only how it's drawn)
+//                sea, field, ice: true (all of it), open: true (no walls: fall out), air: true | { u, w } | { w, land } (T.airs), tube: { r } and bouncy: true (course.js); room: { look, high, … } (indoors: rooms.js); coaster: true (rails: track.js), carpet, pinball: true, look: { look } (only how it's drawn)
 //                coins, boxes, pads, ramps, holes, decks, mounds, springs, rocks, hazards, hoops, waves, sights, shorts, winds, gales, blimps, walls, blasters, spins, songs: [ { s, … } ]  (s: from its start;
 //                quick: as wide as it gets within so many m; sights: only to look at, sights.js) }
 const { sin, cos, PI, max, round } = Math, TURN = PI / 180, STEP = 18;
 export const LISTS = [ 'coins', 'boxes', 'pads', 'ramps', 'holes', 'decks', 'mounds', 'springs', 'rocks', 'hazards', 'hoops', 'waves', 'sights', 'shorts', 'winds', 'gales', 'blimps', 'walls', 'blasters', 'rides', 'spins', 'songs' ];
 /** what a whole stretch is */
-export const SPANS = [ 'sea', 'field', 'ice', 'open', 'air', 'tube', 'bouncy', 'coaster', 'carpet', 'pinball', 'room' ];
+export const SPANS = [ 'sea', 'field', 'ice', 'open', 'air', 'tube', 'bouncy', 'coaster', 'carpet', 'pinball', 'room', 'look' ];
 const ease = ( k ) => k * k * ( 3 - 2 * k );
+/** as steadily as can be, but gently begun and ended */
+const even = ( k, e = 0.16 ) => ( k < e ? k * k / 2 / e : k > 1 - e ? 1 - e - ( 1 - k ) ** 2 / 2 / e : k - e / 2 ) / ( 1 - e );
 export function lay( list, { w = 8, y = 3 } = {} ) {
 
 	const legs = list.map( ( q ) => ( { ...q } ) ), free = legs.filter( ( q ) => q.free );
@@ -34,7 +36,7 @@ export function lay( list, { w = 8, y = 3 } = {} ) {
 			if ( q.roll ) {
 
 				// (about the hall's own middle: how far along it is, is measured as it goes)
-				const r = q.roll, R = [ - cos( a ), - sin( a ) ], f = [ - sin( a ), cos( a ) ], end = q.tip ?? tip, up = ( p ) => [ R[ 0 ] * sin( p ), cos( p ), R[ 1 ] * sin( p ) ], p0 = up( tip * TURN ), mid = [ x + r * p0[ 0 ], h + r * p0[ 1 ], z + r * p0[ 2 ] ], w1 = q.w ?? wide, at = ( k ) => { const p = up( ( tip + ( end - tip ) * ease( k ) ) * TURN ); return [ mid[ 0 ] + f[ 0 ] * q.on * k - r * p[ 0 ], mid[ 1 ] - r * p[ 1 ], mid[ 2 ] + f[ 1 ] * q.on * k - r * p[ 2 ], p ]; };
+				const r = q.roll, R = [ - cos( a ), - sin( a ) ], f = [ - sin( a ), cos( a ) ], end = q.tip ?? tip, up = ( p ) => [ R[ 0 ] * sin( p ), cos( p ), R[ 1 ] * sin( p ) ], p0 = up( tip * TURN ), mid = [ x + r * p0[ 0 ], h + r * p0[ 1 ], z + r * p0[ 2 ] ], w1 = q.w ?? wide, turn = q.climb ? even : ease, at = ( k ) => { const p = up( ( tip + ( end - tip ) * turn( k ) ) * TURN ); return [ mid[ 0 ] + f[ 0 ] * q.on * k - r * p[ 0 ], mid[ 1 ] + ( q.climb ?? 0 ) * even( k ) - r * p[ 1 ], mid[ 2 ] + f[ 1 ] * q.on * k - r * p[ 2 ], p ]; };
 				let long = 0, was = at( 0 ); const N = 240, far = [ 0 ]; for ( let i = 1; i <= N; i ++ ) { const p = at( i / N ); long += Math.hypot( p[ 0 ] - was[ 0 ], p[ 1 ] - was[ 1 ], p[ 2 ] - was[ 2 ] ); far.push( long ); was = p; }
 				const n = max( 1, round( long / 12 ) ); for ( let i = 1; i <= n; i ++ ) { const j = round( i / n * N ), k = j / N, p = at( k ); each( { x: p[ 0 ], y: p[ 1 ], z: p[ 2 ], w: wide + ( w1 - wide ) * ease( k ), up: p[ 3 ], s: s + far[ j ] } ); }
 				x = was[ 0 ]; h = was[ 1 ]; z = was[ 2 ]; tip = end; wide = w1; s += long; q.go = long; continue;
@@ -78,7 +80,7 @@ export function lay( list, { w = 8, y = 3 } = {} ) {
 	for ( const n of LISTS ) out[ n ] = legs.flatMap( ( q ) => ( q[ n ] ?? [] ).map( ( v ) => ( { ...v, s: q.from + ( v.s < 0 ? q.go + v.s : v.s ), ...( v.len === undefined && n === 'waves' ? { len: q.go - v.s } : {} ) } ) ) );
 	const pond = legs.find( ( q ) => q.lake ); if ( pond ) out.lake = { ...pond.lake, s: pond.from + pond.lake.s };
 	// (stretch after stretch of the same is one)
-	for ( const n of SPANS ) { const l = out[ n ] = []; for ( const q of legs ) if ( q[ n ] ) { const p = l.at( - 1 ), v = typeof q[ n ] === 'object' ? q[ n ] : {}; if ( p && p.look === v.look && ! p.river === ! v.river && Math.abs( p.s + p.len - q.from ) < 1e-6 && ! v.w ) p.len += q.go; else l.push( { s: q.from, len: q.go, ...v } ); } }
+	for ( const n of SPANS ) { const l = out[ n ] = []; for ( const q of legs ) if ( q[ n ] ) { const p = l.at( - 1 ), v = typeof q[ n ] === 'object' ? q[ n ] : {}; if ( p && p.look === v.look && ! p.river === ! v.river && Math.abs( p.s + p.len - q.from ) < 1e-6 && ! v.w && ! p.land ) p.len += q.go; else l.push( { s: q.from, len: q.go, ...v } ); } }
 	return out;
 
 }

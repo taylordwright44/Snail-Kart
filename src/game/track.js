@@ -5,7 +5,7 @@
 //     points: what the middle goes through, round and round; w: half the road's width from there on; a fifth, [ x, y, z ]: which way
 //       is up for whoever drives there (none: the sky). Leaning over, the road holds them to it: a wall, a loop, a ceiling (q.ride)
 //     pads: [ { s, len, u?, w? } ]                speed pads (no u: right across)
-//     ice: [ { s, len } ]                         tyres hardly hold there
+//     ice: [ { s, len, from?, to? } ]             tyres hardly hold there (from u to u: only there, a canal beside the way)
 //     rush: how much faster it lets them go down a drop, for how steep it is; and a third of that all along a still tube
 //     high: m                                     over that it stands clear of the ground (q.off: so does whatever holds you)
 //     sea: [ { s, len, river? } ]                 no road but water, at height def.water: a boat there. A river: as high as the road would be, and faster
@@ -67,7 +67,7 @@ export function createTrack( def ) {
 	if ( said.raw ) def = scaled( said, L / said.raw );
 	const near = ( i ) => S[ ( i % N + N ) % N ];
 	// (where it's water it lies flat, just on it)
-	const wraps = ( s ) => ( s % L + L ) % L, seas = def.sea ?? [], rivers = seas.filter( ( q ) => q.river ), still = seas.filter( ( q ) => ! q.river ), airs = def.air ?? [], fields = def.field ?? [], opens = def.open ?? [], hoops = def.hoops ?? [], tubes = def.tube ?? [], coasters = def.coaster ?? [], bouncy = def.bouncy ?? [], curled = ( s ) => { for ( const q of tubes ) if ( s > q.s && s < q.s + q.len ) { const k = min( 1, ( s - q.s ) / CURL, ( q.s + q.len - s ) / CURL ); return { k: k * k * ( 3 - 2 * k ), r: q.r, still: q.still }; } return null; }, within = ( list, s, soft ) => { let k = 0; for ( const q of list ) k = max( k, min( 1, ( s - q.s ) / soft, ( q.s + q.len - s ) / soft ) ); return k; };
+	const wraps = ( s ) => ( s % L + L ) % L, seas = def.sea ?? [], rivers = seas.filter( ( q ) => q.river ), still = seas.filter( ( q ) => ! q.river ), airs = def.air ?? [], joins = ( s ) => airs.some( ( a ) => abs( a.s + a.len - s ) < 1 ) && airs.some( ( a ) => abs( a.s - s ) < 1 ), /* (one stretch of air right after another) */ fields = def.field ?? [], opens = def.open ?? [], hoops = def.hoops ?? [], tubes = def.tube ?? [], coasters = def.coaster ?? [], chains = ( def.look ?? [] ).filter( ( q ) => q.look === 'chain' ), bouncy = def.bouncy ?? [], curled = ( s ) => { for ( const q of tubes ) if ( s > q.s && s < q.s + q.len ) { const k = min( 1, ( s - q.s ) / CURL, ( q.s + q.len - s ) / CURL ); return { k: k * k * ( 3 - 2 * k ), r: q.r, still: q.still }; } return null; }, within = ( list, s, soft ) => { let k = 0; for ( const q of list ) k = max( k, min( 1, ( s - q.s ) / soft, ( q.s + q.len - s ) / soft ) ); return k; };
 	// (a roof: its slopes, either side of the way over it, can be driven on. Runs of it, and how steep: flat where it begins and ends)
 	const roofs = []; for ( const q of def.room ?? [] ) if ( q.look === 'roof' ) { const o = roofs.at( - 1 ); if ( o && abs( o.s + o.len - q.s ) < 0.01 ) o.len += q.len; else roofs.push( { s: q.s, len: q.len } ); } const eased = ( s ) => { const k = within( roofs, s, 18 ); return k * k * ( 3 - 2 * k ); };
 	// (a river out of a sea: one water, without an edge between)
@@ -75,7 +75,7 @@ export function createTrack( def ) {
 	S.forEach( ( q, i ) => { q.wet = within( waters, i * STEP, 14 ); q.flat = max( within( waters.map( ( w ) => ( { s: w.s - 45, len: w.len + 90 } ) ), i * STEP, 35 ), within( fields, i * STEP, 20 ) ); /* (and leans no more, some way before) */ q.aloft = within( airs.filter( ( a ) => ! a.w ), i * STEP, 1 ) > 0; q.brink = within( opens, i * STEP, 1 ) > 0; q.coast = within( coasters, i * STEP, 16 ); q.meadow = within( fields, i * STEP, 1 ) > 0; q.flow = within( rivers, i * STEP, 14 ); /* (a river lies as its road does, and carries them down) */ const w = within( still, i * STEP, 14 ); q.p[ 1 ] += ( ( def.water ?? 0 ) - q.p[ 1 ] ) * w * w * ( 3 - 2 * w ); } );
 	// ---- the way it goes, and leaning into its bends
 	for ( let i = 0; i < N; i ++ ) S[ i ].f = unit( [ 0, 1, 2 ].map( ( c ) => near( i + 1 ).p[ c ] - near( i - 1 ).p[ c ] ) );
-	S.forEach( ( q, i ) => { let k = 0; for ( let j = - 8; j <= 8; j ++ ) k += near( i + j ).up[ 1 ] < 0.96 ? 1 / 17 : 0; q.tip = k; q.ride = max( k, q.coast ); q.off = q.ride > 0 || ( q.wet >= 1 && ! q.flow ) || q.aloft || q.brink || q.p[ 1 ] > ( def.high ?? Infinity ); } );
+	S.forEach( ( q, i ) => { let k = 0; for ( let j = - 8; j <= 8; j ++ ) k += near( i + j ).up[ 1 ] < 0.96 ? 1 / 17 : 0; q.tip = k; q.ride = max( k, q.coast, within( chains, i * STEP, 16 ) ); /* (a road on a chain holds them from its first link) */ q.off = q.ride > 0 || ( q.wet >= 1 && ! q.flow ) || q.aloft || q.brink || q.p[ 1 ] > ( def.high ?? Infinity ); } );
 	const bend = S.map( ( q, i ) => { const a = near( i - 3 ).f, b = near( i + 3 ).f, r = unit( cross( q.f, q.up ) ); return dot( [ 0, 1, 2 ].map( ( c ) => b[ c ] - a[ c ] ), r ) / ( 6 * STEP ); } );
 	S.forEach( ( q, i ) => {
 
@@ -123,13 +123,15 @@ export function createTrack( def ) {
 		/** is there a pad there, or within r? */
 		pad( s, u, r = 0 ) { s = wrap( s ); return pads.some( ( p ) => s >= p.s - r && s < p.s + p.len + r && ( p.u === undefined || abs( T.across( s, u - p.u ) ) < ( p.w ?? 1.6 ) + r ) ); },
 		/** how slippery, 0 … 1 */
-		ice( s ) { s = wrap( s ); let k = 0; for ( const i of ices ) k = max( k, min( 1, ( s - i.s ) / 6, ( i.s + i.len - s ) / 6 ) ); return k; },
+		ice( s, u ) { s = wrap( s ); let k = 0; for ( const i of ices ) if ( i.from === undefined || u > i.from && u < i.to ) k = max( k, min( 1, ( s - i.s ) / 6, ( i.s + i.len - s ) / 6 ) ); return k; },
 		/** what it is there: 0 a road, 1 the sea, 2 the air */
 		mode( s, u, h ) { const a = T.air( s ); if ( a && ! a.w ) return 2; return T.surf( s, u, h, sf ).kind === 1 ? 1 : 0; },
 		/** the stretch of air it's in (whether they fly there or not), or null; and how far into it */
 		air( s ) { s = wrap( s ); for ( const q of airs ) if ( s >= q.s && s < q.s + q.len ) return q; return null; }, into( s, q ) { return wrap( s ) - q.s; },
+		/** how far out they may fly there: past the walls, where there's a road under them to land on; narrower again as that ends */
+		span( s ) { s = wrap( s ); const a = T.air( s ), b = T.at( s ).wall; return a?.land ? b + max( 0, a.w - b ) * min( 1, ( a.s + a.len - s ) / 90 ) : b; },
 		/** how high anyone gets there: flying, brought down again to where the road goes on */
-		top( s ) { s = wrap( s ); for ( const q of airs ) if ( s >= q.s && s < q.s + q.len ) return min( q.sky ?? SKY, 2.5 + ( s - q.s ) * 0.4, 0.5 + ( q.s + q.len - s ) * 0.26 ); return CEIL; },
+		top( s ) { s = wrap( s ); for ( const q of airs ) if ( s >= q.s && s < q.s + q.len ) return min( q.sky ?? SKY, joins( q.s ) ? 99 : 2.5 + ( s - q.s ) * 0.4, joins( q.s + q.len ) ? 99 : 0.5 + ( q.s + q.len - s ) * 0.26 ); return CEIL; },
 		/** the hoop they went through, going from s − ds to s, or none */
 		hooped( s, ds, u, h ) { s = wrap( s ); const by = ( q ) => s >= q.s && s - ds < q.s && hypot( u - q.u, h - q.h ) < ( q.r ?? HOOP ) + GRAZE; return hoops.find( by ) ?? T.rings.find( by ); },
 		/** the great rings along the streams in the air: as good as a hoop */

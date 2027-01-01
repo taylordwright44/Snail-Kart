@@ -16,7 +16,7 @@ export { createDriver } from './driver.js';
 const { sin, cos, abs, min, max, sign, sqrt, hypot, atan2, exp } = Math;
 export const DT = 1 / 120, TOP = 36, HALF = 0.95; // s; m/s; m: from its middle to its side
 export const G = 26, SLIDES = { MID: 0.78, IN: 0.92, OUT: 0.72, LEAN: 5 }; // m/s²; rad/s: how fast a drift turns with the wheel let go, how much more steered into it, how much less steered out of it (nearly straight on); how fast the wheel can go over in one, a second: a tap is a little, held is all of it
-const ACC = 19, BRAKE = 36, BACK = 9, GRIP = 10, SLIDE = 5.5, ICE = 0.3, WET = 0.42, FLY = 0.5, CLIMB = 11, HOP = 3.4, OUT = 1.3;
+const ACC = 19, BRAKE = 36, BACK = 9, GRIP = 10, SLIDE = 5.5, ICE = 0.3, WET = 0.42, FLY = 0.5, CLIMB = 11, HOP = 3.4, OUT = 1.3, LOW = 2.7; // (LOW: over the chains beside the road, where that's to be landed on)
 export const LEVELS = [ 0.75, 1.7, 2.9 ], GIVES = [ 1, 1.75, 2.8 ]; // s: of drifting for a blue, an orange, a pink spark; of boost, each gives
 export const FAST = 1.36; // (a boost: this much over the top)
 const KEEPS = { salt: 0.5, else: 0.74 }, CRAWL = { salt: 9, else: 14 }; // hit: how much of its speed it keeps at once; m/s: it slides on, slowing to this and no slower
@@ -116,7 +116,7 @@ export function stepKart( T, k, i, dt = DT ) {
 	if ( k.spin > 0 ) { k.spin -= dt; rate = 0; }
 	if ( ! on && ! k.swing && ! k.light ) rate *= 0.45;
 	const t = rate * dt, c = cos( t ), sn = sin( t ), v0 = k.v * c + k.w * sn; k.w = k.w * c - k.v * sn; k.v = v0; k.a += t;
-	if ( k.ground || fly || k.light ) { const was = k.w; k.w *= exp( - ( k.slide ? SLIDE : GRIP * ( sea ? WET : fly ? FLY : 1 ) ) * ( k.knock ? 0.35 : 1 ) * ( 1 - ( 1 - ICE * k.tune.hold ) * ( sf.top ? 0 : T.ice( k.d ) ) ) * ( k.slime ? 0.25 : 1 ) * dt ); if ( k.v > 0 ) k.v = sqrt( k.v * k.v + ( was * was - k.w * k.w ) * 0.92 ); }
+	if ( k.ground || fly || k.light ) { const was = k.w; k.w *= exp( - ( k.slide ? SLIDE : GRIP * ( sea ? WET : fly ? FLY : 1 ) ) * ( k.knock ? 0.35 : 1 ) * ( 1 - ( 1 - ICE * k.tune.hold ) * ( sf.top ? 0 : T.ice( k.d, k.u ) ) ) * ( k.slime ? 0.25 : 1 ) * dt ); if ( k.v > 0 ) k.v = sqrt( k.v * k.v + ( was * was - k.w * k.w ) * 0.92 ); }
 
 	// ---- going
 	k.boost = max( 0, k.boost - dt ); k.padded = ( k.ground || ( ! fly && ! k.sunk && k.h - ( sf.h ?? 9 ) < 0.9 ) ) && ( sf.top ? k.ground && !! sf.top.kick?.( T.wrap( k.d ) ) : T.pad( k.d, k.u, HALF ) ) && ! k.dizzy; /* (a wheel on it will do, and so will a drift's hop over it) */ if ( k.padded ) give( k, 1.6 );
@@ -146,7 +146,7 @@ export function stepKart( T, k, i, dt = DT ) {
 	// ---- the walls: along them, slower
 	// (in a cave there are none: over the top, and down the other side)
 	const tube = T.round( k.d ); if ( tube && abs( k.u ) > Math.PI * tube ) k.u -= sign( k.u ) * 2 * Math.PI * tube;
-	const wall = tube ? Infinity : T.wall( k.d, k.u ) - HALF, b = fly ? null : T.block( k.d, k.u, k.h, bl ), at1 = abs( k.u ) > wall ? sign( k.u ) : b && ( b.deep || abs( b.u - k.u ) < 2.5 ) && abs( b.u ) < wall ? - b.side : 0;
+	const wall = tube ? Infinity : ( fly && air.land ? T.span( k.d ) : T.wall( k.d, k.u ) ) - HALF, b = fly ? null : T.block( k.d, k.u, k.h, bl ), at1 = abs( k.u ) > wall ? sign( k.u ) : b && ( b.deep || abs( b.u - k.u ) < 2.5 ) && abs( b.u ) < wall ? - b.side : 0;
 	if ( at1 ) {
 
 		const side = at1; k.u = abs( k.u ) > wall ? side * wall : b.deep ? k.u + max( - 34 * dt, min( 34 * dt, b.u - k.u ) ) : b.u; /* (a train come up on: put aside, not in one go) */
@@ -183,8 +183,8 @@ export function stepKart( T, k, i, dt = DT ) {
 	const truck = k.ground && sf.top?.rise ? sf.top : null, tip = k.ground && sf.top?.leap && k.h > sf.top.leap ? sf.top : null, next = k.sunk ? null : T.surf( k.d, k.u, k.h, sf ).h, lift = - G * at.pull - ( at.ride > 0 ? 0 : at.kv * along * along ); // (held to a wall or a ceiling, however it bends)
 	if ( fly ) { // (up and down as it's asked, level if not)
 
-		const most = T.top( k.d ), low = max( 0, next ?? 0 ), ask = max( - 1, min( 1, i.lift ?? 0 ) ); k.vh += ( ask * CLIMB - k.vh ) * min( 1, dt * 4 ); k.h += k.vh * dt;
-		if ( k.h > most ) { k.h = min( T.lid( k.d ), max( most, k.h - 16 * dt ) ); k.vh = min( 0, k.vh ); } if ( k.h < low ) { if ( air.w && ask < - 0.5 && next !== null && T.into( k.d, air ) > 25 ) { k.wings = false; k.ground = true; } k.h = low; k.vh = max( 0, k.vh ); }
+		const most = T.top( k.d ), low = fly && air.land && abs( k.u ) > T.wall( k.d ) - 1.2 ? LOW : max( 0, next ?? 0 ), ask = max( - 1, min( 1, i.lift ?? 0 ) ); k.vh += ( ask * CLIMB - k.vh ) * min( 1, dt * 4 ); k.h += k.vh * dt;
+		if ( k.h > most ) { k.h = min( T.lid( k.d ), max( most, k.h - 16 * dt ) ); k.vh = min( 0, k.vh ); } if ( k.h < low ) { if ( air.w && ask < - 0.5 && next !== null && low < LOW && T.into( k.d, air ) > ( air.land ? 2 : 25 ) ) { k.wings = false; k.ground = true; } k.h = low; k.vh = max( 0, k.vh ); }
 
 	} else if ( k.ground ) {
 

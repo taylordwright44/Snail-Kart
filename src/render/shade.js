@@ -7,7 +7,7 @@ const C = ( v ) => uniform( new THREE.Color( v ) );
 /** what a theme sets (themes.js) */
 export const U = {
 	sunDir: uniform( new THREE.Vector3( 0.4, 0.7, 0.3 ).normalize() ), sunCol: C( 0xfff0d0 ), zenith: C( 0x3f86d6 ), horizon: C( 0xcfe6f2 ),
-	golden: uniform( 0 ), cover: uniform( 0.5 ), time: uniform( 0 ), haze: uniform( 420 ), mottle: uniform( 1 ), cool: uniform( 0 ), stars: uniform( 0 ), aurora: uniform( 0 ), moon: uniform( 0 ), lume: uniform( 0 ), blocks: uniform( 0 ), dive: uniform( 0 ), // (blocks: walls of cut stone; moon: how wide, rad; lume: how much what glows does; cool: ground that's cloud, 1: its mottle's blue)
+	golden: uniform( 0 ), cover: uniform( 0.5 ), time: uniform( 0 ), haze: uniform( 420 ), mottle: uniform( 1 ), cool: uniform( 0 ), stars: uniform( 0 ), aurora: uniform( 0 ), moon: uniform( 0 ), lume: uniform( 0 ), blocks: uniform( 0 ), dive: uniform( 0 ), near: uniform( 50 ), most: uniform( 0.92 ), late: uniform( 0 ), // (blocks: walls of cut stone; moon: how wide, rad; lume: how much what glows does; near: how far off the haze begins, m; most: as thick as it gets; late: how far on the day is, 0 … 1: night; cool: ground that's cloud, 1: its mottle's blue)
 	tileA: C( 0xffffff ), tileB: C( 0xffffff ), moveA: C( 0xffffff ), moveB: C( 0xffffff ), side: C( 0xffffff ), sideB: C( 0xffffff ), boost: C( 0xffffff ), boostB: C( 0xffffff ), rail: C( 0xffffff ), wall: C( 0xffffff ), bumper: C( 0xffffff ),
 	ice: C( 0xffffff ), iceB: C( 0xffffff ), pad: C( 0xffffff ), padB: C( 0xffffff ), cap: C( 0xffffff ), spot: C( 0xffffff ), stem: C( 0xffffff ), solar: C( 0xffffff ), solarB: C( 0xffffff ), rock: C( 0xffffff ), rockB: C( 0xffffff ),
 	spook: C( 0xffffff ), spookB: C( 0xffffff ), glow: C( 0xffffff ), road: C( 0x85899e ), roadB: C( 0x9397ac ),
@@ -71,7 +71,7 @@ export const deepColor = ( dir ) => mix( mix( color( 0x0b4d84 ), color( 0x1583b4
 export const hazeFog = () => {
 
 	const d = positionWorld.sub( cameraPosition ), l = d.length();
-	const c = skyColor( normalize( vec3( d.x, max( d.y, 0 ).mul( 0.3 ).add( l.mul( 0.02 ) ), d.z ) ) ).mul( 0.97 ), k = float( 1 ).sub( exp( max( l.sub( 50 ), 0 ).div( U.haze ).negate() ) ).min( 0.92 );
+	const c = skyColor( normalize( vec3( d.x, max( d.y, 0 ).mul( 0.3 ).add( l.mul( 0.02 ) ), d.z ) ) ).mul( 0.97 ), k = float( 1 ).sub( exp( max( l.sub( U.near ), 0 ).div( U.haze ).negate() ) ).min( U.most );
 	return fog( mix( c, deepColor( d.div( l.max( 1e-3 ) ) ), U.dive ), mix( k, float( 1 ).sub( exp( max( l.sub( 14 ), 0 ).div( - 105 ) ) ), U.dive ) );
 
 };
