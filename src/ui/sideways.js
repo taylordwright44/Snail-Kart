@@ -21,6 +21,8 @@ function fit() {
 	if ( inner ) SIDES.forEach( ( s, i ) => inner.style.setProperty( `--safe-${ s }`, css.getPropertyValue( `padding-${ SIDES[ ( i + ( t ? 1 : 0 ) ) % 4 ] }` ) ) );
 
 }
+// (and once more a moment later: coming out of full screen, or back to the page, the size can be told late)
+const again = () => { fit(); setTimeout( fit, 400 ); }; for ( const e of [ 'fullscreenchange', 'visibilitychange' ] ) document.addEventListener( e, again ); addEventListener( 'pageshow', again );
 addEventListener( 'resize', fit ); screen.orientation?.addEventListener?.( 'change', fit ); frame.addEventListener( 'load', fit ); fit();
 // (a keyboard may have pushed the page about)
 frame.addEventListener( 'load', () => frame.contentWindow.addEventListener( 'focusout', () => setTimeout( () => scrollTo( 0, 0 ), 100 ) ) );
