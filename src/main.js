@@ -123,4 +123,4 @@ try {
 	window.__sk = { G, engine, music, loudness, get session() { return online; } }; load.remove();
 	if ( q.get( 'join' ) ) ui.code = q.get( 'join' ); if ( q.has( 'solo' ) ) G.play( null ); if ( q.has( 'host' ) ) document.querySelector( '[data-a=host]' ).click();
 
-} catch ( e ) { console.error( e ); say( `This didn't start: ${ e.message }` ); load.classList.add( 'bad' ); }
+} catch ( e ) { console.error( e ); say( e.noGraphics ? 'SnailKart can\'t use this device\'s graphics card. In your browser\'s settings, search for "graphics acceleration" (or "hardware acceleration"), turn it on and restart the browser. If it\'s on already, update the graphics driver, or try another browser.' : `This didn't start: ${ e.message }` ); load.classList.add( 'bad' ); }

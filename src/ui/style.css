@@ -29,7 +29,7 @@ h1, h2, h3 { margin: 0; font-weight: 900; }
 
 #load { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; background: #8cc7ee; font-size: 18px; }
 #load b { font-size: 64px; animation: spin 1.1s linear infinite; }
-#load.bad b { animation: none; }
+#load.bad b { animation: none; } #load.bad p { max-width: min(520px, 86vw); text-align: center; line-height: 1.45; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 #title { position: absolute; left: clamp(20px, 6vw, 96px); top: 50%; transform: translateY(-50%); width: min(370px, calc(100vw - 40px)); display: grid; gap: 18px; }

@@ -9,7 +9,8 @@ import { THEMES, TILES } from './themes.js';
 export async function createEngine( { scale = 1 } = {} ) {
 
 	const renderer = new THREE.WebGPURenderer( { antialias: false, powerPreference: 'high-performance', forceWebGL: new URLSearchParams( location.search ).has( 'webgl' ) } );
-	await renderer.init();
+	// (neither to be had: the browser isn't let use the graphics card, or it's too old. Three would only trip over the missing picture)
+	try { await renderer.init(); } catch ( e ) { if ( document.createElement( 'canvas' ).getContext( 'webgl2' ) ) throw e; throw Object.assign( new Error( 'no WebGPU and no WebGL 2', { cause: e } ), { noGraphics: true } ); }
 	renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 	renderer.setClearColor( 0x000000, 0 );
 	document.body.prepend( renderer.domElement );
